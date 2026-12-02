@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -40,8 +41,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import emy.partners.lawapp.data.Constants
 import emy.partners.lawapp.data.remote.evaluation.EvaluationRepository
+import emy.partners.lawapp.domain.models.EvaluationHubFilter
 import emy.partners.lawapp.domain.models.EvaluationSession
 import emy.partners.lawapp.domain.models.EvaluationStatus
+import emy.partners.lawapp.domain.models.buildEvaluationHub
 import emy.partners.lawapp.presentation.pages.auth.AuthColors
 import emy.partners.lawapp.presentation.pages.auth.AuthFormPanel
 import emy.partners.lawapp.presentation.pages.auth.AuthPrimaryButton
@@ -99,6 +102,8 @@ fun EvaluationPage(
     EvaluationBuild(
         modifier = modifier,
         evaluations = evaluations,
+        forMeIds = EvaluationRepository.forMeIds(),
+        mineIds = EvaluationRepository.mineIds(),
         isLoading = isInitialLoading,
         isRefreshing = isRefreshing,
         errorMessage = errorMessage,
@@ -150,6 +155,8 @@ fun EvaluationPage(
 fun EvaluationBuild(
     modifier: Modifier = Modifier,
     evaluations: List<EvaluationSession> = Constants.evaluations,
+    forMeIds: Set<Long> = emptySet(),
+    mineIds: Set<Long> = emptySet(),
     isLoading: Boolean = false,
     isRefreshing: Boolean = false,
     errorMessage: String? = null,
@@ -169,10 +176,21 @@ fun EvaluationBuild(
     val ui = LocalAppUiController.current
     val pageBg = if (ui.settings.darkMode) PageBgDark else PageBgLight
     val pullState = rememberPullToRefreshState()
-    var activeFilter by remember { mutableStateOf<EvaluationStatus?>(null) }
-    val visibleEvaluations = evaluations.filter { activeFilter == null || it.status == activeFilter }
-    val completedCount = evaluations.count { it.status == EvaluationStatus.Completed }
-    val progressCount = evaluations.count { it.status == EvaluationStatus.InProgress }
+    var query by remember { mutableStateOf("") }
+    var selectedFilter by remember { mutableStateOf<EvaluationHubFilter?>(null) }
+    var expanded by remember { mutableStateOf(false) }
+    val hub = remember(evaluations, query, selectedFilter, expanded, forMeIds, mineIds) {
+        buildEvaluationHub(
+            sessions = evaluations,
+            query = query,
+            selected = selectedFilter,
+            forMeIds = forMeIds,
+            mineIds = mineIds,
+            expanded = expanded,
+        )
+    }
+    val completedCount = hub.completedCount
+    val progressCount = hub.inProgressCount
 
     PullToRefreshBox(
         isRefreshing = isRefreshing,
@@ -206,7 +224,7 @@ fun EvaluationBuild(
             .padding(top = 8.dp, bottom = 96.dp)
     ) {
         EvaluationHero(
-            total = evaluations.size,
+            total = hub.total,
             completed = completedCount,
             inProgress = progressCount,
             canCreateEvaluations = canCreateEvaluations,
@@ -225,7 +243,7 @@ fun EvaluationBuild(
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                "Les evaluations privees s'ouvrent avec le code fourni par l'enseignant.",
+                "Les evaluations privees restent isolees : elles ne s'affichent qu'apres le code de l'enseignant.",
                 color = AuthColors.TextSecondary,
                 fontSize = 12.sp,
             )
@@ -258,54 +276,100 @@ fun EvaluationBuild(
         }
         Spacer(Modifier.height(14.dp))
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        androidx.compose.material3.OutlinedTextField(
+            value = query,
+            onValueChange = {
+                query = it
+                expanded = false
+            },
+            label = { Text("Rechercher une evaluation") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(12.dp))
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             EvaluationFilterChip(
-                label = "Tous",
-                count = evaluations.size,
-                selected = activeFilter == null,
-                onClick = { activeFilter = null },
+                label = "Pour vous",
+                count = hub.forYouCount,
+                selected = hub.selected == EvaluationHubFilter.ForYou,
+                onClick = {
+                    selectedFilter = EvaluationHubFilter.ForYou
+                    expanded = false
+                },
             )
             EvaluationFilterChip(
                 label = "En cours",
                 count = progressCount,
-                selected = activeFilter == EvaluationStatus.InProgress,
-                onClick = { activeFilter = EvaluationStatus.InProgress },
+                selected = hub.selected == EvaluationHubFilter.InProgress,
+                onClick = {
+                    selectedFilter = EvaluationHubFilter.InProgress
+                    expanded = false
+                },
             )
             EvaluationFilterChip(
                 label = "Terminees",
                 count = completedCount,
-                selected = activeFilter == EvaluationStatus.Completed,
-                onClick = { activeFilter = EvaluationStatus.Completed },
+                selected = hub.selected == EvaluationHubFilter.Completed,
+                onClick = {
+                    selectedFilter = EvaluationHubFilter.Completed
+                    expanded = false
+                },
             )
+            if (hub.availableFilters.contains(EvaluationHubFilter.Created)) {
+                EvaluationFilterChip(
+                    label = "Creees",
+                    count = hub.createdCount,
+                    selected = hub.selected == EvaluationHubFilter.Created,
+                    onClick = {
+                        selectedFilter = EvaluationHubFilter.Created
+                        expanded = false
+                    },
+                )
+            }
         }
 
         Spacer(Modifier.height(16.dp))
         AuthFormPanel {
             Text(
-                text = "Mes sessions",
+                text = when (hub.selected) {
+                    EvaluationHubFilter.ForYou -> "Pour vous"
+                    EvaluationHubFilter.InProgress -> "Sessions en cours"
+                    EvaluationHubFilter.Completed -> "Deja terminees"
+                    EvaluationHubFilter.Created -> "Vos creations"
+                },
                 color = AuthColors.TextPrimary,
                 fontWeight = FontWeight.ExtraBold,
                 fontSize = 18.sp,
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                text = if (visibleEvaluations.isEmpty()) {
-                    "Aucune evaluation pour ce filtre."
-                } else {
-                    "${visibleEvaluations.size} evaluation(s)"
+                text = when {
+                    hub.visibleItems.isEmpty() -> "Aucune evaluation dans cette thematique. Changez de filtre ou utilisez un code."
+                    hub.hiddenCount > 0 -> "${hub.visibleItems.size} affichee(s) · ${hub.hiddenCount} de plus dans cette thematique"
+                    else -> "${hub.visibleItems.size} evaluation(s) dans cette thematique"
                 },
                 color = AuthColors.TextSecondary,
                 fontSize = 13.sp,
             )
             Spacer(Modifier.height(14.dp))
-            visibleEvaluations.forEachIndexed { index, evaluation ->
+            hub.visibleItems.forEachIndexed { index, evaluation ->
                 EvaluationCard(
                     evaluation = evaluation,
                     onClick = { onEvaluationClick(evaluation) },
                 )
-                if (index != visibleEvaluations.lastIndex) {
+                if (index != hub.visibleItems.lastIndex) {
                     Spacer(Modifier.height(10.dp))
                 }
+            }
+            if (hub.hiddenCount > 0) {
+                Spacer(Modifier.height(12.dp))
+                AuthPrimaryButton(
+                    text = "Voir ${hub.hiddenCount} de plus",
+                    onClick = { expanded = true },
+                )
             }
         }
     }
@@ -346,7 +410,7 @@ private fun EvaluationHero(
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            text = "Reprends une session en cours ou consulte tes resultats termines.",
+            text = "Une thematique a la fois : pour vous, en cours ou terminees, sans tout afficher d'un coup.",
             color = Color.White.copy(alpha = 0.75f),
             fontSize = 14.sp,
             lineHeight = 19.sp,

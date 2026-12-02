@@ -54,6 +54,71 @@ class EvaluationApi(
             ?: throw EvaluationApiException("Evaluation introuvable")
     }
 
+    suspend fun listForMe(accessToken: String): Result<List<EvaluationAnswerableSummaryDto>> = runCatching {
+        val response = client.get {
+            url.takeFrom("${ApiConfig.BASE_URL}/api/v1/protected/evaluations/for-me")
+            withBearerToken(accessToken)
+        }
+        val body = response.bodyAsText()
+        if (!response.status.isSuccess()) {
+            throw EvaluationApiException(
+                json.extractMessage(body) ?: "Chargement des evaluations ciblees impossible"
+            )
+        }
+        decodeAnswerableList(body)
+    }
+
+    suspend fun listMine(accessToken: String): Result<List<EvaluationSessionDto>> = runCatching {
+        val response = client.get {
+            url.takeFrom("${ApiConfig.BASE_URL}/api/v1/private/evaluations/mine")
+            withBearerToken(accessToken)
+        }
+        val body = response.bodyAsText()
+        if (!response.status.isSuccess()) {
+            throw EvaluationApiException(
+                json.extractMessage(body) ?: "Chargement de vos evaluations impossible"
+            )
+        }
+        decodeSessionList(body)
+    }
+
+    suspend fun resolveAccessCode(
+        accessToken: String,
+        accessCode: String,
+    ): Result<EvaluationSessionDto> = runCatching {
+        val response = client.post {
+            url.takeFrom("${ApiConfig.BASE_URL}/api/v1/protected/evaluations/resolve-code")
+            withBearerToken(accessToken)
+            contentType(ContentType.Application.Json)
+            setBody(ResolveAccessCodeRequest(accessCode = accessCode))
+        }
+        val body = response.bodyAsText()
+        if (!response.status.isSuccess()) {
+            throw EvaluationApiException(
+                json.extractMessage(body) ?: "Code invalide (${response.status.value})"
+            )
+        }
+        decodeSessionList(body).firstOrNull()
+            ?: json.extractObject(body, "session", "evaluation", "data", "content")?.let { obj ->
+                runCatching { json.decodeFromJsonElement(EvaluationSessionDto.serializer(), obj) }.getOrNull()
+            }
+            ?: throw EvaluationApiException("Aucune evaluation ne correspond a ce code.")
+    }
+
+    suspend fun startSession(accessToken: String, id: Long): Result<Unit> = runCatching {
+        val response = client.post {
+            url.takeFrom("${ApiConfig.BASE_URL}/api/v1/protected/evaluations/$id/start")
+            withBearerToken(accessToken)
+            contentType(ContentType.Application.Json)
+        }
+        val body = response.bodyAsText()
+        if (!response.status.isSuccess()) {
+            throw EvaluationApiException(
+                json.extractMessage(body) ?: "Impossible de demarrer la session (${response.status.value})"
+            )
+        }
+    }
+
     suspend fun listAnswerable(accessToken: String): Result<List<EvaluationAnswerableSummaryDto>> = runCatching {
         val response = client.get {
             url.takeFrom("${ApiConfig.BASE_URL}/api/v1/protected/evaluations/repondre")
@@ -65,12 +130,7 @@ class EvaluationApi(
                 json.extractMessage(body) ?: "Chargement des evaluations ouvertes impossible"
             )
         }
-        json.extractArray(body, "evaluations", "session", "data", "content", "items")
-            .mapNotNull { element ->
-                runCatching {
-                    json.decodeFromJsonElement(EvaluationAnswerableSummaryDto.serializer(), element)
-                }.getOrNull()
-            }
+        decodeAnswerableList(body)
     }
 
     suspend fun getPassage(accessToken: String, id: Long): Result<EvaluationPassageDto> = runCatching {
@@ -152,6 +212,22 @@ class EvaluationApi(
                     json.decodeFromJsonElement(EvaluationSessionDto.serializer(), element)
                 }.getOrNull()
             }
+
+    private fun decodeAnswerableList(body: String): List<EvaluationAnswerableSummaryDto> =
+        json.extractArray(
+            body,
+            "evaluations",
+            "session",
+            "forMe",
+            "for-me",
+            "data",
+            "content",
+            "items",
+        ).mapNotNull { element ->
+            runCatching {
+                json.decodeFromJsonElement(EvaluationAnswerableSummaryDto.serializer(), element)
+            }.getOrNull()
+        }
 }
 
 class EvaluationApiException(message: String) : Exception(message)
@@ -169,6 +245,11 @@ object EvaluationRepository {
 
     private var memorySessions: List<EvaluationSession>? = null
     private var memoryDetails: Map<Long, EvaluationSessionDto> = emptyMap()
+    private var memoryForMeIds: Set<Long> = emptySet()
+    private var memoryMineIds: Set<Long> = emptySet()
+
+    fun forMeIds(): Set<Long> = memoryForMeIds
+    fun mineIds(): Set<Long> = memoryMineIds
 
     fun cachedSessions(): List<EvaluationSession> {
         memorySessions?.let { return it }
@@ -187,38 +268,100 @@ object EvaluationRepository {
             val cached = cachedSessions()
             if (cached.isNotEmpty()) return Result.success(cached)
         }
-        val publicResult = api.listPublicEvaluations()
-        if (publicResult.isFailure) {
-            return Result.failure(
-                publicResult.exceptionOrNull() ?: EvaluationApiException("Chargement des evaluations impossible")
-            )
+        val token = AuthRepository.currentSession?.accessToken?.takeIf { it.isNotBlank() }
+            ?: return Result.failure(EvaluationApiException("Connectez-vous pour voir vos evaluations."))
+
+        val forMeResult = api.listForMe(token)
+        val answerableResult = api.listAnswerable(token)
+        val mineResult = if (AuthRepository.currentSession?.profile?.isTeacher == true) {
+            api.listMine(token)
+        } else {
+            null
         }
-        val details = publicResult.getOrDefault(emptyList()).mapNotNull { dto ->
-            dto.id?.let { it to dto }
-        }.toMap()
+        val forMe = forMeResult.getOrDefault(emptyList())
+        val answerable = answerableResult.getOrDefault(emptyList())
+        val mine = mineResult?.getOrDefault(emptyList()).orEmpty()
+
+        val forMeIds = forMe.mapNotNull { it.id }.toSet()
+        val mineIds = mine.mapNotNull { it.id }.toSet()
+        memoryForMeIds = forMeIds
+        memoryMineIds = mineIds
+
+        val details = memoryDetails.toMutableMap()
+        mine.forEach { dto ->
+            dto.id?.let { details[it] = dto }
+        }
         memoryDetails = details
 
-        val token = AuthRepository.currentSession?.accessToken?.takeIf { it.isNotBlank() }
-        val answerableIds = if (token != null) {
-            api.listAnswerable(token).getOrNull()
-                ?.mapNotNull { it.id }
-                ?.toSet()
-                .orEmpty()
-        } else {
-            emptySet()
-        }
         val submitted = loadSubmittedIds()
         val unlocked = loadUnlockedIds()
-        val mapped = details.values.mapNotNull { dto ->
-            val id = dto.id ?: return@mapNotNull null
-            val canAnswer = if (token == null) true else answerableIds.contains(id)
-            val session = dto.toSession(
-                canAnswer = canAnswer && !submitted.contains(id),
+        val merged = linkedMapOf<Long, EvaluationSession>()
+
+        fun putSession(session: EvaluationSession) {
+            val existing = merged[session.id]
+            merged[session.id] = if (existing == null) {
+                applyAttemptProgress(session)
+            } else {
+                applyAttemptProgress(
+                    session.copy(
+                        questionCount = maxOf(existing.questionCount, session.questionCount),
+                        completedQuestions = maxOf(existing.completedQuestions, session.completedQuestions),
+                        progress = maxOf(existing.progress, session.progress),
+                        fromForMe = existing.fromForMe || session.fromForMe,
+                        fromMine = existing.fromMine || session.fromMine,
+                        academicPathRequired = existing.academicPathRequired || session.academicPathRequired,
+                    )
+                )
+            }
+        }
+
+        (forMe + answerable).forEach { summary ->
+            val id = summary.id ?: return@forEach
+            val session = summary.toSession(
+                canAnswer = !submitted.contains(id),
                 alreadySubmitted = submitted.contains(id),
-                unlocked = unlocked.contains(id) || !dto.requiresAccessCode,
-            ) ?: return@mapNotNull null
-            applyAttemptProgress(session)
-        }.sortedByDescending { it.id }
+                unlocked = unlocked.contains(id) || summary.requiresAccessCode != true,
+                fromForMe = forMeIds.contains(id),
+            ) ?: return@forEach
+            putSession(session)
+        }
+        mine.forEach { dto ->
+            val id = dto.id ?: return@forEach
+            val session = dto.toSession(
+                canAnswer = false,
+                alreadySubmitted = submitted.contains(id),
+                unlocked = true,
+                fromMine = true,
+            ) ?: return@forEach
+            putSession(session)
+        }
+        cachedSessions().forEach { cached ->
+            val keep = unlocked.contains(cached.id) ||
+                cached.alreadySubmitted ||
+                cached.fromMine ||
+                cached.fromForMe ||
+                loadAttemptProgress(cached.id) != null
+            if (keep && !merged.containsKey(cached.id)) {
+                putSession(
+                    cached.copy(
+                        fromForMe = forMeIds.contains(cached.id) || cached.fromForMe,
+                        fromMine = mineIds.contains(cached.id) || cached.fromMine,
+                    )
+                )
+            }
+        }
+
+        val remoteSucceeded = forMeResult.isSuccess || answerableResult.isSuccess || mineResult?.isSuccess == true
+        if (merged.isEmpty() && !remoteSucceeded) {
+            return Result.failure(
+                forMeResult.exceptionOrNull()
+                    ?: answerableResult.exceptionOrNull()
+                    ?: mineResult?.exceptionOrNull()
+                    ?: EvaluationApiException("Chargement des evaluations impossible")
+            )
+        }
+
+        val mapped = merged.values.sortedByDescending { it.id }
         memorySessions = mapped
         persistCache(mapped)
         return Result.success(mapped)
@@ -251,6 +394,7 @@ object EvaluationRepository {
     suspend fun getTakeSheet(id: Long): Result<EvaluationTakeSheet> {
         val token = AuthRepository.currentSession?.accessToken?.takeIf { it.isNotBlank() }
         if (token != null) {
+            api.startSession(token, id)
             val passage = api.getPassage(token, id)
             if (passage.isSuccess) {
                 val sheet = passage.getOrNull()?.toTakeSheet()
@@ -308,31 +452,43 @@ object EvaluationRepository {
         if (normalized.isBlank()) {
             return Result.failure(EvaluationApiException("Saisissez le code de l'evaluation."))
         }
-        val refresh = loadEvaluations(forceRefresh = true)
-        if (refresh.isFailure && cachedSessions().isEmpty()) {
-            return Result.failure(
-                refresh.exceptionOrNull() ?: EvaluationApiException("Impossible de verifier le code.")
-            )
+        val token = AuthRepository.currentSession?.accessToken?.takeIf { it.isNotBlank() }
+        val resolved = if (token != null) {
+            api.resolveAccessCode(token, normalized).getOrNull()
+        } else {
+            null
         }
-        val match = memoryDetails.values.firstOrNull { dto ->
-            dto.resolvedAccessCode?.let(::normalizeAccessCode) == normalized
-        } ?: cachedSessions().firstOrNull { session ->
-            session.accessCode?.let(::normalizeAccessCode) == normalized
-        }?.let { session -> memoryDetails[session.id] }
+        val match = resolved
+            ?: run {
+                val refresh = loadEvaluations(forceRefresh = true)
+                if (refresh.isFailure && cachedSessions().isEmpty()) {
+                    return Result.failure(
+                        refresh.exceptionOrNull() ?: EvaluationApiException("Impossible de verifier le code.")
+                    )
+                }
+                memoryDetails.values.firstOrNull { dto ->
+                    dto.resolvedAccessCode?.let(::normalizeAccessCode) == normalized
+                } ?: cachedSessions().firstOrNull { session ->
+                    session.accessCode?.let(::normalizeAccessCode) == normalized
+                }?.let { session -> memoryDetails[session.id] }
+            }
         if (match?.id == null) {
             return Result.failure(EvaluationApiException("Aucune evaluation ne correspond a ce code."))
         }
+        match.id?.let { memoryDetails = memoryDetails + (it to match) }
         markUnlocked(match.id)
         val submitted = loadSubmittedIds()
         val session = match.toSession(
             canAnswer = true,
             alreadySubmitted = submitted.contains(match.id),
             unlocked = true,
+            fromForMe = true,
         )?.let(::applyAttemptProgress)
             ?: return Result.failure(EvaluationApiException("Evaluation invalide"))
         val current = cachedSessions().toMutableList()
         val index = current.indexOfFirst { it.id == session.id }
         if (index >= 0) current[index] = session else current.add(0, session)
+        memoryForMeIds = memoryForMeIds + session.id
         memorySessions = current
         persistCache(current)
         return Result.success(session)
@@ -374,8 +530,12 @@ object EvaluationRepository {
         )
         return api.createEvaluation(token, request).mapCatching { dto ->
             dto.id?.let { memoryDetails = memoryDetails + (it to dto) }
-            val created = dto.toSession(canAnswer = false, alreadySubmitted = false, unlocked = true)
-                ?: dao.toLocalSession(cachedSessions().size)
+            val created = dto.toSession(
+                canAnswer = false,
+                alreadySubmitted = false,
+                unlocked = true,
+                fromMine = true,
+            ) ?: dao.toLocalSession(cachedSessions().size)
             created.copy(
                 publicationScope = dao.publicationScope ?: created.publicationScope,
                 audienceMode = dao.audienceMode ?: created.audienceMode,
@@ -390,6 +550,7 @@ object EvaluationRepository {
             if (current.none { it.id == session.id }) {
                 current.add(0, session)
             }
+            memoryMineIds = memoryMineIds + session.id
             memorySessions = current
             persistCache(current)
         }
@@ -589,6 +750,9 @@ private data class EvaluationCacheItem(
     val requiresCode: Boolean = false,
     val unlocked: Boolean = true,
     val isPrivate: Boolean = false,
+    val academicPathRequired: Boolean = false,
+    val fromForMe: Boolean = false,
+    val fromMine: Boolean = false,
 )
 
 private fun EvaluationSession.toCacheItem() = EvaluationCacheItem(
@@ -616,6 +780,9 @@ private fun EvaluationSession.toCacheItem() = EvaluationCacheItem(
     requiresCode = requiresCode,
     unlocked = unlocked,
     isPrivate = isPrivate,
+    academicPathRequired = academicPathRequired,
+    fromForMe = fromForMe,
+    fromMine = fromMine,
 )
 
 private fun EvaluationCacheItem.toSession() = EvaluationSession(
@@ -647,4 +814,7 @@ private fun EvaluationCacheItem.toSession() = EvaluationSession(
     requiresCode = requiresCode,
     unlocked = unlocked,
     isPrivate = isPrivate,
+    academicPathRequired = academicPathRequired,
+    fromForMe = fromForMe,
+    fromMine = fromMine,
 )

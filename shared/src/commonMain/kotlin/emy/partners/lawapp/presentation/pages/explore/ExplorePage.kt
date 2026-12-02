@@ -43,20 +43,17 @@ import emy.partners.lawapp.data.Constants.blog
 import emy.partners.lawapp.domain.models.Blog
 import emy.partners.lawapp.domain.models.ContentDestination
 import emy.partners.lawapp.domain.models.UserGeneratedContent
+import emy.partners.lawapp.domain.models.buildExploreCatalog
+import emy.partners.lawapp.domain.models.defaultExploreTopics
 import emy.partners.lawapp.presentation.pages.auth.AuthColors
 import emy.partners.lawapp.presentation.pages.auth.AuthFormPanel
+import emy.partners.lawapp.presentation.pages.auth.AuthPrimaryButton
 import emy.partners.lawapp.presentation.settings.LocalAppUiController
 import emy.partners.lawapp.presentation.themes.BlueDark
 import org.jetbrains.compose.resources.painterResource
 
 private val PageBgLight = Color(0xFFE8EEF7)
 private val PageBgDark = Color(0xFF0B1220)
-
-private data class ExploreTopic(
-    val id: Int,
-    val name: String,
-    val keywords: List<String> = emptyList(),
-)
 
 @Composable
 fun ExplorePage(
@@ -80,27 +77,18 @@ fun ExploreBuild(
     val exploreContents = remember(createdContents) {
         createdContents.filter { it.destination == ContentDestination.Explore }
     }
-    val topics = remember {
-        listOf(
-            ExploreTopic(0, "Tous"),
-            ExploreTopic(2, "Droit Civil", listOf("civil", "moderne", "rdc")),
-            ExploreTopic(3, "Numerique", listOf("numerique", "données", "donnees", "electron")),
-            ExploreTopic(4, "LawApp50", listOf("lawapp")),
-            ExploreTopic(5, "Articles", listOf("article")),
-        )
-    }
+    val topics = remember { defaultExploreTopics() }
     var selectedTopicId by remember { mutableStateOf(0) }
+    var query by remember { mutableStateOf("") }
+    var expanded by remember { mutableStateOf(false) }
     val selectedTopic = topics.firstOrNull { it.id == selectedTopicId } ?: topics.first()
-    val filteredBlogs = remember(selectedTopicId, blog) {
-        if (selectedTopicId == 0) {
-            blog
-        } else {
-            val keys = selectedTopic.keywords
-            blog.filter { item ->
-                val haystack = "${item.title} ${item.description} ${item.type}".lowercase()
-                keys.any { key -> haystack.contains(key.lowercase()) }
-            }.ifEmpty { blog }
-        }
+    val catalog = remember(selectedTopicId, query, expanded, blog) {
+        buildExploreCatalog(
+            blogs = blog,
+            topic = selectedTopic,
+            query = query,
+            expanded = expanded,
+        )
     }
 
     Column(
@@ -113,6 +101,17 @@ fun ExploreBuild(
     ) {
         ExploreHeader()
         Spacer(Modifier.height(14.dp))
+        androidx.compose.material3.OutlinedTextField(
+            value = query,
+            onValueChange = {
+                query = it
+                expanded = false
+            },
+            label = { Text("Rechercher un contenu") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(12.dp))
 
         Row(
             modifier = Modifier
@@ -130,7 +129,10 @@ fun ExploreBuild(
                     modifier = Modifier
                         .clip(RoundedCornerShape(16.dp))
                         .background(if (selected) AuthColors.AccentBright else Color.White)
-                        .clickable { selectedTopicId = topic.id }
+                        .clickable {
+                            selectedTopicId = topic.id
+                            expanded = false
+                        }
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                 )
             }
@@ -159,14 +161,20 @@ fun ExploreBuild(
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                text = "${filteredBlogs.size} contenus a decouvrir",
+                text = if (catalog.total == 0) {
+                    "Aucun contenu dans cette thematique. Changez de filtre pour continuer a explorer."
+                } else {
+                    "${catalog.featured.size} contenu(s) mis en avant dans ${selectedTopic.name}"
+                },
                 color = AuthColors.TextSecondary,
                 fontSize = 13.sp,
             )
             Spacer(Modifier.height(12.dp))
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                items(filteredBlogs, key = { it.id }) { item ->
-                    ExploreStoryCard(blog = item, onClick = { onBlogClick(item) })
+            if (catalog.featured.isNotEmpty()) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(catalog.featured, key = { it.id }) { item ->
+                        ExploreStoryCard(blog = item, onClick = { onBlogClick(item) })
+                    }
                 }
             }
         }
@@ -174,13 +182,31 @@ fun ExploreBuild(
         Spacer(Modifier.height(16.dp))
 
         AuthFormPanel {
-            SectionTitle("Lecture recommandee", dark = true)
+            SectionTitle("Lecture de cette thematique", dark = true)
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = when {
+                    catalog.list.isEmpty() && catalog.featured.isEmpty() -> "Rien a afficher ici pour le moment."
+                    catalog.hiddenCount > 0 -> "${catalog.list.size} lecture(s) · ${catalog.hiddenCount} de plus"
+                    catalog.list.isEmpty() -> "Les lectures de cette thematique sont deja dans A la une."
+                    else -> "${catalog.list.size} lecture(s) isolee(s)"
+                },
+                color = AuthColors.TextSecondary,
+                fontSize = 13.sp,
+            )
             Spacer(Modifier.height(12.dp))
-            filteredBlogs.forEachIndexed { index, item ->
+            catalog.list.forEachIndexed { index, item ->
                 ExploreListRow(blog = item, onClick = { onBlogClick(item) })
-                if (index != filteredBlogs.lastIndex) {
+                if (index != catalog.list.lastIndex) {
                     Spacer(Modifier.height(10.dp))
                 }
+            }
+            if (catalog.hiddenCount > 0) {
+                Spacer(Modifier.height(12.dp))
+                AuthPrimaryButton(
+                    text = "Voir ${catalog.hiddenCount} de plus",
+                    onClick = { expanded = true },
+                )
             }
         }
     }
@@ -205,7 +231,7 @@ private fun ExploreHeader() {
         Text("Explorer", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 26.sp)
         Spacer(Modifier.height(6.dp))
         Text(
-            text = "Articles, guides et decouvertes juridiques pour progresser rapidement.",
+            text = "Explorez une thematique a la fois, sans tout charger d'un coup, pour une lecture plus fluide.",
             color = Color.White.copy(alpha = 0.75f),
             fontSize = 14.sp,
             lineHeight = 19.sp,

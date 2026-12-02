@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import emy.partners.lawapp.data.local.AccountSecurityConsent
 import emy.partners.lawapp.data.remote.auth.AuthRepository
 import emy.partners.lawapp.data.remote.auth.UserRegisterRequest
 import kotlinx.coroutines.launch
@@ -64,6 +65,8 @@ fun RegisterBuild(
     var confirmPassword by remember { mutableStateOf("") }
     var gender by remember { mutableStateOf("Masculin") }
     var typeCompte by remember { mutableStateOf("Etudiant") }
+    var securityAccepted by remember { mutableStateOf(AccountSecurityConsent.isAccepted()) }
+    var securityDetailsOpen by remember { mutableStateOf(false) }
     var isLoading by remember { mutableStateOf(false) }
     var popup by remember { mutableStateOf<RegisterPopup?>(null) }
     val scope = rememberCoroutineScope()
@@ -95,10 +98,17 @@ fun RegisterBuild(
             GoogleSignInButton(
                 text = "S'inscrire avec Google",
                 onClick = {
-                    popup = RegisterPopup(
-                        title = "Google",
-                        message = "Inscription Google pas encore disponible.",
-                    )
+                    popup = if (!securityAccepted) {
+                        RegisterPopup(
+                            title = "Activite de securite",
+                            message = "Cochez l'engagement de securite du compte avant de continuer avec Google."
+                        )
+                    } else {
+                        RegisterPopup(
+                            title = "Google",
+                            message = "Inscription Google pas encore disponible.",
+                        )
+                    }
                 }
             )
             Spacer(Modifier.height(14.dp))
@@ -159,6 +169,13 @@ fun RegisterBuild(
                 onSelected = { typeCompte = it }
             )
             Spacer(Modifier.height(16.dp))
+            AuthSecurityConsentCard(
+                checked = securityAccepted,
+                onCheckedChange = { securityAccepted = it },
+                expanded = securityDetailsOpen,
+                onToggleDetails = { securityDetailsOpen = !securityDetailsOpen },
+            )
+            Spacer(Modifier.height(16.dp))
             AuthPrimaryButton(
                 text = "Creer mon compte",
                 enabled = !isLoading,
@@ -175,6 +192,12 @@ fun RegisterBuild(
                             popup = RegisterPopup(
                                 title = "Mot de passe",
                                 message = "Les mots de passe ne correspondent pas."
+                            )
+                        }
+                        !securityAccepted -> {
+                            popup = RegisterPopup(
+                                title = "Activite de securite",
+                                message = "Cochez l'engagement de securite du compte. Il couvre l'hebergement cloud, SaaS et VPS de vos informations."
                             )
                         }
                         else -> {
@@ -194,6 +217,7 @@ fun RegisterBuild(
                                 )
                                 isLoading = false
                                 result.onSuccess {
+                                    AccountSecurityConsent.accept()
                                     onRegisterSuccess(email.trim())
                                 }.onFailure { error ->
                                     popup = RegisterPopup(

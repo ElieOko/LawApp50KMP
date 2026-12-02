@@ -25,6 +25,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import emy.partners.lawapp.data.local.AccountSecurityConsent
 import emy.partners.lawapp.data.remote.auth.AuthRepository
 import kotlinx.coroutines.launch
 
@@ -63,6 +64,8 @@ fun LoginBuild(
 ) {
     var identifiant by remember { mutableStateOf("") }
     var motDePasse by remember { mutableStateOf("") }
+    var securityAccepted by remember { mutableStateOf(AccountSecurityConsent.isAccepted()) }
+    var securityDetailsOpen by remember { mutableStateOf(false) }
     var isLoading by remember { mutableStateOf(false) }
     var popup by remember { mutableStateOf<AuthPopup?>(null) }
     val scope = rememberCoroutineScope()
@@ -94,10 +97,17 @@ fun LoginBuild(
             GoogleSignInButton(
                 text = "Continuer avec Google",
                 onClick = {
-                    popup = AuthPopup(
-                        title = "Google",
-                        message = "Connexion Google pas encore disponible.",
-                    )
+                    popup = if (!securityAccepted) {
+                        AuthPopup(
+                            title = "Activite de securite",
+                            message = "Cochez l'engagement de securite du compte avant de continuer avec Google."
+                        )
+                    } else {
+                        AuthPopup(
+                            title = "Google",
+                            message = "Connexion Google pas encore disponible.",
+                        )
+                    }
                 }
             )
             Spacer(Modifier.height(14.dp))
@@ -128,6 +138,13 @@ fun LoginBuild(
                 )
             }
             Spacer(Modifier.height(8.dp))
+            AuthSecurityConsentCard(
+                checked = securityAccepted,
+                onCheckedChange = { securityAccepted = it },
+                expanded = securityDetailsOpen,
+                onToggleDetails = { securityDetailsOpen = !securityDetailsOpen },
+            )
+            Spacer(Modifier.height(12.dp))
             AuthPrimaryButton(
                 text = "Se connecter",
                 enabled = !isLoading,
@@ -139,6 +156,13 @@ fun LoginBuild(
                         )
                         return@AuthPrimaryButton
                     }
+                    if (!securityAccepted) {
+                        popup = AuthPopup(
+                            title = "Activite de securite",
+                            message = "Cochez l'engagement de securite du compte pour continuer. Il explique ou vos informations sont hebergees et comment elles sont suivies."
+                        )
+                        return@AuthPrimaryButton
+                    }
                     isLoading = true
                     scope.launch {
                         val result = AuthRepository.login(
@@ -147,6 +171,7 @@ fun LoginBuild(
                         )
                         isLoading = false
                         result.onSuccess {
+                            AccountSecurityConsent.accept()
                             onLoginSuccess()
                         }.onFailure { error ->
                             popup = AuthPopup(
