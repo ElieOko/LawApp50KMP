@@ -70,6 +70,7 @@ import emy.partners.lawapp.presentation.pages.session.QuizPage
 import emy.partners.lawapp.presentation.pages.session.QuizPlayPage
 import emy.partners.lawapp.presentation.pages.session.SessionHistoryPage
 import emy.partners.lawapp.presentation.pages.settings.LanguageSettingsPage
+import emy.partners.lawapp.presentation.pages.settings.SecurityEngagementPage
 import emy.partners.lawapp.presentation.pages.settings.ThemeSettingsPage
 import emy.partners.lawapp.presentation.settings.AppUiController
 import emy.partners.lawapp.presentation.settings.LocalAppUiController
@@ -484,6 +485,7 @@ private class ProfileScreen : UniqueLawAppScreen() {
             onConnectClick = authActions.openLogin,
             onOpenThemeSettings = { navigator.push(ThemeSettingsScreen()) },
             onOpenLanguageSettings = { navigator.push(LanguageSettingsScreen()) },
+            onOpenSecurityEngagement = { navigator.push(SecurityEngagementScreen()) },
         )
     }
 }
@@ -511,6 +513,19 @@ private class LanguageSettingsScreen : UniqueLawAppScreen() {
         val navigator = LocalNavigator.currentOrThrow
         rememberPageScrollState(pageStateKey, topLevelDestinationKind)
         LanguageSettingsPage(onBack = { navigator.pop() })
+    }
+}
+
+private class SecurityEngagementScreen : UniqueLawAppScreen() {
+    override val topLevelDestinationKind: TopLevelDestinationKind = TopLevelDestinationKind.Profile
+    override val pageStateKey: String = "settings/security-engagement"
+    override val showsAppChrome: Boolean = false
+
+    @Composable
+    override fun Content() {
+        val navigator = LocalNavigator.currentOrThrow
+        rememberPageScrollState(pageStateKey, topLevelDestinationKind)
+        SecurityEngagementPage(onBack = { navigator.pop() })
     }
 }
 

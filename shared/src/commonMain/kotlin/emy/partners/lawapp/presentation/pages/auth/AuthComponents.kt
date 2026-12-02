@@ -18,11 +18,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import emy.partners.lawapp.data.local.AccountSecurityEngagementCopy
+import emy.partners.lawapp.data.local.AppLanguage
+import emy.partners.lawapp.presentation.settings.LocalAppUiController
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -450,6 +455,90 @@ internal fun AuthChoiceChips(
                         fontWeight = FontWeight.Bold
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+fun AuthSecurityConsentCard(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    expanded: Boolean,
+    onToggleDetails: () -> Unit,
+) {
+    val language = LocalAppUiController.current.settings.language
+    val french = language != AppLanguage.English
+    val copy = AccountSecurityEngagementCopy
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(Color(0xFFEFF6FF))
+            .border(1.dp, AuthColors.AccentBright.copy(alpha = 0.35f), RoundedCornerShape(18.dp))
+            .padding(12.dp)
+    ) {
+        Text(
+            text = if (french) copy.TitleFr else copy.TitleEn,
+            color = AuthColors.TextPrimary,
+            fontWeight = FontWeight.ExtraBold,
+            fontSize = 14.sp,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = if (french) copy.SummaryFr else copy.SummaryEn,
+            color = AuthColors.TextSecondary,
+            fontSize = 12.sp,
+            lineHeight = 16.sp,
+        )
+        Spacer(Modifier.height(8.dp))
+        Row(
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Checkbox(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+                colors = CheckboxDefaults.colors(
+                    checkedColor = AuthColors.AccentBright,
+                    uncheckedColor = AuthColors.Border,
+                ),
+            )
+            Text(
+                text = if (french) copy.CheckboxFr else copy.CheckboxEn,
+                color = AuthColors.TextPrimary,
+                fontSize = 13.sp,
+                lineHeight = 18.sp,
+                modifier = Modifier
+                    .padding(top = 10.dp)
+                    .clickable { onCheckedChange(!checked) },
+            )
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = if (expanded) {
+                if (french) "Masquer les details" else "Hide details"
+            } else {
+                if (french) "Lire l'engagement complet" else "Read the full commitment"
+            },
+            color = AuthColors.AccentBright,
+            fontWeight = FontWeight.Bold,
+            fontSize = 12.sp,
+            modifier = Modifier
+                .clickable(onClick = onToggleDetails)
+                .padding(vertical = 4.dp),
+        )
+        if (expanded) {
+            Spacer(Modifier.height(6.dp))
+            val details = if (french) copy.DetailsFr else copy.DetailsEn
+            details.forEach { line ->
+                Text(
+                    text = "• $line",
+                    color = AuthColors.TextSecondary,
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                )
+                Spacer(Modifier.height(6.dp))
             }
         }
     }

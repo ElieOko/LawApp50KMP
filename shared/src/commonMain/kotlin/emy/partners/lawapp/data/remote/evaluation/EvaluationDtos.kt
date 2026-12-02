@@ -121,6 +121,17 @@ data class EvaluationAnswerableSummaryDto(
     val description: String? = null,
     val startDate: String? = null,
     val endDate: String? = null,
+    val publicationScope: String? = null,
+    val audienceMode: String? = null,
+    val requiresAccessCode: Boolean? = null,
+    val academicPathRequired: Boolean? = null,
+    val openAudience: Boolean? = null,
+    val compteur: Long? = null,
+)
+
+@Serializable
+data class ResolveAccessCodeRequest(
+    val accessCode: String,
 )
 
 @Serializable
@@ -148,6 +159,8 @@ data class EvaluationPassageDto(
     val startDate: String? = null,
     val endDate: String? = null,
     val compteur: Long? = null,
+    val durationMinutes: Long? = null,
+    val sessionStartedAt: String? = null,
     val questions: List<EvaluationQuestionPassageDto> = emptyList(),
 )
 
@@ -315,6 +328,8 @@ fun EvaluationSessionDto.toSession(
     canAnswer: Boolean,
     alreadySubmitted: Boolean,
     unlocked: Boolean = true,
+    fromForMe: Boolean = false,
+    fromMine: Boolean = false,
 ): EvaluationSession? {
     val evaluationId = id ?: return null
     val resolvedTitle = title?.takeIf { it.isNotBlank() } ?: "Evaluation"
@@ -324,6 +339,8 @@ fun EvaluationSessionDto.toSession(
     val codeRequired = requiresAccessCode
     val visibilityLabel = when {
         completed -> "Terminee"
+        fromMine -> "Creee"
+        fromForMe -> "Pour vous"
         codeRequired && !unlocked -> "Code requis"
         isPrivateScope -> "Privee"
         canAnswer -> "Ouverte"
@@ -355,6 +372,67 @@ fun EvaluationSessionDto.toSession(
         requiresCode = codeRequired,
         unlocked = !codeRequired || unlocked,
         isPrivate = isPrivateScope || codeRequired,
+        academicPathRequired = false,
+        fromForMe = fromForMe,
+        fromMine = fromMine,
+    )
+}
+
+fun EvaluationAnswerableSummaryDto.toSession(
+    canAnswer: Boolean,
+    alreadySubmitted: Boolean,
+    unlocked: Boolean = true,
+    fromForMe: Boolean = false,
+    fromMine: Boolean = false,
+): EvaluationSession? {
+    val evaluationId = id ?: return null
+    val resolvedTitle = title?.takeIf { it.isNotBlank() } ?: "Evaluation"
+    val codeRequired = requiresAccessCode == true ||
+        audienceMode.orEmpty().uppercase().let { mode ->
+            mode.contains("CODE") || mode.contains("PRIVATE")
+        }
+    val privateScope = publicationScope.orEmpty().uppercase().contains("PRIV")
+    val completed = alreadySubmitted
+    val minutes = compteur?.takeIf { it > 0 }
+    val visibilityLabel = when {
+        completed -> "Terminee"
+        fromMine -> "Creee"
+        fromForMe -> "Pour vous"
+        academicPathRequired == true -> "Parcours"
+        codeRequired && !unlocked -> "Code requis"
+        privateScope -> "Privee"
+        canAnswer -> "Ouverte"
+        else -> "Session"
+    }
+    return EvaluationSession(
+        id = evaluationId,
+        title = resolvedTitle,
+        domain = visibilityLabel,
+        description = description?.takeIf { it.isNotBlank() && it != "string" }
+            ?: "Evaluation disponible du ${startDate.orEmpty()} au ${endDate.orEmpty()}".trim(),
+        status = if (completed) EvaluationStatus.Completed else EvaluationStatus.InProgress,
+        progress = if (completed) 1f else 0f,
+        score = null,
+        questionCount = 0,
+        completedQuestions = 0,
+        duration = minutes?.let { formatMinutes(it) } ?: dateRangeLabel(startDate, endDate),
+        updatedAt = endDate ?: startDate ?: "",
+        level = "Evaluation",
+        canAnswer = canAnswer && !completed && (!codeRequired || unlocked),
+        alreadySubmitted = completed,
+        startDate = startDate,
+        endDate = endDate,
+        compteurMinutes = minutes,
+        publicationScope = publicationScope,
+        audienceMode = audienceMode,
+        accessCode = null,
+        classroomId = null,
+        requiresCode = codeRequired,
+        unlocked = !codeRequired || unlocked,
+        isPrivate = privateScope || codeRequired,
+        academicPathRequired = academicPathRequired == true,
+        fromForMe = fromForMe,
+        fromMine = fromMine,
     )
 }
 
@@ -451,7 +529,7 @@ fun EvaluationPassageDto.toTakeSheet(): EvaluationTakeSheet? {
         startDate = startDate,
         endDate = endDate,
         questions = mapped,
-        compteurMinutes = compteur?.takeIf { it > 0 } ?: 0L,
+        compteurMinutes = resolveCompteurMinutes(durationMinutes, compteur),
     )
 }
 
@@ -550,6 +628,7 @@ fun EvaluationDAO.toLocalSession(index: Int): EvaluationSession = EvaluationSess
     requiresCode = audienceMode?.contains("CODE", ignoreCase = true) == true,
     unlocked = true,
     isPrivate = publicationScope?.contains("PRIV", ignoreCase = true) == true,
+    fromMine = true,
 )
 
 private fun String?.toQuestionKind(hasOptions: Boolean): EvaluationQuestionKind {

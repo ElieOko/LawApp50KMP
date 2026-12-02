@@ -25,6 +25,9 @@ data class EvaluationSession(
     val requiresCode: Boolean = false,
     val unlocked: Boolean = true,
     val isPrivate: Boolean = false,
+    val academicPathRequired: Boolean = false,
+    val fromForMe: Boolean = false,
+    val fromMine: Boolean = false,
 )
 
 enum class EvaluationStatus {

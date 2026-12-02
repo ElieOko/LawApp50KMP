@@ -80,6 +80,7 @@ fun ProfilPage(
     onConnectClick: () -> Unit = {},
     onOpenThemeSettings: () -> Unit = {},
     onOpenLanguageSettings: () -> Unit = {},
+    onOpenSecurityEngagement: () -> Unit = {},
 ) {
     ProfilBuild(
         modifier = modifier,
@@ -88,6 +89,7 @@ fun ProfilPage(
         onConnectClick = onConnectClick,
         onOpenThemeSettings = onOpenThemeSettings,
         onOpenLanguageSettings = onOpenLanguageSettings,
+        onOpenSecurityEngagement = onOpenSecurityEngagement,
     )
 }
 
@@ -100,6 +102,7 @@ fun ProfilBuild(
     onConnectClick: () -> Unit = {},
     onOpenThemeSettings: () -> Unit = {},
     onOpenLanguageSettings: () -> Unit = {},
+    onOpenSecurityEngagement: () -> Unit = {},
 ) {
     val ui = LocalAppUiController.current
     val strings = ui.settings
@@ -734,6 +737,11 @@ fun ProfilBuild(
                         text = strings.t("Langue", "Language"),
                         onClick = onOpenLanguageSettings,
                     )
+                    Spacer(Modifier.height(10.dp))
+                    AuthPrimaryButton(
+                        text = strings.t("Activite de securite", "Security activity"),
+                        onClick = onOpenSecurityEngagement,
+                    )
                 }
 
                 Spacer(Modifier.height(16.dp))
@@ -808,6 +816,11 @@ fun ProfilBuild(
                     AuthPrimaryButton(
                         text = strings.t("Langue", "Language"),
                         onClick = onOpenLanguageSettings,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    AuthPrimaryButton(
+                        text = strings.t("Activite de securite", "Security activity"),
+                        onClick = onOpenSecurityEngagement,
                     )
                 }
             }
