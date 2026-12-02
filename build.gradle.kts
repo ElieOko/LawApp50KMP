@@ -1,18 +1,3 @@
-buildscript {
-    repositories {
-        google()
-        mavenCentral()
-        gradlePluginPortal()
-    }
-    dependencies {
-        // Must match [versions].kotlin in gradle/libs.versions.toml.
-        val kotlinVersion = "2.3.21"
-        classpath("org.jetbrains.kotlin:kotlin-build-tools-api:$kotlinVersion")
-        classpath("org.jetbrains.kotlin:kotlin-build-tools-impl:$kotlinVersion")
-        classpath("org.jetbrains.kotlin:kotlin-build-tools-compat:$kotlinVersion")
-    }
-}
-
 plugins {
     // this is necessary to avoid the plugins to be loaded multiple times
     // in each subproject's classloader
@@ -27,35 +12,34 @@ plugins {
 subprojects {
     listOf(
         "com.android.application",
-        "com.android.library",
         "com.android.kotlin.multiplatform.library",
         "org.jetbrains.kotlin.multiplatform",
-        "org.jetbrains.kotlin.plugin.compose"
+        "org.jetbrains.kotlin.plugin.compose",
     ).forEach { pluginId ->
         pluginManager.withPlugin(pluginId) {
-            ensureKotlinBuildToolsClasspath()
+            ensureKotlinBuildToolsCompat()
         }
     }
 }
 
-fun Project.ensureKotlinBuildToolsClasspath() {
-    val buildToolsArtifacts = listOf(
-        libs.kotlin.build.tools.api,
-        libs.kotlin.build.tools.impl,
-        libs.kotlin.build.tools.compat,
-    )
-    configurations.configureEach {
-        if (name.contains("kotlinBuildToolsApi", ignoreCase = true) || 
-            name.contains("kotlinCompiler", ignoreCase = true) ||
-            name.startsWith("detachedConfiguration")
-        ) {
-            val existing = dependencies.map { "${it.group}:${it.name}" }.toSet()
-            buildToolsArtifacts.forEach { artifact ->
-                val coordinates = "${artifact.get().module.group}:${artifact.get().module.name}"
-                if (coordinates !in existing) {
-                    project.dependencies.add(name, artifact)
-                }
-            }
+/**
+ * Kotlin 2.3's Build Tools API loads [org.jetbrains.kotlin.buildtools.internal.compat.KotlinToolchainsV1Adapter]
+ * from kotlin-build-tools-compat. AGP 9's built-in Kotlin does not always put that JAR on
+ * kotlinBuildToolsApiClasspath.
+ *
+ * Do not put kotlin-build-tools-impl (or cri-impl) on the Gradle script / plugin classpath:
+ * impl pulls kotlin-compiler-embeddable and kotlin-build-tools-cri-impl, and Gradle 9's
+ * InstrumentationAnalysisTransform then fails with "Hash for artifact ... is null".
+ * KGP loads impl itself in an isolated ClassLoader.
+ */
+fun Project.ensureKotlinBuildToolsCompat() {
+    configurations.matching { it.name == "kotlinBuildToolsApiClasspath" }.configureEach {
+        val alreadyPresent = dependencies.any { dependency ->
+            dependency.group == "org.jetbrains.kotlin" &&
+                dependency.name == "kotlin-build-tools-compat"
+        }
+        if (!alreadyPresent) {
+            dependencies.add(name, libs.kotlin.build.tools.compat)
         }
     }
 }
