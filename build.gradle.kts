@@ -38,8 +38,8 @@ fun Project.ensureKotlinBuildToolsCompat() {
             dependency.group == "org.jetbrains.kotlin" &&
                 dependency.name == "kotlin-build-tools-compat"
         }
-        if (!alreadyPresent) {
-            dependencies.add(name, libs.kotlin.build.tools.compat)
-        }
+//        if (!alreadyPresent) {
+//            dependencies.add(name, libs.kotlin.build.tools.compat)
+//        }
     }
 }
