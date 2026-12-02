@@ -6,10 +6,9 @@ buildscript {
     }
     dependencies {
         // Must match [versions].kotlin in gradle/libs.versions.toml.
-        // Only the compat adapter belongs on the plugin classpath: the impl JAR
-        // pulls kotlin-compiler-embeddable, which KGP rejects as a build-classpath artifact.
         val kotlinVersion = "2.3.21"
         classpath("org.jetbrains.kotlin:kotlin-build-tools-api:$kotlinVersion")
+        classpath("org.jetbrains.kotlin:kotlin-build-tools-impl:$kotlinVersion")
         classpath("org.jetbrains.kotlin:kotlin-build-tools-compat:$kotlinVersion")
     }
 }
@@ -26,14 +25,16 @@ plugins {
 }
 
 subprojects {
-    pluginManager.withPlugin("com.android.application") {
-        ensureKotlinBuildToolsClasspath()
-    }
-    pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") {
-        ensureKotlinBuildToolsClasspath()
-    }
-    pluginManager.withPlugin("org.jetbrains.kotlin.plugin.compose") {
-        ensureKotlinBuildToolsClasspath()
+    listOf(
+        "com.android.application",
+        "com.android.library",
+        "com.android.kotlin.multiplatform.library",
+        "org.jetbrains.kotlin.multiplatform",
+        "org.jetbrains.kotlin.plugin.compose"
+    ).forEach { pluginId ->
+        pluginManager.withPlugin(pluginId) {
+            ensureKotlinBuildToolsClasspath()
+        }
     }
 }
 
@@ -44,14 +45,16 @@ fun Project.ensureKotlinBuildToolsClasspath() {
         libs.kotlin.build.tools.compat,
     )
     configurations.configureEach {
-        if (name != "kotlinBuildToolsApiClasspath" && name != "kotlinCompilerClasspath") {
-            return@configureEach
-        }
-        val existing = dependencies.map { "${it.group}:${it.name}" }.toSet()
-        buildToolsArtifacts.forEach { artifact ->
-            val coordinates = "${artifact.get().module.group}:${artifact.get().module.name}"
-            if (coordinates !in existing) {
-                project.dependencies.add(name, artifact)
+        if (name.contains("kotlinBuildToolsApi", ignoreCase = true) || 
+            name.contains("kotlinCompiler", ignoreCase = true) ||
+            name.startsWith("detachedConfiguration")
+        ) {
+            val existing = dependencies.map { "${it.group}:${it.name}" }.toSet()
+            buildToolsArtifacts.forEach { artifact ->
+                val coordinates = "${artifact.get().module.group}:${artifact.get().module.name}"
+                if (coordinates !in existing) {
+                    project.dependencies.add(name, artifact)
+                }
             }
         }
     }
