@@ -2,41 +2,59 @@ package emy.partners.lawapp.presentation.pages.session
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import emy.partners.lawapp.data.Constants
 import emy.partners.lawapp.domain.models.EvaluationSession
 import emy.partners.lawapp.domain.models.EvaluationStatus
-import emy.partners.lawapp.presentation.themes.BlueDark
-import emy.partners.lawapp.presentation.themes.BlueDarkEffect
+import emy.partners.lawapp.presentation.ui.AppDimens
+import emy.partners.lawapp.presentation.ui.LawAppPreview
+import emy.partners.lawapp.presentation.ui.components.AppCard
+import emy.partners.lawapp.presentation.ui.components.HiddenProgressBar
+import emy.partners.lawapp.presentation.ui.components.PageHeader
+import emy.partners.lawapp.presentation.ui.components.PrimaryButton
+import emy.partners.lawapp.presentation.ui.components.ScoreBlock
+import emy.partners.lawapp.presentation.ui.components.StatusBadge
+import emy.partners.lawapp.presentation.ui.components.StatusBadgeTone
+import emy.partners.lawapp.presentation.ui.components.TonalButton
+import emy.partners.lawapp.presentation.ui.components.appHorizontalSafeDrawing
+import emy.partners.lawapp.presentation.ui.components.appNavigationBars
+import emy.partners.lawapp.presentation.ui.formatDateRange
+import emy.partners.lawapp.presentation.ui.formatQuestionProgress
+import emy.partners.lawapp.presentation.ui.joinMeta
+import lawapp.shared.generated.resources.Res
+import lawapp.shared.generated.resources.action_back
+import lawapp.shared.generated.resources.action_correct
+import lawapp.shared.generated.resources.action_revise_quiz
+import lawapp.shared.generated.resources.action_see_submission
+import lawapp.shared.generated.resources.eval_code_required
+import lawapp.shared.generated.resources.eval_completed_message
+import lawapp.shared.generated.resources.eval_consult
+import lawapp.shared.generated.resources.eval_detail_duration
+import lawapp.shared.generated.resources.eval_detail_period
+import lawapp.shared.generated.resources.eval_detail_questions
+import lawapp.shared.generated.resources.eval_detail_score
+import lawapp.shared.generated.resources.eval_in_progress_message
+import lawapp.shared.generated.resources.eval_locked_message
+import lawapp.shared.generated.resources.eval_questions_progress
+import lawapp.shared.generated.resources.eval_resume
+import lawapp.shared.generated.resources.eval_start
+import lawapp.shared.generated.resources.eval_status_available
+import lawapp.shared.generated.resources.eval_status_done
+import lawapp.shared.generated.resources.eval_status_in_progress
+import lawapp.shared.generated.resources.eval_students_code
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun EvaluationDetailPage(
@@ -57,7 +75,7 @@ fun EvaluationDetailPage(
         onContinue = onContinue,
         onReviseWithQuiz = onReviseWithQuiz,
         onCorrect = onCorrect,
-        scrollVertical
+        scrollVertical = scrollVertical,
     )
 }
 
@@ -74,211 +92,153 @@ fun EvaluationDetailBuild(
 ) {
     val completed = evaluation.status == EvaluationStatus.Completed || evaluation.alreadySubmitted
     val lockedByCode = evaluation.requiresCode && !evaluation.unlocked && !isTeacher
-
-    Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(scrollVertical)
-            .padding(16.dp)
-    ) {
-        Column(modifier) {
-            Text(
-                text = "< Retour aux evaluations",
-                color = Color.White,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(30.dp))
-                    .background(Color.White.copy(alpha = 0.14f))
-                    .clickable(onClick = onBack)
-                    .padding(horizontal = 14.dp, vertical = 9.dp)
-            )
-            Spacer(Modifier.height(14.dp))
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(32.dp))
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                BlueDark.copy(alpha = 0.95f),
-                                Color(0xFF0F172A).copy(alpha = 0.94f)
-                            )
-                        )
-                    )
-                    .padding(20.dp)
-            ) {
-                Column {
-                    Text(evaluation.domain, color = Color.White.copy(alpha = 0.7f), fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = evaluation.title,
-                        color = Color.White,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 28.sp,
-                        lineHeight = 31.sp
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    Text(
-                        text = evaluation.description,
-                        color = Color.White.copy(alpha = 0.75f),
-                        lineHeight = 20.sp
-                    )
-                    Spacer(Modifier.height(22.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        DetailMetric(
-                            label = if (completed) "Score final" else "Progression",
-                            value = if (completed) "${evaluation.score}%" else "${(evaluation.progress * 100).toInt()}%",
-                            modifier = Modifier.weight(1f)
-                        )
-                        DetailMetric(
-                            label = "Chrono",
-                            value = evaluation.compteurMinutes?.takeIf { it > 0 }?.let { "$it min" }
-                                ?: evaluation.duration,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-            }
-            Spacer(Modifier.height(14.dp))
-            Card(
-                shape = RoundedCornerShape(28.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.9f))
-            ) {
-                Column(Modifier.padding(18.dp)) {
-                    Text(
-                        text = "Parcours",
-                        color = Color.Black.copy(alpha = 0.86f),
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 21.sp
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    LinearProgressIndicator(
-                        progress = { evaluation.progress },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(10.dp)
-                            .clip(RoundedCornerShape(50.dp)),
-                        color = if (completed) Color(0xFF10B981) else Color(0xFF2563EB),
-                        trackColor = Color.Black.copy(alpha = 0.08f)
-                    )
-                    Spacer(Modifier.height(14.dp))
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        DetailLine("Niveau", evaluation.level)
-                        DetailLine("Questions", "${evaluation.completedQuestions}/${evaluation.questionCount}")
-                        DetailLine("Chrono", evaluation.duration)
-                    }
-                    Spacer(Modifier.height(18.dp))
-                    Text(
-                        text = when {
-                            lockedByCode -> "Cette evaluation est privee. Entrez le code fourni par l'enseignant depuis la liste."
-                            completed -> "Evaluation terminee. Consulte ton score, puis relance un quiz pour consolider tes acquis."
-                            else -> "Une fois commencee, l'evaluation verrouille les menus et la navigation. Tes reponses sont conservees jusqu'a la soumission."
-                        },
-                        color = Color.Black.copy(alpha = 0.56f),
-                        lineHeight = 19.sp
-                    )
-                    if (isTeacher && !evaluation.accessCode.isNullOrBlank()) {
-                        Spacer(Modifier.height(12.dp))
-                        Text(
-                            "Code etudiants : ${evaluation.accessCode}",
-                            color = BlueDark,
-                            fontWeight = FontWeight.ExtraBold,
-                        )
-                    }
-                    if (isTeacher) {
-                        Spacer(Modifier.height(12.dp))
-                        Button(
-                            onClick = onCorrect,
-                            modifier = Modifier.fillMaxWidth().height(48.dp),
-                            shape = RoundedCornerShape(16.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0F172A))
-                        ) {
-                            Text("Ouvrir la correction", fontWeight = FontWeight.Bold)
-                        }
-                    }
-                    Spacer(Modifier.height(18.dp))
-                    Button(
-                        onClick = if (completed) onReviseWithQuiz else onContinue,
-                        enabled = completed || (!lockedByCode && evaluation.canAnswer),
-                        modifier = Modifier.fillMaxWidth().height(52.dp),
-                        shape = RoundedCornerShape(18.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = BlueDark)
-                    ) {
-                        Text(
-                        text = when {
-                            completed -> "Reviser avec un quiz"
-                            lockedByCode -> "Code requis"
-                            evaluation.completedQuestions > 0 -> "Reprendre l'evaluation"
-                            evaluation.canAnswer -> "Commencer l'evaluation"
-                            else -> "Consulter l'evaluation"
-                        },
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-            }
-            Spacer(Modifier.height(14.dp))
-            Text(
-                text = "Recommandations",
-                color = Color.White,
-                fontWeight = FontWeight.Bold,
-                fontSize = 21.sp
-            )
-            Spacer(Modifier.height(10.dp))
-            RecommendationCard("Relis les fiches de ${evaluation.domain}", "Priorite elevee")
-            Spacer(Modifier.height(10.dp))
-            RecommendationCard("Fais un quiz chronometre de 5 questions", "Entrainement")
-            Spacer(Modifier.height(90.dp))
-        }
+    val inProgress = !completed && (evaluation.completedQuestions > 0 || evaluation.progress > 0f)
+    val statusLabel = when {
+        completed -> stringResource(Res.string.eval_status_done)
+        inProgress -> stringResource(Res.string.eval_status_in_progress)
+        else -> stringResource(Res.string.eval_status_available)
     }
-}
+    val period = formatDateRange(evaluation.startDate, evaluation.endDate)
+    val questions = formatQuestionProgress(evaluation.completedQuestions, evaluation.questionCount)
+    val duration = evaluation.compteurMinutes?.takeIf { it > 0 }?.let { "$it min" }
+        ?: evaluation.duration.takeIf { it.isNotBlank() && !it.contains("null", ignoreCase = true) }
 
-@Composable
-private fun DetailMetric(label: String, value: String, modifier: Modifier = Modifier) {
     Column(
         modifier
-            .clip(RoundedCornerShape(22.dp))
-            .background(Color.White.copy(alpha = 0.14f))
-            .padding(14.dp)
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .appHorizontalSafeDrawing()
+            .verticalScroll(scrollVertical)
+            .padding(horizontal = AppDimens.ScreenHorizontal)
+            .padding(top = AppDimens.Space8)
+            .appNavigationBars()
+            .padding(bottom = AppDimens.BottomBarHeight + AppDimens.ListBottomExtra)
     ) {
-        Text(value, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 24.sp)
-        Text(label, color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
-    }
-}
-
-@Composable
-private fun DetailLine(label: String, value: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(label, color = Color.Black.copy(alpha = 0.42f), fontSize = 11.sp)
-        Text(value, color = Color.Black.copy(alpha = 0.85f), fontWeight = FontWeight.Bold, fontSize = 13.sp)
-    }
-}
-
-@Composable
-private fun RecommendationCard(title: String, tag: String) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(Color.White.copy(alpha = 0.16f))
-            .padding(14.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, color = Color.White, fontWeight = FontWeight.Bold)
-            Text(tag, color = Color.White.copy(alpha = 0.62f), fontSize = 12.sp)
+        TextButton(onClick = onBack) {
+            Text(stringResource(Res.string.action_back))
         }
-        Spacer(Modifier.width(12.dp))
-        Text(">", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 22.sp)
+        PageHeader(
+            title = evaluation.title,
+            stats = joinMeta(statusLabel, evaluation.domain.takeIf { it.isNotBlank() && it != evaluation.title }),
+        )
+        Spacer(Modifier.height(AppDimens.Space16))
+        AppCard {
+            Text(
+                text = stringResource(Res.string.eval_detail_score),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(AppDimens.Space8))
+            ScoreBlock(score = if (completed) evaluation.score else null)
+            HiddenProgressBar(
+                progress = evaluation.progress,
+                modifier = Modifier.padding(top = AppDimens.Space16),
+            )
+            Spacer(Modifier.height(AppDimens.Space16))
+            if (questions != null) {
+                DetailInfo(
+                    label = stringResource(Res.string.eval_detail_questions),
+                    value = stringResource(
+                        Res.string.eval_questions_progress,
+                        evaluation.completedQuestions,
+                        evaluation.questionCount,
+                    ),
+                )
+            }
+            if (period != null) {
+                Spacer(Modifier.height(AppDimens.Space8))
+                DetailInfo(
+                    label = stringResource(Res.string.eval_detail_period),
+                    value = period,
+                )
+            }
+            if (!duration.isNullOrBlank() && period == null) {
+                Spacer(Modifier.height(AppDimens.Space8))
+                DetailInfo(
+                    label = stringResource(Res.string.eval_detail_duration),
+                    value = duration,
+                )
+            }
+            Spacer(Modifier.height(AppDimens.Space16))
+            Text(
+                text = when {
+                    lockedByCode -> stringResource(Res.string.eval_locked_message)
+                    completed -> stringResource(Res.string.eval_completed_message)
+                    else -> stringResource(Res.string.eval_in_progress_message)
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (isTeacher && !evaluation.accessCode.isNullOrBlank()) {
+                Spacer(Modifier.height(AppDimens.Space12))
+                StatusBadge(
+                    text = stringResource(Res.string.eval_students_code, evaluation.accessCode),
+                    tone = StatusBadgeTone.Info,
+                )
+            }
+            if (isTeacher) {
+                Spacer(Modifier.height(AppDimens.Space12))
+                TonalButton(
+                    text = stringResource(Res.string.action_correct),
+                    onClick = onCorrect,
+                )
+            }
+            Spacer(Modifier.height(AppDimens.Space16))
+            if (completed) {
+                PrimaryButton(
+                    text = stringResource(Res.string.action_see_submission),
+                    onClick = onContinue,
+                )
+                Spacer(Modifier.height(AppDimens.Space8))
+                TonalButton(
+                    text = stringResource(Res.string.action_revise_quiz),
+                    onClick = onReviseWithQuiz,
+                )
+            } else {
+                PrimaryButton(
+                    text = when {
+                        lockedByCode -> stringResource(Res.string.eval_code_required)
+                        evaluation.completedQuestions > 0 -> stringResource(Res.string.eval_resume)
+                        evaluation.canAnswer -> stringResource(Res.string.eval_start)
+                        else -> stringResource(Res.string.eval_consult)
+                    },
+                    onClick = onContinue,
+                    enabled = !lockedByCode && (evaluation.canAnswer || evaluation.completedQuestions > 0),
+                )
+            }
+        }
     }
 }
 
 @Composable
-@Preview(showBackground = true)
+private fun DetailInfo(label: String, value: String) {
+    Column {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(AppDimens.Space4))
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}
+
+@Composable
+@Preview(showBackground = true, name = "Détail évaluation clair")
 fun EvaluationDetailPreview() {
-    EvaluationDetailBuild(Constants.evaluations.first())
+    LawAppPreview {
+        EvaluationDetailBuild(Constants.evaluations.first())
+    }
+}
+
+@Composable
+@Preview(showBackground = true, name = "Détail évaluation sombre")
+fun EvaluationDetailPreviewDark() {
+    LawAppPreview(dark = true) {
+        EvaluationDetailBuild(Constants.evaluations[1])
+    }
 }

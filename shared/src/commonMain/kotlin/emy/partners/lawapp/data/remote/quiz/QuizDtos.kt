@@ -1,5 +1,7 @@
 package emy.partners.lawapp.data.remote.quiz
 
+import emy.partners.lawapp.data.remote.sanitizeServerText
+import emy.partners.lawapp.data.remote.sanitizeServerTextOrEmpty
 import emy.partners.lawapp.domain.models.QuizQuestion
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
@@ -178,10 +180,10 @@ fun QuizSummaryDto.toSummary(
         ?: "Quiz"
     return QuizSummary(
         id = quizId,
-        title = resolvedTitle,
-        description = description.orEmpty(),
+        title = resolvedTitle.sanitizeServerText(),
+        description = description.sanitizeServerTextOrEmpty(),
         notionTypeId = notionTypeId ?: notionType?.id,
-        notionTypeLabel = label,
+        notionTypeLabel = label.sanitizeServerText(),
         totalLevels = progress?.totalLevels ?: 0,
         highestCompletedLevelOrder = progress?.highestCompletedLevelOrder ?: 0,
         progressPercent = ((progress?.progressPercent ?: 0.0) / 100.0).toFloat().coerceIn(0f, 1f),
@@ -193,15 +195,16 @@ fun QuizSummaryDto.toSummary(
 fun QuizDetailDto.toPlayContent(): QuizPlayContent? {
     val quizId = id ?: return null
     val resolvedTitle = title?.takeIf { it.isNotBlank() } ?: return null
-    val label = notionType?.label?.takeIf { it.isNotBlank() }
+    val label = (notionType?.label?.takeIf { it.isNotBlank() }
         ?: notionType?.code?.takeIf { it.isNotBlank() }
-        ?: "Quiz"
+        ?: "Quiz").sanitizeServerText()
     val playLevels = levels
         .sortedBy { it.levelOrder ?: Int.MAX_VALUE }
         .mapIndexed { index, level ->
             QuizPlayLevel(
                 id = level.id ?: (index + 1).toLong(),
-                title = level.title?.takeIf { it.isNotBlank() } ?: "Niveau ${level.levelOrder ?: (index + 1)}",
+                title = level.title?.takeIf { it.isNotBlank() }?.sanitizeServerText()
+                    ?: "Niveau ${level.levelOrder ?: (index + 1)}",
                 levelOrder = level.levelOrder ?: (index + 1),
                 questions = level.questions.mapIndexedNotNull { questionIndex, question ->
                     question.toQuizQuestion(
@@ -214,8 +217,8 @@ fun QuizDetailDto.toPlayContent(): QuizPlayContent? {
         .filter { it.questions.isNotEmpty() }
     return QuizPlayContent(
         id = quizId,
-        title = resolvedTitle,
-        description = description.orEmpty(),
+        title = resolvedTitle.sanitizeServerText(),
+        description = description.sanitizeServerTextOrEmpty(),
         notionTypeLabel = label,
         levels = playLevels,
     )
@@ -226,14 +229,14 @@ fun QuizQuestionDto.toQuizQuestion(
     category: String,
 ): QuizQuestion? {
     val questionTitle = title?.takeIf { it.isNotBlank() } ?: return null
-    val labels = options.mapNotNull { it.option?.takeIf { option -> option.isNotBlank() } }
+    val labels = options.mapNotNull { it.option?.takeIf { option -> option.isNotBlank() }?.sanitizeServerText() }
     if (labels.isEmpty()) return null
     val correctIndex = options.indexOfFirst { it.valid == true || it.goal == true }
         .takeIf { it >= 0 }
         ?: 0
     return QuizQuestion(
         id = id ?: fallbackId,
-        title = questionTitle,
+        title = questionTitle.sanitizeServerText(),
         category = category,
         options = labels,
         correctIndex = correctIndex,

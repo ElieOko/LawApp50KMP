@@ -2,7 +2,6 @@ package emy.partners.lawapp.presentation.pages
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,7 +20,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
@@ -34,13 +36,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import emy.partners.lawapp.data.remote.auth.AuthRepository
 import emy.partners.lawapp.data.remote.auth.AuthSession
 import emy.partners.lawapp.data.remote.auth.AuthUserProfile
@@ -52,20 +49,99 @@ import emy.partners.lawapp.data.remote.teacher.TeacherRepository
 import emy.partners.lawapp.presentation.components.basics.ProfilePhotoAvatar
 import emy.partners.lawapp.presentation.components.basics.rememberFilePickerLauncher
 import emy.partners.lawapp.presentation.pages.auth.AuthChoiceChips
-import emy.partners.lawapp.presentation.pages.auth.AuthColors
-import emy.partners.lawapp.presentation.pages.auth.AuthFormPanel
 import emy.partners.lawapp.presentation.pages.auth.AuthLoadingDialog
 import emy.partners.lawapp.presentation.pages.auth.AuthMessageDialog
-import emy.partners.lawapp.presentation.pages.auth.AuthPrimaryButton
 import emy.partners.lawapp.presentation.pages.auth.AuthTextField
-import emy.partners.lawapp.presentation.settings.LocalAppUiController
-import emy.partners.lawapp.presentation.settings.t
-import emy.partners.lawapp.presentation.themes.BlueDark
+import emy.partners.lawapp.presentation.ui.AppDimens
+import emy.partners.lawapp.presentation.ui.LawAppPreview
+import emy.partners.lawapp.presentation.ui.components.AppCard
+import emy.partners.lawapp.presentation.ui.components.AppConfirmDialog
+import emy.partners.lawapp.presentation.ui.components.Chevron
+import emy.partners.lawapp.presentation.ui.components.DestructiveOutlinedButton
+import emy.partners.lawapp.presentation.ui.components.ListRow
+import emy.partners.lawapp.presentation.ui.components.PrimaryButton
+import emy.partners.lawapp.presentation.ui.components.appHorizontalSafeDrawing
+import emy.partners.lawapp.presentation.ui.components.appNavigationBars
+import emy.partners.lawapp.presentation.ui.joinMeta
+import emy.partners.lawapp.presentation.ui.profileCompletionPercent
 import kotlinx.coroutines.launch
-
-private val ProfileBgLight = Color(0xFFE8EEF7)
-private val ProfileBgDark = Color(0xFF0B1220)
-private val PanelShape = RoundedCornerShape(28.dp)
+import lawapp.shared.generated.resources.Res
+import lawapp.shared.generated.resources.action_cancel
+import lawapp.shared.generated.resources.action_change_photo
+import lawapp.shared.generated.resources.action_complete_profile
+import lawapp.shared.generated.resources.action_confirm
+import lawapp.shared.generated.resources.action_confirm_account_type
+import lawapp.shared.generated.resources.action_edit
+import lawapp.shared.generated.resources.action_save
+import lawapp.shared.generated.resources.action_see_less
+import lawapp.shared.generated.resources.action_sign_in
+import lawapp.shared.generated.resources.action_sign_out
+import lawapp.shared.generated.resources.common_not_specified
+import lawapp.shared.generated.resources.profile_account_failed
+import lawapp.shared.generated.resources.profile_account_saved
+import lawapp.shared.generated.resources.profile_account_type
+import lawapp.shared.generated.resources.profile_account_type_confirm
+import lawapp.shared.generated.resources.profile_account_type_hint
+import lawapp.shared.generated.resources.profile_city
+import lawapp.shared.generated.resources.profile_complete_student
+import lawapp.shared.generated.resources.profile_complete_student_hint
+import lawapp.shared.generated.resources.profile_complete_teacher
+import lawapp.shared.generated.resources.profile_complete_teacher_hint
+import lawapp.shared.generated.resources.profile_completed_title
+import lawapp.shared.generated.resources.profile_completion
+import lawapp.shared.generated.resources.profile_department
+import lawapp.shared.generated.resources.profile_email
+import lawapp.shared.generated.resources.profile_failed
+import lawapp.shared.generated.resources.profile_first_name
+import lawapp.shared.generated.resources.profile_full_name
+import lawapp.shared.generated.resources.profile_gender
+import lawapp.shared.generated.resources.profile_gender_female
+import lawapp.shared.generated.resources.profile_gender_male
+import lawapp.shared.generated.resources.profile_guest_message
+import lawapp.shared.generated.resources.profile_guest_title
+import lawapp.shared.generated.resources.profile_info
+import lawapp.shared.generated.resources.profile_justificatif
+import lawapp.shared.generated.resources.profile_language
+import lawapp.shared.generated.resources.profile_last_name
+import lawapp.shared.generated.resources.profile_logout_message
+import lawapp.shared.generated.resources.profile_logout_title
+import lawapp.shared.generated.resources.profile_phone
+import lawapp.shared.generated.resources.profile_plan_premium
+import lawapp.shared.generated.resources.profile_plan_standard
+import lawapp.shared.generated.resources.profile_promotion
+import lawapp.shared.generated.resources.profile_promotion_required_message
+import lawapp.shared.generated.resources.profile_promotion_required_title
+import lawapp.shared.generated.resources.profile_refresh_failed
+import lawapp.shared.generated.resources.profile_refresh_title
+import lawapp.shared.generated.resources.profile_required_message
+import lawapp.shared.generated.resources.profile_required_title
+import lawapp.shared.generated.resources.profile_role_student
+import lawapp.shared.generated.resources.profile_role_teacher
+import lawapp.shared.generated.resources.profile_save_student
+import lawapp.shared.generated.resources.profile_save_teacher
+import lawapp.shared.generated.resources.profile_saving
+import lawapp.shared.generated.resources.profile_school
+import lawapp.shared.generated.resources.profile_security
+import lawapp.shared.generated.resources.profile_see_more_count
+import lawapp.shared.generated.resources.profile_settings
+import lawapp.shared.generated.resources.profile_student_failed
+import lawapp.shared.generated.resources.profile_student_id
+import lawapp.shared.generated.resources.profile_student_saved_message
+import lawapp.shared.generated.resources.profile_student_saved_title
+import lawapp.shared.generated.resources.profile_teacher_failed
+import lawapp.shared.generated.resources.profile_teacher_saved_message
+import lawapp.shared.generated.resources.profile_teacher_saved_title
+import lawapp.shared.generated.resources.profile_teacher_type
+import lawapp.shared.generated.resources.profile_teacher_type_required_message
+import lawapp.shared.generated.resources.profile_teacher_type_required_title
+import lawapp.shared.generated.resources.profile_theme
+import lawapp.shared.generated.resources.profile_update_failed
+import lawapp.shared.generated.resources.profile_updated_message
+import lawapp.shared.generated.resources.profile_updated_title
+import lawapp.shared.generated.resources.profile_user_fallback
+import lawapp.shared.generated.resources.profile_username
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
 
 private data class ProfilePopup(
     val title: String,
@@ -104,8 +180,6 @@ fun ProfilBuild(
     onOpenLanguageSettings: () -> Unit = {},
     onOpenSecurityEngagement: () -> Unit = {},
 ) {
-    val ui = LocalAppUiController.current
-    val strings = ui.settings
     var currentSession by remember(session) { mutableStateOf(session) }
     val isLoggedIn = !currentSession?.accessToken.isNullOrBlank()
     val profile = currentSession?.profile.takeIf { isLoggedIn }
@@ -116,13 +190,17 @@ fun ProfilBuild(
     var isRefreshing by remember { mutableStateOf(false) }
     var isEditing by remember { mutableStateOf(false) }
     var popup by remember { mutableStateOf<ProfilePopup?>(null) }
+    var confirmLogout by remember { mutableStateOf(false) }
+    var confirmAccountType by remember { mutableStateOf(false) }
 
     var promotions by remember { mutableStateOf<List<NamedOption>>(emptyList()) }
     var etablissements by remember { mutableStateOf<List<NamedOption>>(emptyList()) }
     var selectedPromotionName by remember { mutableStateOf("") }
     var selectedEtablissementName by remember { mutableStateOf("") }
     var matricule by remember { mutableStateOf("") }
-    var studentGender by remember { mutableStateOf("Masculin") }
+    val genderMale = stringResource(Res.string.profile_gender_male)
+    val genderFemale = stringResource(Res.string.profile_gender_female)
+    var studentGender by remember { mutableStateOf(genderMale) }
     var studentProfileDone by remember(profile?.userId) {
         mutableStateOf(StudentRepository.isStudentProfileCompleted(profile?.userId))
     }
@@ -130,7 +208,7 @@ fun ProfilBuild(
     var selectedTeacherTypeName by remember { mutableStateOf("") }
     var teacherDepartement by remember { mutableStateOf("") }
     var teacherJustificatif by remember { mutableStateOf("") }
-    var teacherGender by remember { mutableStateOf("Masculin") }
+    var teacherGender by remember { mutableStateOf(genderMale) }
     var teacherEtablissementName by remember { mutableStateOf("") }
     var teacherProfileDone by remember(profile?.userId) {
         mutableStateOf(TeacherRepository.isTeacherProfileCompleted(profile?.userId))
@@ -145,7 +223,14 @@ fun ProfilBuild(
 
     val scope = rememberCoroutineScope()
     val pullState = rememberPullToRefreshState()
-    val pageBg = if (ui.settings.darkMode) ProfileBgDark else ProfileBgLight
+    val notSpecified = stringResource(Res.string.common_not_specified)
+    val fallbackName = stringResource(Res.string.profile_user_fallback)
+    val strRequiredTitle = stringResource(Res.string.profile_required_title)
+    val strRequiredMessage = stringResource(Res.string.profile_required_message)
+    val strPromotionRequiredTitle = stringResource(Res.string.profile_promotion_required_title)
+    val strPromotionRequiredMessage = stringResource(Res.string.profile_promotion_required_message)
+    val strTeacherTypeRequiredTitle = stringResource(Res.string.profile_teacher_type_required_title)
+    val strTeacherTypeRequiredMessage = stringResource(Res.string.profile_teacher_type_required_message)
 
     val pickPhoto = rememberFilePickerLauncher { files ->
         val image = files.firstOrNull {
@@ -157,7 +242,6 @@ fun ProfilBuild(
         }
     }
 
-    // Charge les types de compte en silence (pas de popup de chargement).
     LaunchedEffect(isLoggedIn, profile?.userId, profile?.hasAccountType) {
         if (!isLoggedIn || profile?.hasAccountType == true) return@LaunchedEffect
         AuthRepository.getSelectableAccounts().onSuccess { accounts ->
@@ -171,7 +255,6 @@ fun ProfilBuild(
         }
     }
 
-    // Charge promotions / etablissements pour completer le profil etudiant.
     LaunchedEffect(isLoggedIn, profile?.isStudent, studentProfileDone) {
         if (!isLoggedIn || profile?.isStudent != true || studentProfileDone) return@LaunchedEffect
         val promoResult = StudentRepository.loadPromotions()
@@ -212,13 +295,66 @@ fun ProfilBuild(
 
     AuthLoadingDialog(
         visible = isSaving,
-        message = strings.t("Enregistrement...", "Saving...")
+        message = stringResource(Res.string.profile_saving),
     )
     popup?.let { dialog ->
         AuthMessageDialog(
             title = dialog.title,
             message = dialog.message,
-            onConfirm = { popup = null }
+            onConfirm = { popup = null },
+        )
+    }
+    if (confirmLogout) {
+        AppConfirmDialog(
+            title = stringResource(Res.string.profile_logout_title),
+            message = stringResource(Res.string.profile_logout_message),
+            confirmLabel = stringResource(Res.string.action_sign_out),
+            cancelLabel = stringResource(Res.string.action_cancel),
+            destructive = true,
+            onConfirm = {
+                confirmLogout = false
+                AuthRepository.clearSession()
+                currentSession = null
+                selectableAccounts = emptyList()
+                selectedAccountName = ""
+                isEditing = false
+            },
+            onDismiss = { confirmLogout = false },
+        )
+    }
+    if (confirmAccountType) {
+        AppConfirmDialog(
+            title = stringResource(Res.string.profile_account_type),
+            message = stringResource(Res.string.profile_account_type_confirm),
+            confirmLabel = stringResource(Res.string.action_confirm),
+            onConfirm = {
+                confirmAccountType = false
+                val account = selectableAccounts.firstOrNull {
+                    it.displayLabel.equals(selectedAccountName, ignoreCase = true)
+                } ?: return@AppConfirmDialog
+                isSaving = true
+                scope.launch {
+                    val result = AuthRepository.selectAccountType(account)
+                    isSaving = false
+                    result.onSuccess { updated ->
+                        currentSession = updated
+                        popup = ProfilePopup(
+                            title = getString(Res.string.profile_completed_title),
+                            message = getString(
+                                Res.string.profile_account_saved,
+                                updated.profile?.accountTypeLabel ?: account.displayLabel,
+                            ),
+                        )
+                    }.onFailure { error ->
+                        currentSession = AuthRepository.currentSession
+                        popup = ProfilePopup(
+                            title = getString(Res.string.profile_failed),
+                            message = error.message ?: getString(Res.string.profile_account_failed),
+                        )
+                    }
+                }
+            },
+            onDismiss = { confirmAccountType = false },
         )
     }
 
@@ -238,13 +374,32 @@ fun ProfilBuild(
                 }
                 .onFailure { error ->
                     popup = ProfilePopup(
-                        title = strings.t("Actualisation", "Refresh"),
-                        message = error.message
-                            ?: strings.t("Impossible de rafraichir le profil", "Unable to refresh profile")
+                        title = getString(Res.string.profile_refresh_title),
+                        message = error.message ?: getString(Res.string.profile_refresh_failed),
                     )
                 }
             isRefreshing = false
         }
+    }
+
+    val completion = profileCompletionPercent(
+        values = listOf(email, firstName, lastName, phone, city, pseudo),
+        extraCompleted = listOfNotNull(
+            profile?.hasAccountType?.takeIf { it },
+            studentProfileDone.takeIf { profile?.isStudent == true && it },
+            teacherProfileDone.takeIf { profile?.isTeacher == true && it },
+        ).size,
+        extraTotal = 1 + (if (profile?.isStudent == true || profile?.isTeacher == true) 1 else 0),
+    )
+    val roleLabel = when {
+        profile?.isStudent == true -> stringResource(Res.string.profile_role_student)
+        profile?.isTeacher == true -> stringResource(Res.string.profile_role_teacher)
+        else -> null
+    }
+    val planLabel = if (profile?.premium == true) {
+        stringResource(Res.string.profile_plan_premium)
+    } else {
+        stringResource(Res.string.profile_plan_standard)
     }
 
     PullToRefreshBox(
@@ -253,89 +408,109 @@ fun ProfilBuild(
         state = pullState,
         modifier = modifier
             .fillMaxSize()
-            .background(pageBg)
+            .background(MaterialTheme.colorScheme.background)
+            .appHorizontalSafeDrawing(),
     ) {
         Column(
             Modifier
                 .fillMaxSize()
                 .verticalScroll(scrollVertical)
-                .padding(horizontal = 14.dp)
-                .padding(top = 8.dp, bottom = 90.dp)
+                .padding(horizontal = AppDimens.ScreenHorizontal)
+                .padding(top = AppDimens.Space8)
+                .appNavigationBars()
+                .padding(bottom = AppDimens.BottomBarHeight + AppDimens.ListBottomExtra),
         ) {
-            ProfileHeaderCard(
+            ProfileHeader(
                 profile = profile,
                 isLoggedIn = isLoggedIn,
+                displayName = if (isLoggedIn) {
+                    profile?.fullName?.takeIf { it.isNotBlank() } ?: fallbackName
+                } else {
+                    stringResource(Res.string.profile_guest_title)
+                },
+                subtitle = if (isLoggedIn) joinMeta(roleLabel, planLabel) else stringResource(Res.string.profile_guest_message),
                 onChangePhoto = if (isLoggedIn) pickPhoto else null,
-                changePhotoLabel = strings.t("Changer la photo", "Change photo"),
+                changePhotoLabel = stringResource(Res.string.action_change_photo),
             )
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(AppDimens.Space16))
 
             if (isLoggedIn) {
-                AuthFormPanel {
+                if (completion < 100) {
+                    AppCard {
+                        Text(
+                            text = stringResource(Res.string.profile_completion, completion),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Spacer(Modifier.height(AppDimens.Space12))
+                        LinearProgressIndicator(
+                            progress = { (completion / 100f).coerceIn(0f, 1f) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(AppDimens.ProgressHeight)
+                                .clip(RoundedCornerShape(AppDimens.Radius12)),
+                        )
+                        Spacer(Modifier.height(AppDimens.Space12))
+                        PrimaryButton(
+                            text = stringResource(Res.string.action_complete_profile),
+                            onClick = { isEditing = true },
+                        )
+                    }
+                    Spacer(Modifier.height(AppDimens.Space16))
+                }
+
+                AppCard {
                     Row(
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = strings.t("Informations du compte", "Account information"),
-                            color = AuthColors.TextPrimary,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 18.sp
+                            text = stringResource(Res.string.profile_info),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
                         )
-                        Text(
-                            text = if (isEditing) {
-                                strings.t("Annuler", "Cancel")
-                            } else {
-                                strings.t("Modifier", "Edit")
-                            },
-                            color = AuthColors.AccentBright,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(20.dp))
-                                .clickable {
-                                    if (isEditing) {
-                                        email = profile?.email.orEmpty()
-                                        pseudo = profile?.username?.trimStart('@').orEmpty()
-                                        phone = profile?.phone.orEmpty()
-                                        city = profile?.city.orEmpty()
-                                        firstName = profile?.firstName.orEmpty()
-                                        lastName = profile?.lastName.orEmpty()
-                                    }
-                                    isEditing = !isEditing
-                                }
-                                .padding(horizontal = 10.dp, vertical = 6.dp)
-                        )
+                        TextButton(onClick = {
+                            if (isEditing) {
+                                email = profile?.email.orEmpty()
+                                pseudo = profile?.username?.trimStart('@').orEmpty()
+                                phone = profile?.phone.orEmpty()
+                                city = profile?.city.orEmpty()
+                                firstName = profile?.firstName.orEmpty()
+                                lastName = profile?.lastName.orEmpty()
+                            }
+                            isEditing = !isEditing
+                        }) {
+                            Text(
+                                if (isEditing) stringResource(Res.string.action_cancel)
+                                else stringResource(Res.string.action_edit),
+                            )
+                        }
                     }
-                    Spacer(Modifier.height(14.dp))
-
+                    Spacer(Modifier.height(AppDimens.Space8))
                     if (isEditing) {
-                        AuthTextField(value = email, onValueChange = { email = it }, label = "Email", keyboardType = KeyboardType.Email)
-                        Spacer(Modifier.height(10.dp))
-                        AuthTextField(value = pseudo, onValueChange = { pseudo = it }, label = strings.t("Pseudo", "Username"))
-                        Spacer(Modifier.height(10.dp))
-                        AuthTextField(value = phone, onValueChange = { phone = it }, label = strings.t("Telephone", "Phone"), keyboardType = KeyboardType.Phone)
-                        Spacer(Modifier.height(10.dp))
-                        AuthTextField(value = city, onValueChange = { city = it }, label = strings.t("Ville", "City"))
-                        Spacer(Modifier.height(10.dp))
-                        AuthTextField(value = firstName, onValueChange = { firstName = it }, label = strings.t("Prenom", "First name"))
-                        Spacer(Modifier.height(10.dp))
-                        AuthTextField(value = lastName, onValueChange = { lastName = it }, label = strings.t("Nom", "Last name"))
-                        Spacer(Modifier.height(14.dp))
-                        AuthPrimaryButton(
-                            text = strings.t("Enregistrer", "Save"),
+                        AuthTextField(value = email, onValueChange = { email = it }, label = stringResource(Res.string.profile_email), keyboardType = KeyboardType.Email)
+                        Spacer(Modifier.height(AppDimens.Space8))
+                        AuthTextField(value = pseudo, onValueChange = { pseudo = it }, label = stringResource(Res.string.profile_username))
+                        Spacer(Modifier.height(AppDimens.Space8))
+                        AuthTextField(value = phone, onValueChange = { phone = it }, label = stringResource(Res.string.profile_phone), keyboardType = KeyboardType.Phone)
+                        Spacer(Modifier.height(AppDimens.Space8))
+                        AuthTextField(value = city, onValueChange = { city = it }, label = stringResource(Res.string.profile_city))
+                        Spacer(Modifier.height(AppDimens.Space8))
+                        AuthTextField(value = firstName, onValueChange = { firstName = it }, label = stringResource(Res.string.profile_first_name))
+                        Spacer(Modifier.height(AppDimens.Space8))
+                        AuthTextField(value = lastName, onValueChange = { lastName = it }, label = stringResource(Res.string.profile_last_name))
+                        Spacer(Modifier.height(AppDimens.Space12))
+                        PrimaryButton(
+                            text = stringResource(Res.string.action_save),
                             enabled = !isSaving,
                             onClick = {
                                 if (email.isBlank() || firstName.isBlank() || lastName.isBlank() || city.isBlank() || phone.isBlank() || pseudo.isBlank()) {
                                     popup = ProfilePopup(
-                                        title = strings.t("Champs requis", "Required fields"),
-                                        message = strings.t(
-                                            "Merci de remplir email, pseudo, telephone, ville, prenom et nom.",
-                                            "Please fill email, username, phone, city, first name and last name."
-                                        )
+                                        title = strRequiredTitle,
+                                        message = strRequiredMessage,
                                     )
-                                    return@AuthPrimaryButton
+                                    return@PrimaryButton
                                 }
                                 isSaving = true
                                 scope.launch {
@@ -354,177 +529,117 @@ fun ProfilBuild(
                                         currentSession = updated
                                         isEditing = false
                                         popup = ProfilePopup(
-                                            title = strings.t("Profil mis a jour", "Profile updated"),
-                                            message = strings.t(
-                                                "Vos informations ont ete enregistrees.",
-                                                "Your information has been saved."
-                                            )
+                                            title = getString(Res.string.profile_updated_title),
+                                            message = getString(Res.string.profile_updated_message),
                                         )
                                     }.onFailure { error ->
                                         popup = ProfilePopup(
-                                            title = strings.t("Echec", "Failed"),
-                                            message = error.message
-                                                ?: strings.t("Mise a jour impossible", "Update failed")
+                                            title = getString(Res.string.profile_failed),
+                                            message = error.message ?: getString(Res.string.profile_update_failed),
                                         )
                                     }
                                 }
-                            }
+                            },
                         )
                     } else {
-                        ProfileInfoRow(label = "Premium", value = if (profile?.premium == true) strings.t("Oui", "Yes") else strings.t("Non", "No"))
-                        ProfileInfoRow(label = "Email", value = profile?.email.orDash())
-                        ProfileInfoRow(label = strings.t("Nom", "Last name"), value = profile?.lastName.orDash())
-                        ProfileInfoRow(label = strings.t("Prenom", "First name"), value = profile?.firstName.orDash())
-                        ProfileInfoRow(label = strings.t("Pseudo", "Username"), value = profile?.username.orDash())
-                        ProfileInfoRow(label = strings.t("Telephone", "Phone"), value = profile?.phone.orDash())
-                        ProfileInfoRow(label = strings.t("Ville", "City"), value = profile?.city.orDash())
-                        ProfileInfoRow(label = "Fullname", value = profile?.fullName.orDash())
-                        ProfileInfoRow(
-                            label = strings.t("Type de compte", "Account type"),
-                            value = if (profile?.hasAccountType == true) {
-                                profile.accountTypeLabel
-                            } else {
-                                strings.t("A completer", "Incomplete")
-                            }
-                        )
-                    }
-                }
-
-                Spacer(Modifier.height(16.dp))
-                // Section choix type de compte uniquement si pas encore defini.
-                if (profile?.hasAccountType != true) {
-                    AuthFormPanel {
-                        Text(
-                            text = strings.t("Type de compte", "Account type"),
-                            color = AuthColors.TextPrimary,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 18.sp
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            text = strings.t(
-                                "Choisissez Etudiant ou Enseignant. Ce choix est definitif.",
-                                "Choose Student or Teacher. This choice is final."
-                            ),
-                            color = AuthColors.TextSecondary,
-                            fontSize = 13.sp,
-                            lineHeight = 18.sp
-                        )
-                        Spacer(Modifier.height(14.dp))
-                        if (selectableAccounts.isNotEmpty()) {
-                            AuthChoiceChips(
-                                label = strings.t("Type de compte", "Account type"),
-                                options = selectableAccounts.map { it.displayLabel },
-                                selected = selectedAccountName.ifBlank {
-                                    selectableAccounts.first().displayLabel
-                                },
-                                onSelected = { selectedAccountName = it }
-                            )
-                            Spacer(Modifier.height(14.dp))
-                            AuthPrimaryButton(
-                                text = strings.t("Valider mon type de compte", "Confirm account type"),
-                                enabled = !isSaving && selectedAccountName.isNotBlank(),
-                                onClick = {
-                                    val account = selectableAccounts.firstOrNull {
-                                        it.displayLabel.equals(selectedAccountName, ignoreCase = true)
-                                    } ?: return@AuthPrimaryButton
-                                    isSaving = true
-                                    scope.launch {
-                                        val result = AuthRepository.selectAccountType(account)
-                                        isSaving = false
-                                        result.onSuccess { updated ->
-                                            currentSession = updated
-                                            popup = ProfilePopup(
-                                                title = strings.t("Profil complete", "Profile completed"),
-                                                message = strings.t(
-                                                    "Type de compte enregistre : ${updated.profile?.accountTypeLabel ?: account.displayLabel}.",
-                                                    "Account type saved: ${updated.profile?.accountTypeLabel ?: account.displayLabel}."
-                                                )
-                                            )
-                                        }.onFailure { error ->
-                                            currentSession = AuthRepository.currentSession
-                                            popup = ProfilePopup(
-                                                title = strings.t("Echec", "Failed"),
-                                                message = error.message
-                                                    ?: strings.t(
-                                                        "Impossible d'enregistrer le type de compte",
-                                                        "Unable to save account type"
-                                                    )
-                                            )
-                                        }
-                                    }
-                                }
+                        ProfileInfoRow(stringResource(Res.string.profile_email), profile?.email.orUnspecified(notSpecified))
+                        ProfileInfoRow(stringResource(Res.string.profile_last_name), profile?.lastName.orUnspecified(notSpecified))
+                        ProfileInfoRow(stringResource(Res.string.profile_first_name), profile?.firstName.orUnspecified(notSpecified))
+                        ProfileInfoRow(stringResource(Res.string.profile_username), profile?.username?.trimStart('@').orUnspecified(notSpecified))
+                        ProfileInfoRow(stringResource(Res.string.profile_phone), profile?.phone.orUnspecified(notSpecified))
+                        ProfileInfoRow(stringResource(Res.string.profile_city), profile?.city.orUnspecified(notSpecified))
+                        ProfileInfoRow(stringResource(Res.string.profile_full_name), profile?.fullName.orUnspecified(notSpecified))
+                        if (profile?.hasAccountType == true) {
+                            ProfileInfoRow(
+                                stringResource(Res.string.profile_account_type),
+                                roleLabel ?: profile.accountTypeLabel.orUnspecified(notSpecified),
                             )
                         }
                     }
-                    Spacer(Modifier.height(16.dp))
+                }
+
+                if (profile?.hasAccountType != true) {
+                    Spacer(Modifier.height(AppDimens.Space16))
+                    AppCard {
+                        Text(
+                            text = stringResource(Res.string.profile_account_type),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Spacer(Modifier.height(AppDimens.Space8))
+                        Text(
+                            text = stringResource(Res.string.profile_account_type_hint),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        if (selectableAccounts.isNotEmpty()) {
+                            Spacer(Modifier.height(AppDimens.Space12))
+                            AuthChoiceChips(
+                                label = stringResource(Res.string.profile_account_type),
+                                options = selectableAccounts.map { it.displayLabel },
+                                selected = selectedAccountName.ifBlank { selectableAccounts.first().displayLabel },
+                                onSelected = { selectedAccountName = it },
+                            )
+                            Spacer(Modifier.height(AppDimens.Space12))
+                            PrimaryButton(
+                                text = stringResource(Res.string.action_confirm_account_type),
+                                enabled = !isSaving && selectedAccountName.isNotBlank(),
+                                onClick = { confirmAccountType = true },
+                            )
+                        }
+                    }
                 }
 
                 if (profile?.isStudent == true && !studentProfileDone) {
-                    AuthFormPanel {
+                    Spacer(Modifier.height(AppDimens.Space16))
+                    AppCard {
                         Text(
-                            text = strings.t("Completer le profil etudiant", "Complete student profile"),
-                            color = AuthColors.TextPrimary,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 18.sp,
+                            text = stringResource(Res.string.profile_complete_student),
+                            style = MaterialTheme.typography.titleMedium,
                         )
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(AppDimens.Space8))
                         Text(
-                            text = strings.t(
-                                "Renseignez votre promotion et votre etablissement.",
-                                "Fill in your promotion and school."
-                            ),
-                            color = AuthColors.TextSecondary,
-                            fontSize = 13.sp,
-                            lineHeight = 18.sp,
+                            text = stringResource(Res.string.profile_complete_student_hint),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        Spacer(Modifier.height(14.dp))
+                        Spacer(Modifier.height(AppDimens.Space12))
                         if (promotions.isNotEmpty()) {
-                            Text(
-                                text = strings.t("Promotion *", "Promotion *"),
-                                color = AuthColors.TextSecondary,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 13.sp,
-                            )
-                            Spacer(Modifier.height(8.dp))
+                            Text(stringResource(Res.string.profile_promotion), style = MaterialTheme.typography.labelLarge)
+                            Spacer(Modifier.height(AppDimens.Space8))
                             OptionChipGrid(
                                 options = promotions.map { it.name },
                                 selected = selectedPromotionName.ifBlank { promotions.first().name },
                                 onSelected = { selectedPromotionName = it },
                             )
-                            Spacer(Modifier.height(12.dp))
+                            Spacer(Modifier.height(AppDimens.Space12))
                         }
                         if (etablissements.isNotEmpty()) {
-                            Text(
-                                text = strings.t("Etablissement", "School"),
-                                color = AuthColors.TextSecondary,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 13.sp,
-                            )
-                            Spacer(Modifier.height(8.dp))
+                            Text(stringResource(Res.string.profile_school), style = MaterialTheme.typography.labelLarge)
+                            Spacer(Modifier.height(AppDimens.Space8))
                             OptionChipGrid(
                                 options = etablissements.map { it.name },
                                 selected = selectedEtablissementName,
                                 onSelected = { selectedEtablissementName = it },
                                 collapsedLimit = 5,
                             )
-                            Spacer(Modifier.height(12.dp))
+                            Spacer(Modifier.height(AppDimens.Space12))
                         }
                         AuthTextField(
                             value = matricule,
                             onValueChange = { matricule = it },
-                            label = strings.t("Matricule (optionnel)", "Student ID (optional)"),
+                            label = stringResource(Res.string.profile_student_id),
                         )
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(AppDimens.Space12))
                         AuthChoiceChips(
-                            label = strings.t("Genre", "Gender"),
-                            options = listOf("Masculin", "Feminin"),
+                            label = stringResource(Res.string.profile_gender),
+                            options = listOf(genderMale, genderFemale),
                             selected = studentGender,
                             onSelected = { studentGender = it },
                         )
-                        Spacer(Modifier.height(14.dp))
-                        AuthPrimaryButton(
-                            text = strings.t("Enregistrer mon profil etudiant", "Save student profile"),
+                        Spacer(Modifier.height(AppDimens.Space12))
+                        PrimaryButton(
+                            text = stringResource(Res.string.profile_save_student),
                             enabled = !isSaving && selectedPromotionName.isNotBlank(),
                             onClick = {
                                 val promotion = promotions.firstOrNull {
@@ -532,13 +647,10 @@ fun ProfilBuild(
                                 }
                                 if (promotion == null) {
                                     popup = ProfilePopup(
-                                        title = strings.t("Promotion requise", "Promotion required"),
-                                        message = strings.t(
-                                            "Selectionnez une promotion avant d'enregistrer.",
-                                            "Select a promotion before saving."
-                                        ),
+                                        title = strPromotionRequiredTitle,
+                                        message = strPromotionRequiredMessage,
                                     )
-                                    return@AuthPrimaryButton
+                                    return@PrimaryButton
                                 }
                                 val school = etablissements.firstOrNull {
                                     it.name.equals(selectedEtablissementName, ignoreCase = true)
@@ -550,10 +662,9 @@ fun ProfilBuild(
                                         etablissementId = school?.id,
                                         matricule = matricule,
                                         gender = when {
-                                            studentGender.equals("Masculin", ignoreCase = true) ||
+                                            studentGender.equals(genderMale, ignoreCase = true) ||
                                                 studentGender.equals("M", ignoreCase = true) -> "M"
-                                            studentGender.equals("Feminin", ignoreCase = true) ||
-                                                studentGender.equals("Féminin", ignoreCase = true) ||
+                                            studentGender.equals(genderFemale, ignoreCase = true) ||
                                                 studentGender.equals("F", ignoreCase = true) -> "F"
                                             else -> studentGender.take(1).uppercase()
                                         },
@@ -562,100 +673,77 @@ fun ProfilBuild(
                                     result.onSuccess {
                                         studentProfileDone = true
                                         popup = ProfilePopup(
-                                            title = strings.t("Profil etudiant", "Student profile"),
-                                            message = strings.t(
-                                                "Informations etudiant enregistrees.",
-                                                "Student information saved."
-                                            ),
+                                            title = getString(Res.string.profile_student_saved_title),
+                                            message = getString(Res.string.profile_student_saved_message),
                                         )
                                     }.onFailure { error ->
                                         popup = ProfilePopup(
-                                            title = strings.t("Echec", "Failed"),
-                                            message = error.message
-                                                ?: strings.t(
-                                                    "Impossible d'enregistrer le profil etudiant.",
-                                                    "Unable to save student profile."
-                                                ),
+                                            title = getString(Res.string.profile_failed),
+                                            message = error.message ?: getString(Res.string.profile_student_failed),
                                         )
                                     }
                                 }
                             },
                         )
                     }
-                    Spacer(Modifier.height(16.dp))
                 }
 
                 if (profile?.isTeacher == true && !teacherProfileDone) {
-                    AuthFormPanel {
+                    Spacer(Modifier.height(AppDimens.Space16))
+                    AppCard {
                         Text(
-                            text = strings.t("Completer le profil enseignant", "Complete teacher profile"),
-                            color = AuthColors.TextPrimary,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 18.sp,
+                            text = stringResource(Res.string.profile_complete_teacher),
+                            style = MaterialTheme.typography.titleMedium,
                         )
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(AppDimens.Space8))
                         Text(
-                            text = strings.t(
-                                "Le dossier enseignant debloque creation d'evaluations, quiz, salles et correction.",
-                                "The teacher file unlocks evaluation, quiz, classroom and grading tools."
-                            ),
-                            color = AuthColors.TextSecondary,
-                            fontSize = 13.sp,
-                            lineHeight = 18.sp,
+                            text = stringResource(Res.string.profile_complete_teacher_hint),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        Spacer(Modifier.height(14.dp))
+                        Spacer(Modifier.height(AppDimens.Space12))
                         if (teacherTypes.isNotEmpty()) {
-                            Text(
-                                text = strings.t("Type d'enseignant *", "Teacher type *"),
-                                color = AuthColors.TextSecondary,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 13.sp,
-                            )
-                            Spacer(Modifier.height(8.dp))
+                            Text(stringResource(Res.string.profile_teacher_type), style = MaterialTheme.typography.labelLarge)
+                            Spacer(Modifier.height(AppDimens.Space8))
                             OptionChipGrid(
                                 options = teacherTypes.map { it.name },
                                 selected = selectedTeacherTypeName.ifBlank { teacherTypes.first().name },
                                 onSelected = { selectedTeacherTypeName = it },
                             )
-                            Spacer(Modifier.height(12.dp))
+                            Spacer(Modifier.height(AppDimens.Space12))
                         }
                         if (etablissements.isNotEmpty()) {
-                            Text(
-                                text = strings.t("Etablissement", "School"),
-                                color = AuthColors.TextSecondary,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 13.sp,
-                            )
-                            Spacer(Modifier.height(8.dp))
+                            Text(stringResource(Res.string.profile_school), style = MaterialTheme.typography.labelLarge)
+                            Spacer(Modifier.height(AppDimens.Space8))
                             OptionChipGrid(
                                 options = etablissements.map { it.name },
                                 selected = teacherEtablissementName,
                                 onSelected = { teacherEtablissementName = it },
                                 collapsedLimit = 5,
                             )
-                            Spacer(Modifier.height(12.dp))
+                            Spacer(Modifier.height(AppDimens.Space12))
                         }
                         AuthTextField(
                             value = teacherDepartement,
                             onValueChange = { teacherDepartement = it },
-                            label = strings.t("Departement", "Department"),
+                            label = stringResource(Res.string.profile_department),
                         )
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(AppDimens.Space12))
                         AuthTextField(
                             value = teacherJustificatif,
                             onValueChange = { teacherJustificatif = it },
-                            label = strings.t("Justificatif", "Supporting document"),
+                            label = stringResource(Res.string.profile_justificatif),
                         )
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(AppDimens.Space12))
                         AuthChoiceChips(
-                            label = strings.t("Genre", "Gender"),
-                            options = listOf("Masculin", "Feminin"),
+                            label = stringResource(Res.string.profile_gender),
+                            options = listOf(genderMale, genderFemale),
                             selected = teacherGender,
                             onSelected = { teacherGender = it },
                         )
-                        Spacer(Modifier.height(14.dp))
-                        AuthPrimaryButton(
-                            text = strings.t("Enregistrer mon profil enseignant", "Save teacher profile"),
+                        Spacer(Modifier.height(AppDimens.Space12))
+                        PrimaryButton(
+                            text = stringResource(Res.string.profile_save_teacher),
                             enabled = !isSaving && (teacherTypes.isEmpty() || selectedTeacherTypeName.isNotBlank()),
                             onClick = {
                                 val type = teacherTypes.firstOrNull {
@@ -663,13 +751,10 @@ fun ProfilBuild(
                                 } ?: teacherTypes.firstOrNull()
                                 if (type == null) {
                                     popup = ProfilePopup(
-                                        title = strings.t("Type requis", "Type required"),
-                                        message = strings.t(
-                                            "Selectionnez un type d'enseignant.",
-                                            "Select a teacher type."
-                                        ),
+                                        title = strTeacherTypeRequiredTitle,
+                                        message = strTeacherTypeRequiredMessage,
                                     )
-                                    return@AuthPrimaryButton
+                                    return@PrimaryButton
                                 }
                                 val school = etablissements.firstOrNull {
                                     it.name.equals(teacherEtablissementName, ignoreCase = true)
@@ -687,139 +772,94 @@ fun ProfilBuild(
                                     result.onSuccess {
                                         teacherProfileDone = true
                                         popup = ProfilePopup(
-                                            title = strings.t("Profil enseignant", "Teacher profile"),
-                                            message = strings.t(
-                                                "Dossier enseignant envoye. Vous pouvez creer evaluations, quiz et salles.",
-                                                "Teacher file submitted. You can create evaluations, quizzes and classrooms."
-                                            ),
+                                            title = getString(Res.string.profile_teacher_saved_title),
+                                            message = getString(Res.string.profile_teacher_saved_message),
                                         )
                                     }.onFailure { error ->
                                         popup = ProfilePopup(
-                                            title = strings.t("Echec", "Failed"),
-                                            message = error.message
-                                                ?: strings.t(
-                                                    "Impossible d'enregistrer le profil enseignant.",
-                                                    "Unable to save teacher profile."
-                                                ),
+                                            title = getString(Res.string.profile_failed),
+                                            message = error.message ?: getString(Res.string.profile_teacher_failed),
                                         )
                                     }
                                 }
                             },
                         )
                     }
-                    Spacer(Modifier.height(16.dp))
                 }
 
-                AuthFormPanel {
+                Spacer(Modifier.height(AppDimens.Space16))
+                AppCard(contentPadding = androidx.compose.foundation.layout.PaddingValues(AppDimens.Space8)) {
                     Text(
-                        text = strings.t("Parametres", "Settings"),
-                        color = AuthColors.TextPrimary,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 18.sp
+                        text = stringResource(Res.string.profile_settings),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.padding(horizontal = AppDimens.Space12, vertical = AppDimens.Space8),
                     )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = strings.t(
-                            "Gerez le theme et la langue dans leurs pages dediees.",
-                            "Manage theme and language on their dedicated pages."
-                        ),
-                        color = AuthColors.TextSecondary,
-                        fontSize = 13.sp,
-                        lineHeight = 18.sp
-                    )
-                    Spacer(Modifier.height(14.dp))
-                    AuthPrimaryButton(
-                        text = strings.t("Mode d'affichage", "Display mode"),
+                    ListRow(
+                        title = stringResource(Res.string.profile_theme),
+                        leading = { SettingsGlyph("A") },
+                        trailing = { Chevron() },
                         onClick = onOpenThemeSettings,
                     )
-                    Spacer(Modifier.height(10.dp))
-                    AuthPrimaryButton(
-                        text = strings.t("Langue", "Language"),
+                    ListRow(
+                        title = stringResource(Res.string.profile_language),
+                        leading = { SettingsGlyph("L") },
+                        trailing = { Chevron() },
                         onClick = onOpenLanguageSettings,
                     )
-                    Spacer(Modifier.height(10.dp))
-                    AuthPrimaryButton(
-                        text = strings.t("Activite de securite", "Security activity"),
+                    ListRow(
+                        title = stringResource(Res.string.profile_security),
+                        leading = { SettingsGlyph("S") },
+                        trailing = { Chevron() },
                         onClick = onOpenSecurityEngagement,
                     )
                 }
 
-                Spacer(Modifier.height(16.dp))
-                AuthFormPanel {
-                    Text(
-                        text = strings.t("Session", "Session"),
-                        color = AuthColors.TextPrimary,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 18.sp
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = strings.t(
-                            "Tirez vers le bas pour actualiser le profil. Deconnectez-vous pour masquer vos informations.",
-                            "Pull down to refresh your profile. Sign out to hide your information."
-                        ),
-                        color = AuthColors.TextSecondary,
-                        fontSize = 13.sp,
-                        lineHeight = 18.sp
-                    )
-                    Spacer(Modifier.height(14.dp))
-                    AuthPrimaryButton(
-                        text = strings.t("Deconnecter", "Sign out"),
-                        onClick = {
-                            AuthRepository.clearSession()
-                            currentSession = null
-                            selectableAccounts = emptyList()
-                            selectedAccountName = ""
-                            isEditing = false
-                        }
-                    )
-                }
+                Spacer(Modifier.height(AppDimens.Space16))
+                DestructiveOutlinedButton(
+                    text = stringResource(Res.string.action_sign_out),
+                    onClick = { confirmLogout = true },
+                )
             } else {
-                AuthFormPanel {
+                AppCard {
                     Text(
-                        text = strings.t("Connectez-vous", "Sign in"),
-                        color = AuthColors.TextPrimary,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 18.sp
+                        text = stringResource(Res.string.profile_guest_title),
+                        style = MaterialTheme.typography.titleMedium,
                     )
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(AppDimens.Space8))
                     Text(
-                        text = strings.t(
-                            "Connectez-vous pour y acceder.",
-                            "Sign in to access your profile."
-                        ),
-                        color = AuthColors.TextSecondary,
-                        fontSize = 13.sp,
-                        lineHeight = 18.sp
+                        text = stringResource(Res.string.profile_guest_message),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Spacer(Modifier.height(14.dp))
-                    AuthPrimaryButton(
-                        text = strings.t("Se connecter", "Sign in"),
-                        onClick = onConnectClick
+                    Spacer(Modifier.height(AppDimens.Space12))
+                    PrimaryButton(
+                        text = stringResource(Res.string.action_sign_in),
+                        onClick = onConnectClick,
                     )
                 }
-
-                Spacer(Modifier.height(16.dp))
-                AuthFormPanel {
+                Spacer(Modifier.height(AppDimens.Space16))
+                AppCard(contentPadding = androidx.compose.foundation.layout.PaddingValues(AppDimens.Space8)) {
                     Text(
-                        text = strings.t("Parametres", "Settings"),
-                        color = AuthColors.TextPrimary,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 18.sp
+                        text = stringResource(Res.string.profile_settings),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.padding(horizontal = AppDimens.Space12, vertical = AppDimens.Space8),
                     )
-                    Spacer(Modifier.height(14.dp))
-                    AuthPrimaryButton(
-                        text = strings.t("Mode d'affichage", "Display mode"),
+                    ListRow(
+                        title = stringResource(Res.string.profile_theme),
+                        leading = { SettingsGlyph("A") },
+                        trailing = { Chevron() },
                         onClick = onOpenThemeSettings,
                     )
-                    Spacer(Modifier.height(10.dp))
-                    AuthPrimaryButton(
-                        text = strings.t("Langue", "Language"),
+                    ListRow(
+                        title = stringResource(Res.string.profile_language),
+                        leading = { SettingsGlyph("L") },
+                        trailing = { Chevron() },
                         onClick = onOpenLanguageSettings,
                     )
-                    Spacer(Modifier.height(10.dp))
-                    AuthPrimaryButton(
-                        text = strings.t("Activite de securite", "Security activity"),
+                    ListRow(
+                        title = stringResource(Res.string.profile_security),
+                        leading = { SettingsGlyph("S") },
+                        trailing = { Chevron() },
                         onClick = onOpenSecurityEngagement,
                     )
                 }
@@ -829,102 +869,62 @@ fun ProfilBuild(
 }
 
 @Composable
-private fun ProfileHeaderCard(
+private fun ProfileHeader(
     profile: AuthUserProfile?,
     isLoggedIn: Boolean,
+    displayName: String,
+    subtitle: String,
     onChangePhoto: (() -> Unit)?,
     changePhotoLabel: String,
 ) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(PanelShape)
-            .background(
-                Brush.linearGradient(
-                    listOf(
-                        BlueDark.copy(alpha = 0.96f),
-                        Color(0xFF08092B).copy(alpha = 0.94f)
-                    )
-                )
-            )
-            .padding(18.dp)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(AppDimens.Space12),
+        modifier = Modifier.fillMaxWidth(),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Box {
-                    ProfilePhotoAvatar(
-                        uri = profile?.avatarUri,
-                        initials = if (isLoggedIn) profileInitials(profile) else "LA",
-                        size = 64.dp,
-                    )
-                    if (onChangePhoto != null) {
-                        Box(
-                            Modifier
-                                .align(Alignment.BottomEnd)
-                                .size(22.dp)
-                                .clip(CircleShape)
-                                .background(Color.White)
-                                .clickable(onClick = onChangePhoto),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text("+", color = BlueDark, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                        }
-                    }
-                }
-                if (onChangePhoto != null) {
-                    Spacer(Modifier.height(6.dp))
+        Box {
+            ProfilePhotoAvatar(
+                uri = profile?.avatarUri,
+                initials = if (isLoggedIn) profileInitials(profile) else "LA",
+                size = AppDimens.AvatarSize,
+            )
+            if (onChangePhoto != null) {
+                Box(
+                    Modifier
+                        .align(Alignment.BottomEnd)
+                        .size(AppDimens.MinTouch / 2)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary)
+                        .clickable(onClick = onChangePhoto),
+                    contentAlignment = Alignment.Center,
+                ) {
                     Text(
-                        text = changePhotoLabel,
-                        color = Color.White.copy(alpha = 0.8f),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.clickable(onClick = onChangePhoto)
+                        "+",
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        style = MaterialTheme.typography.labelLarge,
                     )
                 }
-            }
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = "LawApp50",
-                    color = Color.White.copy(alpha = 0.72f),
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 12.sp
-                )
-                Text(
-                    text = if (isLoggedIn) profile?.fullName ?: "Utilisateur LawApp" else "Profil",
-                    color = Color.White,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 24.sp
-                )
-                Text(
-                    text = if (isLoggedIn) {
-                        profile?.displayHandle ?: "@lawapp_member"
-                    } else {
-                        "Connectez-vous pour y acceder"
-                    },
-                    color = Color.White.copy(alpha = 0.7f),
-                    fontSize = 13.sp
-                )
             }
         }
-        if (isLoggedIn) {
-            Spacer(Modifier.height(16.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ProfileBadge(
-                    label = "Premium",
-                    value = if (profile?.premium == true) "Actif" else "Standard",
-                    modifier = Modifier.weight(1f)
-                )
-                ProfileBadge(
-                    label = "Compte",
-                    value = when {
-                        profile?.hasAccountType == true -> profile.accountTypeLabel
-                        profile?.certified == true -> "Certifie"
-                        else -> "A completer"
-                    },
-                    modifier = Modifier.weight(1f)
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = displayName,
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+            Spacer(Modifier.height(AppDimens.Space4))
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (onChangePhoto != null) {
+                Spacer(Modifier.height(AppDimens.Space4))
+                Text(
+                    text = changePhotoLabel,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.clickable(onClick = onChangePhoto),
                 )
             }
         }
@@ -932,19 +932,19 @@ private fun ProfileHeaderCard(
 }
 
 @Composable
-private fun ProfileBadge(
-    label: String,
-    value: String,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier
-            .clip(RoundedCornerShape(18.dp))
-            .background(Color.White.copy(alpha = 0.14f))
-            .padding(horizontal = 12.dp, vertical = 10.dp)
+private fun SettingsGlyph(letter: String) {
+    Box(
+        modifier = Modifier
+            .size(AppDimens.IconSize)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.primaryContainer),
+        contentAlignment = Alignment.Center,
     ) {
-        Text(label, color = Color.White.copy(alpha = 0.65f), fontSize = 11.sp)
-        Text(value, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        Text(
+            text = letter,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+        )
     }
 }
 
@@ -965,41 +965,44 @@ private fun OptionChipGrid(
     }
     val canToggle = limit != null && options.size > limit
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(AppDimens.Space8)) {
         FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(AppDimens.Space8),
+            verticalArrangement = Arrangement.spacedBy(AppDimens.Space8),
         ) {
             visibleOptions.forEach { option ->
                 val isSelected = option.equals(selected, ignoreCase = true)
                 Text(
                     text = option,
-                    color = if (isSelected) Color.White else AuthColors.TextPrimary,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (isSelected) {
+                        MaterialTheme.colorScheme.onPrimary
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
                     modifier = Modifier
-                        .clip(RoundedCornerShape(14.dp))
+                        .clip(RoundedCornerShape(AppDimens.Radius12))
                         .background(
-                            if (isSelected) AuthColors.AccentBright else Color(0xFFF1F5F9)
+                            if (isSelected) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.surfaceVariant
                         )
                         .clickable { onSelected(option) }
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                        .padding(horizontal = AppDimens.Space12, vertical = AppDimens.Space8),
                 )
             }
         }
         if (canToggle) {
             Text(
                 text = if (expanded) {
-                    "Voir moins"
+                    stringResource(Res.string.action_see_less)
                 } else {
-                    "Voir plus (${options.size - (limit ?: 0)})"
+                    stringResource(Res.string.profile_see_more_count, options.size - (limit ?: 0))
                 },
-                color = AuthColors.AccentBright,
-                fontWeight = FontWeight.Bold,
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier
                     .clickable { expanded = !expanded }
-                    .padding(vertical = 2.dp),
+                    .padding(vertical = AppDimens.Space4),
             )
         }
     }
@@ -1013,16 +1016,20 @@ private fun ProfileInfoRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 8.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .border(1.dp, AuthColors.Border, RoundedCornerShape(16.dp))
-            .background(Color.White)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(vertical = AppDimens.Space8),
         horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, color = AuthColors.TextSecondary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-        Text(value, color = AuthColors.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
     }
 }
 
@@ -1038,10 +1045,16 @@ private fun profileInitials(profile: AuthUserProfile?): String {
     }
 }
 
-private fun String?.orDash(): String = this?.takeIf { it.isNotBlank() } ?: "—"
+private fun String?.orUnspecified(fallback: String): String = this?.takeIf { it.isNotBlank() } ?: fallback
 
 @Composable
-@Preview(showBackground = true, widthDp = 390, heightDp = 844)
+@Preview(showBackground = true, widthDp = 390, heightDp = 844, name = "Profil clair")
 fun ProfilPreview() {
-    ProfilBuild()
+    LawAppPreview { ProfilBuild() }
+}
+
+@Composable
+@Preview(showBackground = true, widthDp = 390, heightDp = 844, name = "Profil sombre")
+fun ProfilPreviewDark() {
+    LawAppPreview(dark = true) { ProfilBuild() }
 }
