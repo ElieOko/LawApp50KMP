@@ -24,32 +24,37 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import org.jetbrains.compose.resources.DrawableResource
-import org.jetbrains.compose.resources.painterResource
 
-/** Couleurs 100% opaques. Aucun canal alpha. */
+/** Couleurs opaques. L’inactif reste lisible sur le fond noir. */
 object LawAppBottomBarColors {
     val Background = Color(0xFF000000)
     val Divider = Color(0xFF2C2C2C)
     val Selected = Color(0xFFFFFFFF)
-    val Unselected = Color(0xFF8A8A8A)
+    val Unselected = Color(0xFFD4D4D4)
 }
 
 data class LawAppBottomBarItem(
     val id: String,
     val label: String,
-    val icon: DrawableResource,
+    val icon: ImageVector,
 )
 
-/** Barre basse opaque : fond noir, icones et labels. */
+private val TabIconSize = 24.dp
+private val TabLabelGap = 4.dp
+private val TabLabelSize = 11.sp
+private val TabLabelLine = 14.sp
+
+/** Barre basse opaque : fond noir, icônes outlined de même taille, libellés alignés. */
 @Composable
 fun LawAppBottomBar(
     items: List<LawAppBottomBarItem>,
@@ -116,19 +121,21 @@ private fun LawAppBottomBarTab(
         verticalArrangement = Arrangement.Center,
     ) {
         Icon(
-            painter = painterResource(item.icon),
+            imageVector = item.icon,
             contentDescription = null,
             tint = tint,
-            modifier = Modifier.size(if (selected) 26.dp else 24.dp),
+            modifier = Modifier.size(TabIconSize),
         )
-        Spacer(Modifier.height(3.dp))
+        Spacer(Modifier.height(TabLabelGap))
         Text(
             text = item.label,
             color = tint,
-            fontSize = 10.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            fontSize = TabLabelSize,
+            lineHeight = TabLabelLine,
+            fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
         )
     }
 }

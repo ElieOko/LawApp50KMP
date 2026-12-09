@@ -60,6 +60,15 @@
 
     <string name="eval_title">Évaluations</string>
     <string name="eval_stats">%1$d en cours · %2$d terminées</string>
+    <string name="eval_stats_none_done">Aucune terminée</string>
+    <string name="eval_stats_one_done">1 terminée</string>
+    <string name="eval_stats_many_done">%1$d terminées</string>
+    <string name="eval_stats_none_progress">aucune en cours</string>
+    <string name="eval_stats_one_progress">1 en cours</string>
+    <string name="eval_stats_many_progress">%1$d en cours</string>
+    <string name="eval_finished_on">Terminée le %1$s</string>
+    <string name="eval_open_until">Jusqu’au %1$s</string>
+    <string name="eval_badge_ungraded">Non noté</string>
     <string name="eval_join_code">Rejoindre avec un code</string>
     <string name="eval_code_label">Code d’accès</string>
     <string name="eval_code_empty">Saisissez un code d’accès pour débloquer une évaluation.</string>
