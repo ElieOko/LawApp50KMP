@@ -10,16 +10,21 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.outlined.FactCheck
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Quiz
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -74,7 +79,7 @@ import emy.partners.lawapp.presentation.pages.settings.SecurityEngagementPage
 import emy.partners.lawapp.presentation.pages.settings.ThemeSettingsPage
 import emy.partners.lawapp.presentation.settings.AppUiController
 import emy.partners.lawapp.presentation.settings.LocalAppUiController
-import emy.partners.lawapp.presentation.themes.BlueDark
+import emy.partners.lawapp.presentation.themes.lawAppColorScheme
 import emy.partners.lawapp.presentation.themes.tekoTypography
 import io.github.fletchmckee.liquid.liquefiable
 import io.github.fletchmckee.liquid.liquid
@@ -83,17 +88,13 @@ import lawapp.shared.generated.resources.Res
 import lawapp.shared.generated.resources.discovery
 import lawapp.shared.generated.resources.eval_members_only_message
 import lawapp.shared.generated.resources.eval_members_only_title
-import lawapp.shared.generated.resources.evaluation
-import lawapp.shared.generated.resources.explore
 import lawapp.shared.generated.resources.house
 import lawapp.shared.generated.resources.justice
 import lawapp.shared.generated.resources.profil
-import lawapp.shared.generated.resources.profil_user
 import lawapp.shared.generated.resources.quiz
 import lawapp.shared.generated.resources.quiz_members_only_message
 import lawapp.shared.generated.resources.quiz_members_only_title
 import lawapp.shared.generated.resources.session
-import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -102,7 +103,7 @@ private data class TopLevelDestination(
     val kind: TopLevelDestinationKind,
     val createScreen: () -> LawAppScreen,
     val name: String,
-    val icon: DrawableResource,
+    val icon: ImageVector,
 )
 
 private enum class TopLevelDestinationKind {
@@ -744,32 +745,14 @@ fun App() {
             }
         )
     }
-    val colorScheme = if (uiSettings.darkMode) {
-        darkColorScheme(
-            primary = Color(0xFF60A5FA),
-            onPrimary = Color.White,
-            background = Color(0xFF0B1220),
-            onBackground = Color(0xFFE2E8F0),
-            surface = Color(0xFF111827),
-            onSurface = Color(0xFFE2E8F0),
-        )
-    } else {
-        lightColorScheme(
-            primary = BlueDark,
-            onPrimary = Color.White,
-            background = Color(0xFFE8EEF7),
-            onBackground = Color(0xFF0F172A),
-            surface = Color.White,
-            onSurface = Color(0xFF0F172A),
-        )
-    }
+    val colorScheme = lawAppColorScheme(uiSettings.darkMode)
     val defaultTopBarScrollState = rememberScrollState()
     val topLevelDestinations = listOf(
-        TopLevelDestination(TopLevelDestinationKind.Home, ::HomeScreen, stringResource(Res.string.house), Res.drawable.house),
-        TopLevelDestination(TopLevelDestinationKind.Explore, ::ExploreScreen, stringResource(Res.string.discovery), Res.drawable.explore),
-        TopLevelDestination(TopLevelDestinationKind.Evaluation, ::EvaluationScreen, stringResource(Res.string.session), Res.drawable.evaluation),
-        TopLevelDestination(TopLevelDestinationKind.Quiz, ::QuizScreen, stringResource(Res.string.quiz), Res.drawable.quiz),
-        TopLevelDestination(TopLevelDestinationKind.Profile, ::ProfileScreen, stringResource(Res.string.profil), Res.drawable.profil_user),
+        TopLevelDestination(TopLevelDestinationKind.Home, ::HomeScreen, stringResource(Res.string.house), Icons.Outlined.Home),
+        TopLevelDestination(TopLevelDestinationKind.Explore, ::ExploreScreen, stringResource(Res.string.discovery), Icons.Outlined.Explore),
+        TopLevelDestination(TopLevelDestinationKind.Evaluation, ::EvaluationScreen, stringResource(Res.string.session), Icons.Outlined.FactCheck),
+        TopLevelDestination(TopLevelDestinationKind.Quiz, ::QuizScreen, stringResource(Res.string.quiz), Icons.Outlined.Quiz),
+        TopLevelDestination(TopLevelDestinationKind.Profile, ::ProfileScreen, stringResource(Res.string.profil), Icons.Outlined.Person),
     )
     CompositionLocalProvider(LocalAppUiController provides uiController) {
         MaterialTheme(

@@ -1,25 +1,43 @@
 package emy.partners.lawapp.presentation.pages.session
 
-import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Key
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -33,39 +51,35 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.foundation.ScrollState
 import emy.partners.lawapp.data.Constants
+import emy.partners.lawapp.data.local.AppLanguage
 import emy.partners.lawapp.data.remote.evaluation.EvaluationRepository
 import emy.partners.lawapp.domain.models.EvaluationHubFilter
 import emy.partners.lawapp.domain.models.EvaluationSession
 import emy.partners.lawapp.domain.models.EvaluationStatus
 import emy.partners.lawapp.domain.models.buildEvaluationHub
+import emy.partners.lawapp.presentation.settings.LocalAppUiController
 import emy.partners.lawapp.presentation.ui.AppDimens
 import emy.partners.lawapp.presentation.ui.LawAppPreview
-import emy.partners.lawapp.presentation.ui.components.AppCard
-import emy.partners.lawapp.presentation.ui.components.BrandHeader
-import emy.partners.lawapp.presentation.ui.components.AppFilterChip
 import emy.partners.lawapp.presentation.ui.components.EmptyState
 import emy.partners.lawapp.presentation.ui.components.FieldError
-import emy.partners.lawapp.presentation.ui.components.ListRow
-import emy.partners.lawapp.presentation.ui.formatScoreValue
-import emy.partners.lawapp.presentation.ui.components.PrimaryButton
 import emy.partners.lawapp.presentation.ui.components.SkeletonList
+import emy.partners.lawapp.presentation.ui.components.StatusBadge
 import emy.partners.lawapp.presentation.ui.components.StatusBadgeTone
-import emy.partners.lawapp.presentation.ui.components.StatusDot
-import emy.partners.lawapp.presentation.ui.components.TonalButton
 import emy.partners.lawapp.presentation.ui.components.appHorizontalSafeDrawing
 import emy.partners.lawapp.presentation.ui.components.appNavigationBars
-import emy.partners.lawapp.presentation.ui.formatLocalDateShort
-import emy.partners.lawapp.presentation.ui.joinMeta
+import emy.partners.lawapp.presentation.ui.formatLocalDateWithYear
 import kotlinx.coroutines.launch
 import lawapp.shared.generated.resources.Res
 import lawapp.shared.generated.resources.action_classrooms
 import lawapp.shared.generated.resources.action_create_evaluation
-import lawapp.shared.generated.resources.action_history
 import lawapp.shared.generated.resources.action_retry
 import lawapp.shared.generated.resources.action_unlock
-import lawapp.shared.generated.resources.eval_closed_on
+import lawapp.shared.generated.resources.common_dot_separator
+import lawapp.shared.generated.resources.eval_badge_ungraded
 import lawapp.shared.generated.resources.eval_code_empty
 import lawapp.shared.generated.resources.eval_code_label
 import lawapp.shared.generated.resources.eval_empty_message
@@ -76,16 +90,21 @@ import lawapp.shared.generated.resources.eval_filter_created
 import lawapp.shared.generated.resources.eval_filter_done
 import lawapp.shared.generated.resources.eval_filter_for_you
 import lawapp.shared.generated.resources.eval_filter_in_progress
+import lawapp.shared.generated.resources.eval_finished_on
 import lawapp.shared.generated.resources.eval_history_link
-import lawapp.shared.generated.resources.eval_join_code
+import lawapp.shared.generated.resources.eval_open_until
 import lawapp.shared.generated.resources.eval_search
 import lawapp.shared.generated.resources.eval_see_more_count
-import lawapp.shared.generated.resources.eval_stats
+import lawapp.shared.generated.resources.eval_stats_many_done
+import lawapp.shared.generated.resources.eval_stats_many_progress
+import lawapp.shared.generated.resources.eval_stats_none_done
+import lawapp.shared.generated.resources.eval_stats_none_progress
+import lawapp.shared.generated.resources.eval_stats_one_done
+import lawapp.shared.generated.resources.eval_stats_one_progress
 import lawapp.shared.generated.resources.eval_status_available
 import lawapp.shared.generated.resources.eval_status_done
 import lawapp.shared.generated.resources.eval_status_in_progress
 import lawapp.shared.generated.resources.eval_title
-import lawapp.shared.generated.resources.eval_until
 import lawapp.shared.generated.resources.search
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -212,9 +231,10 @@ fun EvaluationBuild(
     var selectedFilter by remember { mutableStateOf<EvaluationHubFilter?>(null) }
     var expanded by remember { mutableStateOf(false) }
     var codeError by remember { mutableStateOf<String?>(null) }
-    val hub = remember(evaluations, query, selectedFilter, expanded, forMeIds, mineIds) {
+    val sessions = remember(evaluations) { evaluations.distinctBy { it.id } }
+    val hub = remember(sessions, query, selectedFilter, expanded, forMeIds, mineIds) {
         buildEvaluationHub(
-            sessions = evaluations,
+            sessions = sessions,
             query = query,
             selected = selectedFilter,
             forMeIds = forMeIds,
@@ -223,7 +243,8 @@ fun EvaluationBuild(
         )
     }
     val emptyCodeError = stringResource(Res.string.eval_code_empty)
-    val unlockReady = accessCode.isNotBlank()
+    val stats = evaluationStatsLabel(hub.completedCount, hub.inProgressCount)
+    val listBottom = AppDimens.BottomBarHeight + AppDimens.ListBottomExtra
 
     PullToRefreshBox(
         isRefreshing = isRefreshing,
@@ -242,17 +263,19 @@ fun EvaluationBuild(
                         .padding(horizontal = AppDimens.ScreenHorizontal)
                         .padding(top = AppDimens.Space8)
                         .appNavigationBars()
-                        .padding(bottom = AppDimens.BottomBarHeight + AppDimens.ListBottomExtra),
+                        .padding(bottom = listBottom),
                 ) {
-                    BrandHeader(
+                    EvaluationHeader(
                         title = stringResource(Res.string.eval_title),
-                        stats = stringResource(Res.string.eval_stats, 0, 0),
+                        stats = evaluationStatsLabel(0, 0),
+                        canCreate = canCreateEvaluations,
+                        onCreateClick = onCreateClick,
                     )
                     Spacer(Modifier.height(AppDimens.Space16))
                     SkeletonList()
                 }
             }
-            errorMessage != null && evaluations.isEmpty() -> {
+            errorMessage != null && sessions.isEmpty() -> {
                 EmptyState(
                     title = stringResource(Res.string.eval_error_title),
                     message = errorMessage.ifBlank { stringResource(Res.string.eval_error_message) },
@@ -262,181 +285,165 @@ fun EvaluationBuild(
                 )
             }
             else -> {
-                Column(
-                    Modifier
+                LazyColumn(
+                    modifier = Modifier
                         .fillMaxSize()
-                        .verticalScroll(scrollVertical)
                         .padding(horizontal = AppDimens.ScreenHorizontal)
-                        .padding(top = AppDimens.Space8)
                         .appNavigationBars()
-                        .padding(bottom = AppDimens.BottomBarHeight + AppDimens.ListBottomExtra),
+                        .padding(bottom = listBottom),
+                    contentPadding = PaddingValues(top = AppDimens.Space8),
                 ) {
-                    BrandHeader(
-                        title = stringResource(Res.string.eval_title),
-                        stats = stringResource(
-                            Res.string.eval_stats,
-                            hub.inProgressCount,
-                            hub.completedCount,
-                        ),
-                    )
-                    if (canCreateEvaluations) {
-                        Spacer(Modifier.height(AppDimens.Space12))
-                        PrimaryButton(
-                            text = stringResource(Res.string.action_create_evaluation),
-                            onClick = onCreateClick,
+                    item {
+                        EvaluationHeader(
+                            title = stringResource(Res.string.eval_title),
+                            stats = stats,
+                            canCreate = canCreateEvaluations,
+                            onCreateClick = onCreateClick,
                         )
-                        Spacer(Modifier.height(AppDimens.Space8))
-                        Row(horizontalArrangement = Arrangement.spacedBy(AppDimens.Space8)) {
-                            TonalButton(
-                                text = stringResource(Res.string.action_classrooms),
-                                onClick = onOpenClassrooms,
-                                modifier = Modifier.weight(1f),
-                            )
-                            TonalButton(
-                                text = stringResource(Res.string.action_history),
-                                onClick = onOpenHistory,
-                                modifier = Modifier.weight(1f),
-                            )
+                    }
+                    if (canCreateEvaluations) {
+                        item {
+                            TextButton(onClick = onOpenClassrooms) {
+                                Text(stringResource(Res.string.action_classrooms))
+                            }
                         }
                     }
-                    Spacer(Modifier.height(AppDimens.Space16))
-                    AppCard {
-                        Text(
-                            text = stringResource(Res.string.eval_join_code),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Spacer(Modifier.height(AppDimens.Space12))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.Top,
-                            horizontalArrangement = Arrangement.spacedBy(AppDimens.Space8),
-                        ) {
-                            OutlinedTextField(
-                                value = accessCode,
-                                onValueChange = {
-                                    onAccessCodeChange(it)
+                    item {
+                        Spacer(Modifier.height(AppDimens.Space8))
+                        AccessCodeRow(
+                            accessCode = accessCode,
+                            isError = codeError != null || !codeMessage.isNullOrBlank(),
+                            onAccessCodeChange = {
+                                onAccessCodeChange(it)
+                                codeError = null
+                            },
+                            onUnlock = {
+                                if (accessCode.isBlank()) {
+                                    codeError = emptyCodeError
+                                } else {
                                     codeError = null
-                                },
-                                label = { Text(stringResource(Res.string.eval_code_label)) },
-                                singleLine = true,
-                                isError = codeError != null,
-                                shape = RoundedCornerShape(AppDimens.Radius12),
-                                modifier = Modifier.weight(1f),
-                            )
-                            PrimaryButton(
-                                text = stringResource(Res.string.action_unlock),
-                                onClick = {
-                                    if (!unlockReady) {
-                                        codeError = emptyCodeError
-                                    } else {
-                                        codeError = null
-                                        onUnlockByCode()
-                                    }
-                                },
-                                visuallyEnabled = unlockReady,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .padding(top = AppDimens.Space4),
-                            )
-                        }
+                                    onUnlockByCode()
+                                }
+                            },
+                        )
                         FieldError(codeError ?: codeMessage)
                     }
-                    Spacer(Modifier.height(AppDimens.Space16))
-                    OutlinedTextField(
-                        value = query,
-                        onValueChange = {
-                            query = it
-                            expanded = false
-                        },
-                        label = { Text(stringResource(Res.string.eval_search)) },
-                        leadingIcon = {
-                            Icon(
-                                painter = painterResource(Res.drawable.search),
-                                contentDescription = null,
-                                modifier = Modifier.size(AppDimens.IconSize),
-                            )
-                        },
-                        singleLine = true,
-                        shape = RoundedCornerShape(AppDimens.Radius12),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Spacer(Modifier.height(AppDimens.Space12))
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(AppDimens.Space8),
-                    ) {
-                        AppFilterChip(
-                            label = stringResource(Res.string.eval_filter_for_you),
-                            count = hub.forYouCount,
-                            selected = hub.selected == EvaluationHubFilter.ForYou,
-                            onClick = {
-                                selectedFilter = EvaluationHubFilter.ForYou
+                    item {
+                        Spacer(Modifier.height(AppDimens.Space16))
+                        OutlinedTextField(
+                            value = query,
+                            onValueChange = {
+                                query = it
                                 expanded = false
                             },
-                        )
-                        AppFilterChip(
-                            label = stringResource(Res.string.eval_filter_in_progress),
-                            count = hub.inProgressCount,
-                            selected = hub.selected == EvaluationHubFilter.InProgress,
-                            onClick = {
-                                selectedFilter = EvaluationHubFilter.InProgress
-                                expanded = false
+                            label = { Text(stringResource(Res.string.eval_search)) },
+                            leadingIcon = {
+                                Icon(
+                                    painter = painterResource(Res.drawable.search),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(AppDimens.IconSize),
+                                )
                             },
+                            singleLine = true,
+                            shape = RoundedCornerShape(AppDimens.Radius12),
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                                unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                                focusedLabelColor = MaterialTheme.colorScheme.primary,
+                                cursorColor = MaterialTheme.colorScheme.primary,
+                            ),
                         )
-                        AppFilterChip(
-                            label = stringResource(Res.string.eval_filter_done),
-                            count = hub.completedCount,
-                            selected = hub.selected == EvaluationHubFilter.Completed,
-                            onClick = {
-                                selectedFilter = EvaluationHubFilter.Completed
-                                expanded = false
-                            },
-                        )
-                        if (hub.availableFilters.contains(EvaluationHubFilter.Created)) {
-                            AppFilterChip(
-                                label = stringResource(Res.string.eval_filter_created),
-                                count = hub.createdCount,
-                                selected = hub.selected == EvaluationHubFilter.Created,
+                    }
+                    item {
+                        Spacer(Modifier.height(AppDimens.Space12))
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(AppDimens.Space8),
+                        ) {
+                            EvaluationFilterChip(
+                                label = stringResource(Res.string.eval_filter_for_you),
+                                count = hub.forYouCount,
+                                selected = hub.selected == EvaluationHubFilter.ForYou,
                                 onClick = {
-                                    selectedFilter = EvaluationHubFilter.Created
+                                    selectedFilter = EvaluationHubFilter.ForYou
                                     expanded = false
                                 },
                             )
-                        }
-                    }
-                    Spacer(Modifier.height(AppDimens.Space16))
-                    if (hub.visibleItems.isEmpty()) {
-                        EmptyState(
-                            title = stringResource(Res.string.eval_empty_title),
-                            message = stringResource(Res.string.eval_empty_message),
-                            actionLabel = null,
-                        )
-                    } else {
-                        AppCard(contentPadding = androidx.compose.foundation.layout.PaddingValues(AppDimens.Space8)) {
-                            hub.visibleItems.forEach { evaluation ->
-                                EvaluationListRow(
-                                    evaluation = evaluation,
-                                    onClick = { onEvaluationClick(evaluation) },
+                            EvaluationFilterChip(
+                                label = stringResource(Res.string.eval_filter_in_progress),
+                                count = hub.inProgressCount,
+                                selected = hub.selected == EvaluationHubFilter.InProgress,
+                                onClick = {
+                                    selectedFilter = EvaluationHubFilter.InProgress
+                                    expanded = false
+                                },
+                            )
+                            EvaluationFilterChip(
+                                label = stringResource(Res.string.eval_filter_done),
+                                count = hub.completedCount,
+                                selected = hub.selected == EvaluationHubFilter.Completed,
+                                onClick = {
+                                    selectedFilter = EvaluationHubFilter.Completed
+                                    expanded = false
+                                },
+                            )
+                            if (hub.availableFilters.contains(EvaluationHubFilter.Created)) {
+                                EvaluationFilterChip(
+                                    label = stringResource(Res.string.eval_filter_created),
+                                    count = hub.createdCount,
+                                    selected = hub.selected == EvaluationHubFilter.Created,
+                                    onClick = {
+                                        selectedFilter = EvaluationHubFilter.Created
+                                        expanded = false
+                                    },
                                 )
                             }
                         }
-                        if (hub.hiddenCount > 0) {
-                            Spacer(Modifier.height(AppDimens.Space12))
-                            TonalButton(
-                                text = stringResource(Res.string.eval_see_more_count, hub.hiddenCount),
-                                onClick = { expanded = true },
+                    }
+                    item { Spacer(Modifier.height(AppDimens.Space16)) }
+                    if (hub.visibleItems.isEmpty()) {
+                        item {
+                            EmptyState(
+                                title = stringResource(Res.string.eval_empty_title),
+                                message = stringResource(Res.string.eval_empty_message),
+                                actionLabel = null,
+                            )
+                        }
+                    } else {
+                        items(
+                            items = hub.visibleItems,
+                            key = { it.id },
+                        ) { evaluation ->
+                            EvaluationListCard(
+                                evaluation = evaluation,
+                                onClick = { onEvaluationClick(evaluation) },
+                                modifier = Modifier.padding(bottom = AppDimens.Space8),
                             )
                         }
                     }
-                    Spacer(Modifier.height(AppDimens.Space8))
-                    TextButton(
-                        onClick = onOpenHistory,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = AppDimens.MinTouch),
-                    ) {
-                        Text(stringResource(Res.string.eval_history_link))
+                    if (hub.hiddenCount > 0) {
+                        item {
+                            TextButton(onClick = { expanded = true }) {
+                                Text(stringResource(Res.string.eval_see_more_count, hub.hiddenCount))
+                            }
+                        }
+                    }
+                    item {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.Center,
+                        ) {
+                            TextButton(onClick = onOpenHistory) {
+                                Icon(
+                                    imageVector = Icons.Outlined.History,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(AppDimens.IconSizeSmall),
+                                )
+                                Spacer(Modifier.width(AppDimens.Space8))
+                                Text(stringResource(Res.string.eval_history_link))
+                            }
+                        }
                     }
                 }
             }
@@ -445,45 +452,265 @@ fun EvaluationBuild(
 }
 
 @Composable
-private fun EvaluationListRow(
-    evaluation: EvaluationSession,
+private fun evaluationStatsLabel(completed: Int, inProgress: Int): String {
+    val done = when (completed) {
+        0 -> stringResource(Res.string.eval_stats_none_done)
+        1 -> stringResource(Res.string.eval_stats_one_done)
+        else -> stringResource(Res.string.eval_stats_many_done, completed)
+    }
+    val progress = when (inProgress) {
+        0 -> stringResource(Res.string.eval_stats_none_progress)
+        1 -> stringResource(Res.string.eval_stats_one_progress)
+        else -> stringResource(Res.string.eval_stats_many_progress, inProgress)
+    }
+    return stringResource(Res.string.common_dot_separator, done, progress)
+}
+
+@Composable
+private fun EvaluationHeader(
+    title: String,
+    stats: String,
+    canCreate: Boolean,
+    onCreateClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = stats,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (canCreate) {
+            FilledTonalIconButton(
+                onClick = onCreateClick,
+                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                ),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Add,
+                    contentDescription = stringResource(Res.string.action_create_evaluation),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AccessCodeRow(
+    accessCode: String,
+    isError: Boolean,
+    onAccessCodeChange: (String) -> Unit,
+    onUnlock: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(AppDimens.Space8),
+    ) {
+        OutlinedTextField(
+            value = accessCode,
+            onValueChange = onAccessCodeChange,
+            placeholder = { Text(stringResource(Res.string.eval_code_label)) },
+            leadingIcon = {
+                Icon(
+                    imageVector = Icons.Outlined.Key,
+                    contentDescription = null,
+                    modifier = Modifier.size(AppDimens.IconSizeSmall),
+                )
+            },
+            singleLine = true,
+            isError = isError,
+            shape = RoundedCornerShape(AppDimens.Radius12),
+            modifier = Modifier
+                .weight(1f)
+                .height(AppDimens.MinTouch),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = scheme.primary,
+                unfocusedBorderColor = scheme.outline,
+                errorBorderColor = scheme.error,
+                cursorColor = scheme.primary,
+            ),
+        )
+        Button(
+            onClick = onUnlock,
+            modifier = Modifier.height(AppDimens.MinTouch),
+            shape = RoundedCornerShape(AppDimens.Radius12),
+            contentPadding = PaddingValues(horizontal = AppDimens.Space16),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = scheme.primary,
+                contentColor = scheme.onPrimary,
+            ),
+        ) {
+            Text(
+                text = stringResource(Res.string.action_unlock),
+                style = MaterialTheme.typography.labelLarge,
+            )
+        }
+    }
+}
+
+@Composable
+private fun EvaluationFilterChip(
+    label: String,
+    count: Int,
+    selected: Boolean,
     onClick: () -> Unit,
 ) {
+    val scheme = MaterialTheme.colorScheme
+    val text = if (count > 0) {
+        stringResource(Res.string.common_dot_separator, label, count.toString())
+    } else {
+        label
+    }
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = {
+            Text(text = text, style = MaterialTheme.typography.labelLarge)
+        },
+        shape = RoundedCornerShape(AppDimens.Radius12),
+        border = FilterChipDefaults.filterChipBorder(
+            enabled = true,
+            selected = selected,
+            borderColor = scheme.outline,
+            selectedBorderColor = scheme.primary,
+            disabledBorderColor = scheme.outline,
+            disabledSelectedBorderColor = scheme.primary,
+            borderWidth = AppDimens.StrokeWidth,
+            selectedBorderWidth = AppDimens.StrokeWidth,
+        ),
+        colors = FilterChipDefaults.filterChipColors(
+            containerColor = scheme.surface,
+            labelColor = scheme.onSurface,
+            iconColor = scheme.onSurface,
+            selectedContainerColor = scheme.primary,
+            selectedLabelColor = scheme.onPrimary,
+            selectedLeadingIconColor = scheme.onPrimary,
+        ),
+    )
+}
+
+@Composable
+private fun EvaluationListCard(
+    evaluation: EvaluationSession,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
     val completed = evaluation.status == EvaluationStatus.Completed || evaluation.alreadySubmitted
     val inProgress = !completed && (evaluation.completedQuestions > 0 || evaluation.progress > 0f)
+    val english = LocalAppUiController.current.settings.language == AppLanguage.English
+    val dateLabel = formatLocalDateWithYear(evaluation.endDate, english)
+    val dateLine = when {
+        dateLabel == null -> null
+        completed -> stringResource(Res.string.eval_finished_on, dateLabel)
+        else -> stringResource(Res.string.eval_open_until, dateLabel)
+    }
     val statusLabel = when {
         completed -> stringResource(Res.string.eval_status_done)
         inProgress -> stringResource(Res.string.eval_status_in_progress)
         else -> stringResource(Res.string.eval_status_available)
     }
-    val dateLabel = formatLocalDateShort(evaluation.endDate)
-    val datePart = when {
-        completed && dateLabel != null -> stringResource(Res.string.eval_closed_on, dateLabel)
-        !completed && dateLabel != null -> stringResource(Res.string.eval_until, dateLabel)
-        else -> null
-    }
-    val scorePart = if (completed) formatScoreValue(evaluation.score) else null
-    val tone = when {
-        completed -> StatusBadgeTone.Success
-        inProgress -> StatusBadgeTone.Warning
-        else -> StatusBadgeTone.Info
-    }
-    ListRow(
-        title = evaluation.title,
-        subtitle = joinMeta(statusLabel, datePart, scorePart),
-        leading = { StatusDot(tone) },
+    OutlinedCard(
         onClick = onClick,
-    )
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(AppDimens.Radius12),
+        colors = CardDefaults.outlinedCardColors(
+            containerColor = scheme.surface,
+        ),
+        border = BorderStroke(AppDimens.StrokeWidth, scheme.outlineVariant),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(AppDimens.Space12),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(AppDimens.Space12),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(AppDimens.StatusIcon)
+                    .clip(CircleShape)
+                    .background(scheme.tertiaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Check,
+                    contentDescription = statusLabel,
+                    tint = scheme.onTertiaryContainer,
+                    modifier = Modifier.size(AppDimens.IconSizeSmall),
+                )
+            }
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = evaluation.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = scheme.onSurface,
+                    maxLines = 2,
+                )
+                if (dateLine != null) {
+                    Text(
+                        text = dateLine,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
+            }
+            when {
+                evaluation.score == null -> StatusBadge(
+                    text = stringResource(Res.string.eval_badge_ungraded),
+                    tone = StatusBadgeTone.Neutral,
+                )
+                else -> StatusBadge(
+                    text = "${evaluation.score} %",
+                    tone = StatusBadgeTone.Neutral,
+                )
+            }
+        }
+    }
 }
 
 @Composable
 @Preview(showBackground = true, name = "Évaluations clair")
 fun EvaluationPreview() {
-    LawAppPreview { EvaluationBuild() }
+    LawAppPreview {
+        EvaluationBuild(canCreateEvaluations = true)
+    }
 }
 
 @Composable
 @Preview(showBackground = true, name = "Évaluations sombre")
 fun EvaluationPreviewDark() {
-    LawAppPreview(dark = true) { EvaluationBuild() }
+    LawAppPreview(dark = true) {
+        EvaluationBuild(canCreateEvaluations = true)
+    }
+}
+
+@Composable
+@Preview(showBackground = true, name = "Évaluations vide")
+fun EvaluationPreviewEmpty() {
+    LawAppPreview {
+        EvaluationBuild(evaluations = emptyList())
+    }
+}
+
+@Composable
+@Preview(showBackground = true, name = "Évaluations vide sombre")
+fun EvaluationPreviewEmptyDark() {
+    LawAppPreview(dark = true) {
+        EvaluationBuild(evaluations = emptyList())
+    }
 }

@@ -28,6 +28,7 @@ object AppDimens {
     val SkeletonLine = 12.dp
     val SkeletonCard = 96.dp
     val StatusDot = 10.dp
+    val StatusIcon = 34.dp
 
     val ScreenHorizontal = Space16
     val CardPadding = Space16
