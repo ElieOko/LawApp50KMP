@@ -31,11 +31,12 @@ import emy.partners.lawapp.data.remote.quiz.QuizRepository
 import emy.partners.lawapp.data.remote.quiz.QuizSummary
 import emy.partners.lawapp.presentation.ui.AppDimens
 import emy.partners.lawapp.presentation.ui.LawAppPreview
+import emy.partners.lawapp.data.remote.quiz.QuizNotionTypeProgressDto
 import emy.partners.lawapp.presentation.ui.components.AppCard
 import emy.partners.lawapp.presentation.ui.components.AppFilterChip
+import emy.partners.lawapp.presentation.ui.components.BrandHeader
 import emy.partners.lawapp.presentation.ui.components.EmptyState
 import emy.partners.lawapp.presentation.ui.components.HiddenProgressBar
-import emy.partners.lawapp.presentation.ui.components.PageHeader
 import emy.partners.lawapp.presentation.ui.components.PrimaryButton
 import emy.partners.lawapp.presentation.ui.components.SkeletonList
 import emy.partners.lawapp.presentation.ui.components.StatusBadge
@@ -58,6 +59,8 @@ import lawapp.shared.generated.resources.quiz_filter_all
 import lawapp.shared.generated.resources.quiz_filter_done
 import lawapp.shared.generated.resources.quiz_filter_todo
 import lawapp.shared.generated.resources.quiz_levels
+import lawapp.shared.generated.resources.quiz_notion_progress
+import lawapp.shared.generated.resources.quiz_score_value
 import lawapp.shared.generated.resources.quiz_stats
 import lawapp.shared.generated.resources.quiz_title
 import org.jetbrains.compose.resources.stringResource
@@ -74,6 +77,7 @@ fun QuizPage(
 ) {
     val scope = rememberCoroutineScope()
     var quizzes by remember { mutableStateOf(QuizRepository.cachedQuizzes()) }
+    var notionProgress by remember { mutableStateOf(QuizRepository.cachedNotionProgress()) }
     var isInitialLoading by remember { mutableStateOf(quizzes.isEmpty()) }
     var isRefreshing by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -92,6 +96,7 @@ fun QuizPage(
         loader
             .onSuccess {
                 quizzes = it
+                notionProgress = QuizRepository.cachedNotionProgress()
                 errorMessage = null
             }
             .onFailure {
@@ -114,6 +119,7 @@ fun QuizPage(
                 QuizRepository.refreshQuizzes()
                     .onSuccess {
                         quizzes = it
+                        notionProgress = QuizRepository.cachedNotionProgress()
                         errorMessage = null
                     }
                     .onFailure {
@@ -127,6 +133,7 @@ fun QuizPage(
         onQuizClick = onQuizClick,
         onCreateClick = onCreateClick,
         canCreateQuizzes = canCreateQuizzes,
+        notionProgress = notionProgress,
         scrollVertical = scrollVertical,
     )
 }
@@ -143,6 +150,7 @@ fun QuizBuild(
     onQuizClick: (QuizSummary) -> Unit = {},
     onCreateClick: () -> Unit = {},
     canCreateQuizzes: Boolean = false,
+    notionProgress: List<QuizNotionTypeProgressDto> = emptyList(),
     scrollVertical: ScrollState = rememberScrollState(),
 ) {
     val uniqueQuizzes = remember(quizzes) { quizzes.distinctBy { it.id } }
@@ -175,7 +183,7 @@ fun QuizBuild(
                         .appNavigationBars()
                         .padding(bottom = AppDimens.BottomBarHeight + AppDimens.ListBottomExtra),
                 ) {
-                    PageHeader(
+                    BrandHeader(
                         title = stringResource(Res.string.quiz_title),
                         stats = stringResource(Res.string.quiz_stats, 0, 0),
                     )
@@ -202,10 +210,32 @@ fun QuizBuild(
                         .appNavigationBars()
                         .padding(bottom = AppDimens.BottomBarHeight + AppDimens.ListBottomExtra),
                 ) {
-                    PageHeader(
+                    BrandHeader(
                         title = stringResource(Res.string.quiz_title),
                         stats = stringResource(Res.string.quiz_stats, todoCount, completedCount),
                     )
+                    if (notionProgress.isNotEmpty()) {
+                        Spacer(Modifier.height(AppDimens.Space12))
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(AppDimens.Space8),
+                        ) {
+                            notionProgress.forEach { item ->
+                                val label = item.notionType?.label?.takeIf { it.isNotBlank() }
+                                    ?: item.notionType?.code?.takeIf { it.isNotBlank() }
+                                if (label != null) {
+                                    StatusBadge(
+                                        text = stringResource(
+                                            Res.string.quiz_notion_progress,
+                                            label,
+                                            (item.progressPercent ?: 0.0).toInt(),
+                                        ),
+                                        tone = StatusBadgeTone.Info,
+                                    )
+                                }
+                            }
+                        }
+                    }
                     if (canCreateQuizzes) {
                         Spacer(Modifier.height(AppDimens.Space12))
                         TonalButton(
@@ -270,6 +300,7 @@ private fun QuizCard(
     }
     val meta = joinMeta(
         if (quiz.totalLevels > 0) stringResource(Res.string.quiz_levels, quiz.totalLevels) else null,
+        quiz.score?.toInt()?.let { stringResource(Res.string.quiz_score_value, it) },
     )
     AppCard(onClick = onClick) {
         if (quiz.notionTypeLabel.isNotBlank()) {
@@ -286,6 +317,16 @@ private fun QuizCard(
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
+        if (quiz.description.isNotBlank()) {
+            Spacer(Modifier.height(AppDimens.Space4))
+            Text(
+                text = quiz.description,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
         if (meta.isNotBlank()) {
             Spacer(Modifier.height(AppDimens.Space4))
             Text(

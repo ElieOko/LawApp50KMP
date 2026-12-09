@@ -30,6 +30,28 @@ data class EtablissementDto(
 )
 
 @Serializable
+data class AcademicPathDto(
+    val etablissementId: Long? = null,
+    val etablissementName: String? = null,
+    val facultyId: Long? = null,
+    val facultyName: String? = null,
+    val promotionId: Long? = null,
+    val promotionName: String? = null,
+    val classroomId: Long? = null,
+    val matricule: String? = null,
+)
+
+@Serializable
+data class AcademicPathRequest(
+    val etablissementId: Long? = null,
+    val facultyId: Long? = null,
+    val facultyName: String? = null,
+    val promotionId: Long? = null,
+    val classroomId: Long? = null,
+    val matricule: String? = null,
+)
+
+@Serializable
 data class StudentRequest(
     val userId: Long,
     val promotionId: Long,

@@ -13,7 +13,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -21,9 +25,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import emy.partners.lawapp.data.remote.evaluation.EvaluationRepository
+import emy.partners.lawapp.data.remote.evaluation.EvaluationSubmissionSummaryDto
 import emy.partners.lawapp.domain.models.EvaluationSession
 import emy.partners.lawapp.presentation.pages.auth.AuthColors
 import emy.partners.lawapp.presentation.pages.auth.AuthFormPanel
+import lawapp.shared.generated.resources.Res
+import lawapp.shared.generated.resources.eval_copies_empty
+import lawapp.shared.generated.resources.eval_copies_title
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun EvaluationCorrectionPage(
@@ -34,6 +43,18 @@ fun EvaluationCorrectionPage(
 ) {
     val answerKey = remember(evaluation.id) { EvaluationRepository.correctionAnswerKey(evaluation.id) }
     val questions = remember(evaluation.id) { EvaluationRepository.correctionQuestions(evaluation.id) }
+    var copies by remember(evaluation.id) { mutableStateOf<List<EvaluationSubmissionSummaryDto>>(emptyList()) }
+    var copiesMessage by remember(evaluation.id) { mutableStateOf<String?>(null) }
+    LaunchedEffect(evaluation.id) {
+        EvaluationRepository.loadSubmissions(evaluation.id)
+            .onSuccess {
+                copies = it
+                copiesMessage = if (it.isEmpty()) null else null
+            }
+            .onFailure { error ->
+                copiesMessage = error.message
+            }
+    }
 
     Column(
         modifier
@@ -59,7 +80,7 @@ fun EvaluationCorrectionPage(
             Text(evaluation.title, color = AuthColors.TextPrimary, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(4.dp))
             Text(
-                "Corrige a partir du bareme serveur (options valides). Les copies etudiants ne sont pas exposees par l'API actuelle.",
+                "Corrige à partir du barème serveur. Les copies étudiants arrivent depuis l’API des soumissions.",
                 color = AuthColors.TextSecondary,
                 fontSize = 13.sp,
             )
@@ -74,7 +95,36 @@ fun EvaluationCorrectionPage(
         }
         Spacer(Modifier.height(14.dp))
         AuthFormPanel {
-            Text("Bareme QCM", color = AuthColors.TextPrimary, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
+            Text(
+                stringResource(Res.string.eval_copies_title),
+                color = AuthColors.TextPrimary,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 18.sp,
+            )
+            Spacer(Modifier.height(10.dp))
+            when {
+                copies.isEmpty() -> Text(
+                    copiesMessage ?: stringResource(Res.string.eval_copies_empty),
+                    color = AuthColors.TextSecondary,
+                )
+                else -> copies.forEach { copy ->
+                    val name = listOfNotNull(
+                        copy.studentFirstName?.takeIf { it.isNotBlank() },
+                        copy.studentLastName?.takeIf { it.isNotBlank() },
+                    ).joinToString(" ").ifBlank { copy.studentEmail ?: "Étudiant" }
+                    val score = copy.totalScore ?: copy.scoreQcm
+                    Text(
+                        text = if (score == null) "$name · —" else "$name · ${score.toInt()} %",
+                        color = AuthColors.TextPrimary,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                }
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        AuthFormPanel {
+            Text("Barème QCM", color = AuthColors.TextPrimary, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
             Spacer(Modifier.height(10.dp))
             if (answerKey.isEmpty() && questions.isEmpty()) {
                 Text(

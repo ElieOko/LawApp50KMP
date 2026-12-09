@@ -13,6 +13,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import emy.partners.lawapp.data.Constants
@@ -20,9 +25,12 @@ import emy.partners.lawapp.domain.models.EvaluationSession
 import emy.partners.lawapp.domain.models.EvaluationStatus
 import emy.partners.lawapp.presentation.ui.AppDimens
 import emy.partners.lawapp.presentation.ui.LawAppPreview
+import emy.partners.lawapp.data.remote.evaluation.EvaluationRepository
+import emy.partners.lawapp.data.remote.evaluation.EvaluationSubmissionDetailDto
 import emy.partners.lawapp.presentation.ui.components.AppCard
+import emy.partners.lawapp.presentation.ui.components.BrandHeader
 import emy.partners.lawapp.presentation.ui.components.HiddenProgressBar
-import emy.partners.lawapp.presentation.ui.components.PageHeader
+import kotlinx.coroutines.launch
 import emy.partners.lawapp.presentation.ui.components.PrimaryButton
 import emy.partners.lawapp.presentation.ui.components.ScoreBlock
 import emy.partners.lawapp.presentation.ui.components.StatusBadge
@@ -35,6 +43,7 @@ import emy.partners.lawapp.presentation.ui.formatQuestionProgress
 import emy.partners.lawapp.presentation.ui.joinMeta
 import lawapp.shared.generated.resources.Res
 import lawapp.shared.generated.resources.action_back
+import lawapp.shared.generated.resources.badge_not_graded
 import lawapp.shared.generated.resources.action_correct
 import lawapp.shared.generated.resources.action_revise_quiz
 import lawapp.shared.generated.resources.action_see_submission
@@ -54,6 +63,9 @@ import lawapp.shared.generated.resources.eval_status_available
 import lawapp.shared.generated.resources.eval_status_done
 import lawapp.shared.generated.resources.eval_status_in_progress
 import lawapp.shared.generated.resources.eval_students_code
+import lawapp.shared.generated.resources.eval_submission_empty
+import lawapp.shared.generated.resources.eval_submission_score
+import lawapp.shared.generated.resources.eval_submission_title
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -102,6 +114,11 @@ fun EvaluationDetailBuild(
     val questions = formatQuestionProgress(evaluation.completedQuestions, evaluation.questionCount)
     val duration = evaluation.compteurMinutes?.takeIf { it > 0 }?.let { "$it min" }
         ?: evaluation.duration.takeIf { it.isNotBlank() && !it.contains("null", ignoreCase = true) }
+    val scope = rememberCoroutineScope()
+    var submission by remember(evaluation.id) { mutableStateOf<EvaluationSubmissionDetailDto?>(null) }
+    var submissionLoading by remember(evaluation.id) { mutableStateOf(false) }
+    var submissionMessage by remember(evaluation.id) { mutableStateOf<String?>(null) }
+    val emptySubmission = stringResource(Res.string.eval_submission_empty)
 
     Column(
         modifier
@@ -117,7 +134,7 @@ fun EvaluationDetailBuild(
         TextButton(onClick = onBack) {
             Text(stringResource(Res.string.action_back))
         }
-        PageHeader(
+        BrandHeader(
             title = evaluation.title,
             stats = joinMeta(statusLabel, evaluation.domain.takeIf { it.isNotBlank() && it != evaluation.title }),
         )
@@ -187,7 +204,26 @@ fun EvaluationDetailBuild(
             if (completed) {
                 PrimaryButton(
                     text = stringResource(Res.string.action_see_submission),
-                    onClick = onContinue,
+                    loading = submissionLoading,
+                    onClick = {
+                        submissionLoading = true
+                        submissionMessage = null
+                        scope.launch {
+                            EvaluationRepository.loadMySubmission(evaluation.id)
+                                .onSuccess { loaded ->
+                                    submission = loaded
+                                    val hasContent = loaded.totalScore != null ||
+                                        loaded.scoreQcm != null ||
+                                        loaded.answers.isNotEmpty()
+                                    submissionMessage = if (hasContent) null else emptySubmission
+                                }
+                                .onFailure { error ->
+                                    submission = null
+                                    submissionMessage = error.message ?: emptySubmission
+                                }
+                            submissionLoading = false
+                        }
+                    },
                 )
                 Spacer(Modifier.height(AppDimens.Space8))
                 TonalButton(
@@ -206,6 +242,59 @@ fun EvaluationDetailBuild(
                     enabled = !lockedByCode && (evaluation.canAnswer || evaluation.completedQuestions > 0),
                 )
             }
+        }
+        submission?.let { loaded ->
+            Spacer(Modifier.height(AppDimens.Space16))
+            SubmissionCard(loaded)
+        }
+        if (!submissionMessage.isNullOrBlank() && submission == null) {
+            Spacer(Modifier.height(AppDimens.Space12))
+            Text(
+                text = submissionMessage.orEmpty(),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SubmissionCard(submission: EvaluationSubmissionDetailDto) {
+    val score = submission.totalScore ?: submission.scoreQcm
+    AppCard {
+        Text(
+            text = stringResource(Res.string.eval_submission_title),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Spacer(Modifier.height(AppDimens.Space8))
+        DetailInfo(
+            label = stringResource(Res.string.eval_submission_score),
+            value = if (score == null) "—" else "${score.toInt()} %",
+        )
+        if (score == null) {
+            Spacer(Modifier.height(AppDimens.Space8))
+            StatusBadge(
+                text = stringResource(Res.string.badge_not_graded),
+                tone = StatusBadgeTone.Warning,
+            )
+        }
+        submission.answers.forEach { answer ->
+            val title = answer.questionTitle?.takeIf { it.isNotBlank() } ?: return@forEach
+            val response = answer.selectedOptionText?.takeIf { it.isNotBlank() }
+                ?: answer.textResponse?.takeIf { it.isNotBlank() }
+                ?: "—"
+            Spacer(Modifier.height(AppDimens.Space12))
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = response,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

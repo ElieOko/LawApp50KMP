@@ -42,6 +42,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -304,6 +305,43 @@ fun Chevron() {
         style = MaterialTheme.typography.headlineSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+}
+
+@Composable
+fun BrandHeader(
+    title: String,
+    stats: String,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(AppDimens.Radius16))
+            .background(
+                Brush.linearGradient(
+                    listOf(
+                        Color(0xFF2563EB),
+                        Color(0xFF114884),
+                        Color(0xFF08092B),
+                    ),
+                ),
+            )
+            .padding(AppDimens.Space16),
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.headlineSmall,
+            color = Color.White,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height(AppDimens.Space4))
+        Text(
+            text = stats,
+            style = MaterialTheme.typography.bodyMedium,
+            color = Color.White.copy(alpha = 0.82f),
+        )
+    }
 }
 
 @Composable

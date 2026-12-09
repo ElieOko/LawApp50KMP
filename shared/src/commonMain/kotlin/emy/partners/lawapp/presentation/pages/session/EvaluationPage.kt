@@ -43,11 +43,12 @@ import emy.partners.lawapp.domain.models.buildEvaluationHub
 import emy.partners.lawapp.presentation.ui.AppDimens
 import emy.partners.lawapp.presentation.ui.LawAppPreview
 import emy.partners.lawapp.presentation.ui.components.AppCard
+import emy.partners.lawapp.presentation.ui.components.BrandHeader
 import emy.partners.lawapp.presentation.ui.components.AppFilterChip
 import emy.partners.lawapp.presentation.ui.components.EmptyState
 import emy.partners.lawapp.presentation.ui.components.FieldError
 import emy.partners.lawapp.presentation.ui.components.ListRow
-import emy.partners.lawapp.presentation.ui.components.PageHeader
+import emy.partners.lawapp.presentation.ui.formatScoreValue
 import emy.partners.lawapp.presentation.ui.components.PrimaryButton
 import emy.partners.lawapp.presentation.ui.components.SkeletonList
 import emy.partners.lawapp.presentation.ui.components.StatusBadgeTone
@@ -243,7 +244,7 @@ fun EvaluationBuild(
                         .appNavigationBars()
                         .padding(bottom = AppDimens.BottomBarHeight + AppDimens.ListBottomExtra),
                 ) {
-                    PageHeader(
+                    BrandHeader(
                         title = stringResource(Res.string.eval_title),
                         stats = stringResource(Res.string.eval_stats, 0, 0),
                     )
@@ -270,7 +271,7 @@ fun EvaluationBuild(
                         .appNavigationBars()
                         .padding(bottom = AppDimens.BottomBarHeight + AppDimens.ListBottomExtra),
                 ) {
-                    PageHeader(
+                    BrandHeader(
                         title = stringResource(Res.string.eval_title),
                         stats = stringResource(
                             Res.string.eval_stats,
@@ -461,6 +462,7 @@ private fun EvaluationListRow(
         !completed && dateLabel != null -> stringResource(Res.string.eval_until, dateLabel)
         else -> null
     }
+    val scorePart = if (completed) formatScoreValue(evaluation.score) else null
     val tone = when {
         completed -> StatusBadgeTone.Success
         inProgress -> StatusBadgeTone.Warning
@@ -468,7 +470,7 @@ private fun EvaluationListRow(
     }
     ListRow(
         title = evaluation.title,
-        subtitle = joinMeta(statusLabel, datePart),
+        subtitle = joinMeta(statusLabel, datePart, scorePart),
         leading = { StatusDot(tone) },
         onClick = onClick,
     )

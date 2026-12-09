@@ -178,6 +178,9 @@ object QuizRepository {
     private val store: LocalStore by lazy { createLocalStore() }
 
     private var memoryCache: List<QuizSummary>? = null
+    private var memoryNotionProgress: List<QuizNotionTypeProgressDto> = emptyList()
+
+    fun cachedNotionProgress(): List<QuizNotionTypeProgressDto> = memoryNotionProgress
 
     fun cachedQuizzes(): List<QuizSummary> {
         memoryCache?.let { return it }
@@ -197,7 +200,9 @@ object QuizRepository {
         if (listResult.isFailure) {
             return Result.failure(listResult.exceptionOrNull() ?: QuizApiException("Chargement des quiz impossible"))
         }
-        val progress = api.getProgression(token).getOrNull()?.progressByQuizId().orEmpty()
+        val overview = api.getProgression(token).getOrNull()
+        memoryNotionProgress = overview?.notionTypes.orEmpty()
+        val progress = overview?.progressByQuizId().orEmpty()
         val mapped = listResult.getOrDefault(emptyList())
             .mapNotNull { dto -> dto.toSummary(progress[dto.id]) }
         persistCache(mapped)

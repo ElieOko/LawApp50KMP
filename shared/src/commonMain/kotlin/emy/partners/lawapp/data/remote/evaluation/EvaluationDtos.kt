@@ -691,3 +691,43 @@ fun generateAccessCode(): String {
 
 fun normalizeAccessCode(raw: String): String =
     raw.trim().uppercase().replace(" ", "")
+
+@Serializable
+data class EvaluationSubmissionAnswerDto(
+    val answerId: Long? = null,
+    val questionId: Long? = null,
+    val questionTitle: String? = null,
+    val questionPoint: Double? = null,
+    val kind: String? = null,
+    val selectedOptionId: Long? = null,
+    val selectedOptionText: String? = null,
+    val textResponse: String? = null,
+    val score: Double? = null,
+    val feedback: String? = null,
+    val optionCorrect: Boolean? = null,
+)
+
+@Serializable
+data class EvaluationSubmissionDetailDto(
+    val submissionId: Long? = null,
+    val evaluationId: Long? = null,
+    val evaluationTitle: String? = null,
+    val submittedAt: String? = null,
+    val scoreQcm: Double? = null,
+    val totalScore: Double? = null,
+    val answers: List<EvaluationSubmissionAnswerDto> = emptyList(),
+)
+
+@Serializable
+data class EvaluationSubmissionSummaryDto(
+    val submissionId: Long? = null,
+    val evaluationId: Long? = null,
+    val userId: Long? = null,
+    val studentFirstName: String? = null,
+    val studentLastName: String? = null,
+    val studentEmail: String? = null,
+    val matricule: String? = null,
+    val submittedAt: String? = null,
+    val scoreQcm: Double? = null,
+    val totalScore: Double? = null,
+)

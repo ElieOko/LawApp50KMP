@@ -179,4 +179,14 @@
     <string name="publish_login_required_title">Connexion requise</string>
     <string name="publish_login_required_message">Connectez-vous depuis le profil pour publier un contenu.</string>
     <string name="publish_author_me">Moi</string>
+    <string name="quiz_notion_progress">%1$s · %2$d %%</string>
+    <string name="quiz_score_value">Score %1$d %%</string>
+    <string name="eval_submission_title">Ma soumission</string>
+    <string name="eval_submission_empty">Aucune soumission enregistrée pour cette évaluation.</string>
+    <string name="eval_submission_score">Score</string>
+    <string name="eval_copies_title">Copies des étudiants</string>
+    <string name="eval_copies_empty">Aucune copie n’a encore été soumise.</string>
+    <string name="profile_academic_path">Parcours académique</string>
+    <string name="profile_faculty">Faculté</string>
+    <string name="profile_matricule">Matricule</string>
 </resources>

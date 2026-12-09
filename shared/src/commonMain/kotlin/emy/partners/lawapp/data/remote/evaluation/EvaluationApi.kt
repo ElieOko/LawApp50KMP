@@ -182,6 +182,60 @@ class EvaluationApi(
         )
     }
 
+    suspend fun getMySubmission(
+        accessToken: String,
+        id: Long,
+    ): Result<EvaluationSubmissionDetailDto> = runCatching {
+        val response = client.get {
+            url.takeFrom("${ApiConfig.BASE_URL}/api/v1/protected/evaluations/$id/ma-soumission")
+            withBearerToken(accessToken)
+        }
+        val body = response.bodyAsText()
+        if (!response.status.isSuccess()) {
+            throw EvaluationApiException(
+                json.extractMessage(body) ?: "Soumission introuvable (${response.status.value})"
+            )
+        }
+        decodeSubmission(body)
+    }
+
+    suspend fun listSubmissions(
+        accessToken: String,
+        id: Long,
+    ): Result<List<EvaluationSubmissionSummaryDto>> = runCatching {
+        val response = client.get {
+            url.takeFrom("${ApiConfig.BASE_URL}/api/v1/private/evaluations/$id/submissions")
+            withBearerToken(accessToken)
+        }
+        val body = response.bodyAsText()
+        if (!response.status.isSuccess()) {
+            throw EvaluationApiException(
+                json.extractMessage(body) ?: "Chargement des copies impossible (${response.status.value})"
+            )
+        }
+        json.extractArray(body, "submissions", "data", "content", "items")
+            .mapNotNull { element ->
+                runCatching {
+                    json.decodeFromJsonElement(EvaluationSubmissionSummaryDto.serializer(), element)
+                }.getOrNull()
+            }
+    }
+
+    private fun decodeSubmission(body: String): EvaluationSubmissionDetailDto {
+        val obj = json.extractObject(body, "submission", "data", "content", "maSoumission")
+        val decoded = obj?.let {
+            runCatching { json.decodeFromJsonElement(EvaluationSubmissionDetailDto.serializer(), it) }.getOrNull()
+        }
+        if (decoded?.submissionId != null || !decoded?.answers.isNullOrEmpty()) {
+            return decoded
+        }
+        return runCatching {
+            json.decodeFromString(EvaluationSubmissionDetailDto.serializer(), body)
+        }.getOrElse {
+            throw EvaluationApiException("Soumission illisible")
+        }
+    }
+
     suspend fun createEvaluation(
         accessToken: String,
         request: EvaluationCreateRequest,
@@ -519,6 +573,18 @@ object EvaluationRepository {
                 },
             ) to correct
         }
+    }
+
+    suspend fun loadMySubmission(evaluationId: Long): Result<EvaluationSubmissionDetailDto> {
+        val token = AuthRepository.currentSession?.accessToken?.takeIf { it.isNotBlank() }
+            ?: return Result.failure(EvaluationApiException("Connectez-vous pour voir votre soumission."))
+        return api.getMySubmission(token, evaluationId)
+    }
+
+    suspend fun loadSubmissions(evaluationId: Long): Result<List<EvaluationSubmissionSummaryDto>> {
+        val token = AuthRepository.currentSession?.accessToken?.takeIf { it.isNotBlank() }
+            ?: return Result.failure(EvaluationApiException("Connectez-vous pour voir les copies."))
+        return api.listSubmissions(token, evaluationId)
     }
 
     suspend fun createEvaluation(dao: EvaluationDAO): Result<EvaluationSession> {
