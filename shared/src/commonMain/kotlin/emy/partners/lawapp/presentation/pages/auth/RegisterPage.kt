@@ -68,8 +68,18 @@ fun RegisterBuild(
     var securityAccepted by remember { mutableStateOf(AccountSecurityConsent.isAccepted()) }
     var securityDetailsOpen by remember { mutableStateOf(false) }
     var isLoading by remember { mutableStateOf(false) }
+    var showGoogle by remember { mutableStateOf(false) }
     var popup by remember { mutableStateOf<RegisterPopup?>(null) }
     val scope = rememberCoroutineScope()
+
+    if (showGoogle) {
+        GoogleSignInFlow(
+            modifier = modifier,
+            onAuthenticated = onGoogleClick,
+            onCancel = { showGoogle = false },
+        )
+        return
+    }
 
     AuthLoadingDialog(visible = isLoading, message = "Creation du compte...")
     popup?.let { dialog ->
@@ -98,16 +108,13 @@ fun RegisterBuild(
             GoogleSignInButton(
                 text = "S'inscrire avec Google",
                 onClick = {
-                    popup = if (!securityAccepted) {
-                        RegisterPopup(
+                    if (!securityAccepted) {
+                        popup = RegisterPopup(
                             title = "Activite de securite",
                             message = "Cochez l'engagement de securite du compte avant de continuer avec Google."
                         )
                     } else {
-                        RegisterPopup(
-                            title = "Google",
-                            message = "Inscription Google pas encore disponible.",
-                        )
+                        showGoogle = true
                     }
                 }
             )

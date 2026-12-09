@@ -35,6 +35,21 @@ class AuthApi(
         explicitNulls = false
     },
 ) {
+    suspend fun sessionFromTokens(accessToken: String, refreshToken: String? = null): Result<AuthSession> {
+        return runCatching {
+            val token = accessToken.trim()
+            if (token.isBlank()) {
+                throw AuthApiException("Jeton Google manquant")
+            }
+            enrichSession(
+                AuthSession(
+                    accessToken = token,
+                    refreshToken = refreshToken?.takeIf { it.isNotBlank() },
+                )
+            )
+        }
+    }
+
     suspend fun login(identifiant: String, password: String): Result<AuthSession> {
         return runCatching {
             val response = client.post("/auth/login") {
@@ -405,6 +420,12 @@ object AuthRepository {
 
     suspend fun login(identifiant: String, password: String): Result<AuthSession> {
         return api.login(identifiant, password).onSuccess { session ->
+            persistSession(session)
+        }
+    }
+
+    suspend fun loginWithTokens(accessToken: String, refreshToken: String? = null): Result<AuthSession> {
+        return api.sessionFromTokens(accessToken, refreshToken).onSuccess { session ->
             persistSession(session)
         }
     }
