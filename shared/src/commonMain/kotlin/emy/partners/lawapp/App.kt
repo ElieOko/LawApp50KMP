@@ -567,9 +567,7 @@ private class RegisterScreen : UniqueLawAppScreen() {
         RegisterPage(
             onBack = { navigator.pop() },
             onLoginClick = { navigator.pop() },
-            onGoogleClick = {
-                navigator.popUntil { it is ProfileScreen }
-            },
+            onGoogleClick = { navigator.replaceAll(HomeScreen()) },
             onRegisterSuccess = { email ->
                 navigator.replace(
                     OtpVerificationScreen(

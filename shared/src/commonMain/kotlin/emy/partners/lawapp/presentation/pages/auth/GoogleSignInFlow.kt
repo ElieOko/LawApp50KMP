@@ -1,0 +1,97 @@
+package emy.partners.lawapp.presentation.pages.auth
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import emy.partners.lawapp.data.local.AccountSecurityConsent
+import emy.partners.lawapp.data.remote.ApiConfig
+import emy.partners.lawapp.data.remote.auth.AuthRepository
+import emy.partners.lawapp.data.remote.auth.GoogleAuthCapture
+import emy.partners.lawapp.data.remote.auth.GoogleAuthWebView
+import kotlinx.coroutines.launch
+
+@Composable
+fun GoogleSignInFlow(
+    onAuthenticated: () -> Unit,
+    onCancel: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scope = rememberCoroutineScope()
+    var error by remember { mutableStateOf<String?>(null) }
+    var submitting by remember { mutableStateOf(false) }
+    Column(
+        modifier
+            .fillMaxSize()
+            .background(Color.White),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TextButton(onClick = onCancel) {
+                Text("Fermer", color = AuthColors.AccentBright, fontWeight = FontWeight.Bold)
+            }
+            Text(
+                text = "Connexion Google",
+                color = AuthColors.TextPrimary,
+                fontWeight = FontWeight.Bold,
+                fontSize = 16.sp,
+            )
+        }
+        error?.let { message ->
+            Text(
+                text = message,
+                color = Color(0xFFB91C1C),
+                fontSize = 13.sp,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+        }
+        GoogleAuthWebView(
+            url = ApiConfig.GOOGLE_AUTH_URL,
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            onCapture = { capture ->
+                when (capture) {
+                    is GoogleAuthCapture.Tokens -> {
+                        if (submitting) return@GoogleAuthWebView
+                        submitting = true
+                        error = null
+                        scope.launch {
+                            AuthRepository.loginWithTokens(capture.accessToken, capture.refreshToken)
+                                .onSuccess {
+                                    AccountSecurityConsent.accept()
+                                    onAuthenticated()
+                                }
+                                .onFailure { failure ->
+                                    submitting = false
+                                    error = failure.message ?: "Connexion Google impossible."
+                                }
+                        }
+                    }
+                    GoogleAuthCapture.Missing -> {
+                        if (!submitting) {
+                            error = "Google n’a pas renvoyé de session. Réessayez."
+                        }
+                    }
+                    GoogleAuthCapture.Pending -> Unit
+                }
+            },
+        )
+    }
+}

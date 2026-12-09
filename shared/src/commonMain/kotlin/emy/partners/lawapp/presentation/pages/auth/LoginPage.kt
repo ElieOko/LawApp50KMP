@@ -67,8 +67,18 @@ fun LoginBuild(
     var securityAccepted by remember { mutableStateOf(AccountSecurityConsent.isAccepted()) }
     var securityDetailsOpen by remember { mutableStateOf(false) }
     var isLoading by remember { mutableStateOf(false) }
+    var showGoogle by remember { mutableStateOf(false) }
     var popup by remember { mutableStateOf<AuthPopup?>(null) }
     val scope = rememberCoroutineScope()
+
+    if (showGoogle) {
+        GoogleSignInFlow(
+            modifier = modifier,
+            onAuthenticated = onGoogleClick,
+            onCancel = { showGoogle = false },
+        )
+        return
+    }
 
     AuthLoadingDialog(visible = isLoading, message = "Connexion en cours...")
     popup?.let { dialog ->
@@ -97,16 +107,13 @@ fun LoginBuild(
             GoogleSignInButton(
                 text = "Continuer avec Google",
                 onClick = {
-                    popup = if (!securityAccepted) {
-                        AuthPopup(
+                    if (!securityAccepted) {
+                        popup = AuthPopup(
                             title = "Activite de securite",
                             message = "Cochez l'engagement de securite du compte avant de continuer avec Google."
                         )
                     } else {
-                        AuthPopup(
-                            title = "Google",
-                            message = "Connexion Google pas encore disponible.",
-                        )
+                        showGoogle = true
                     }
                 }
             )
