@@ -35,6 +35,14 @@ data class VerifyRequest(
 )
 
 @Serializable
+data class PasswordResetRequest(
+    val identifier: String,
+    val code: String,
+    val newPassword: String,
+    val confirmPassword: String,
+)
+
+@Serializable
 data class TokenPair(
     val accessToken: String? = null,
     val refreshToken: String? = null,

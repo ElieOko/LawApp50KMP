@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -21,6 +22,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import emy.partners.lawapp.data.remote.auth.AuthRepository
+import kotlinx.coroutines.launch
 
 enum class RecoveryContactType {
     Email,
@@ -49,10 +52,22 @@ fun RecoveryAccountBuild(
     var contactType by remember { mutableStateOf(RecoveryContactType.Email) }
     var email by remember { mutableStateOf("") }
     var telephone by remember { mutableStateOf("") }
+    var isLoading by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
 
     val contactValue = when (contactType) {
         RecoveryContactType.Email -> email.trim()
         RecoveryContactType.Telephone -> telephone.trim()
+    }
+
+    AuthLoadingDialog(visible = isLoading, message = "Envoi du code...")
+    errorMessage?.let { message ->
+        AuthMessageDialog(
+            title = "Envoi impossible",
+            message = message,
+            onConfirm = { errorMessage = null },
+        )
     }
 
     Column(
@@ -107,9 +122,18 @@ fun RecoveryAccountBuild(
             Spacer(Modifier.height(18.dp))
             AuthPrimaryButton(
                 text = "Envoyer le code OTP",
+                enabled = !isLoading,
                 onClick = {
-                    if (contactValue.isNotEmpty()) {
-                        onContinueClick(contactType, contactValue)
+                    if (contactValue.isEmpty()) return@AuthPrimaryButton
+                    isLoading = true
+                    scope.launch {
+                        val result = AuthRepository.forgotPassword(contactValue)
+                        isLoading = false
+                        result.onSuccess {
+                            onContinueClick(contactType, contactValue)
+                        }.onFailure { error ->
+                            errorMessage = error.message ?: "Impossible d’envoyer le code."
+                        }
                     }
                 }
             )
