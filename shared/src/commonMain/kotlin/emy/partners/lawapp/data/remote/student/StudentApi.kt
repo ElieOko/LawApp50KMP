@@ -2,8 +2,12 @@ package emy.partners.lawapp.data.remote.student
 
 import emy.partners.lawapp.data.local.LocalStore
 import emy.partners.lawapp.data.local.createLocalStore
+import emy.partners.lawapp.data.remote.ApiConfig
 import emy.partners.lawapp.data.remote.auth.AuthRepository
 import emy.partners.lawapp.data.remote.createHttpClient
+import emy.partners.lawapp.data.remote.extractMessage
+import emy.partners.lawapp.data.remote.extractObject
+import emy.partners.lawapp.data.remote.withBearerToken
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.post
@@ -12,7 +16,9 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
+import io.ktor.http.takeFrom
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
@@ -51,6 +57,50 @@ class StudentApi(
                 val name = item.name?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
                 NamedOption(id = id, name = name)
             }
+    }
+
+    suspend fun getMyAcademicPath(accessToken: String): Result<AcademicPathDto> = runCatching {
+        val response = client.get {
+            url.takeFrom("${ApiConfig.BASE_URL}/api/v1/protected/students/me/academic-path")
+            withBearerToken(accessToken)
+        }
+        val body = response.bodyAsText()
+        if (!response.status.isSuccess()) {
+            throw StudentApiException(extractMessage(body) ?: "Parcours académique indisponible")
+        }
+        val obj = json.extractObject(body, "path", "academicPath", "data", "content")
+        val decoded = obj?.let {
+            runCatching { json.decodeFromJsonElement(AcademicPathDto.serializer(), it) }.getOrNull()
+        }
+        decoded ?: json.decodeFromString(AcademicPathDto.serializer(), body)
+    }
+
+    suspend fun upsertMyAcademicPath(
+        accessToken: String,
+        request: AcademicPathRequest,
+    ): Result<AcademicPathDto> = runCatching {
+        val response = client.post {
+            url.takeFrom("${ApiConfig.BASE_URL}/api/v1/protected/students/me/academic-path")
+            withBearerToken(accessToken)
+            contentType(ContentType.Application.Json)
+            setBody(request)
+        }
+        val body = response.bodyAsText()
+        if (!response.status.isSuccess()) {
+            throw StudentApiException(extractMessage(body) ?: "Enregistrement du parcours impossible")
+        }
+        val obj = json.extractObject(body, "path", "academicPath", "data", "content")
+        obj?.let {
+            runCatching { json.decodeFromJsonElement(AcademicPathDto.serializer(), it) }.getOrNull()
+        } ?: request.let {
+            AcademicPathDto(
+                etablissementId = it.etablissementId,
+                facultyId = it.facultyId,
+                facultyName = it.facultyName,
+                promotionId = it.promotionId,
+                matricule = it.matricule,
+            )
+        }
     }
 
     suspend fun createStudent(request: StudentRequest): Result<Unit> = runCatching {
@@ -93,6 +143,31 @@ object StudentRepository {
 
     suspend fun loadEtablissements(): Result<List<NamedOption>> = api.getEtablissements()
 
+    suspend fun loadMyAcademicPath(): Result<AcademicPathDto> {
+        val token = AuthRepository.currentSession?.accessToken?.takeIf { it.isNotBlank() }
+            ?: return Result.failure(StudentApiException("Connectez-vous pour voir votre parcours."))
+        return api.getMyAcademicPath(token)
+    }
+
+    suspend fun saveAcademicPath(
+        etablissementId: Long?,
+        promotionId: Long,
+        matricule: String?,
+        facultyName: String? = null,
+    ): Result<AcademicPathDto> {
+        val token = AuthRepository.currentSession?.accessToken?.takeIf { it.isNotBlank() }
+            ?: return Result.failure(StudentApiException("Connectez-vous pour enregistrer votre parcours."))
+        return api.upsertMyAcademicPath(
+            token,
+            AcademicPathRequest(
+                etablissementId = etablissementId,
+                promotionId = promotionId,
+                facultyName = facultyName,
+                matricule = matricule?.trim()?.takeIf { it.isNotBlank() },
+            ),
+        )
+    }
+
     suspend fun completeStudentProfile(
         promotionId: Long,
         etablissementId: Long?,
@@ -111,6 +186,17 @@ object StudentRepository {
             )
         ).onSuccess {
             markStudentProfileCompleted(userId)
+            val token = AuthRepository.currentSession?.accessToken
+            if (!token.isNullOrBlank()) {
+                api.upsertMyAcademicPath(
+                    token,
+                    AcademicPathRequest(
+                        etablissementId = etablissementId,
+                        promotionId = promotionId,
+                        matricule = matricule?.trim()?.takeIf { it.isNotBlank() },
+                    ),
+                )
+            }
         }
     }
 

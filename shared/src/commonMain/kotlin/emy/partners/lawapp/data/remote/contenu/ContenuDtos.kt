@@ -152,6 +152,13 @@ const val VIDEO_TYPE_CONTENU_ID = 3L
 const val SCOPE_FREE_ID = 1L
 const val SCOPE_PREMIUM_ID = 2L
 
+@Serializable
+data class ScopeEntityDto(
+    val id: Long? = null,
+    val name: String? = null,
+    val active: Boolean? = null,
+)
+
 data class CreateContenuPayload(
     val userId: Long,
     val typeContenuId: Long,

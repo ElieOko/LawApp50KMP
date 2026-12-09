@@ -32,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -146,7 +147,23 @@ fun ContentCreatePage(
     val titleError = stringResource(Res.string.publish_error_title)
     val descriptionError = stringResource(Res.string.publish_error_description)
 
-    val scopeId = if (scopeLabel == premiumLabel) SCOPE_PREMIUM_ID else SCOPE_FREE_ID
+    var freeScopeId by remember { mutableStateOf(SCOPE_FREE_ID) }
+    var premiumScopeId by remember { mutableStateOf(SCOPE_PREMIUM_ID) }
+    LaunchedEffect(Unit) {
+        ContenuRepository.loadScopes().onSuccess { scopes ->
+            scopes.firstOrNull { scope ->
+                val name = scope.name.orEmpty()
+                name.contains("prem", ignoreCase = true) || name.contains("pay", ignoreCase = true)
+            }?.id?.let { premiumScopeId = it }
+            scopes.firstOrNull { scope ->
+                val name = scope.name.orEmpty()
+                name.contains("free", ignoreCase = true) ||
+                    name.contains("grat", ignoreCase = true) ||
+                    name.contains("public", ignoreCase = true)
+            }?.id?.let { freeScopeId = it }
+        }
+    }
+    val scopeId = if (scopeLabel == premiumLabel) premiumScopeId else freeScopeId
     val canPublish = title.isNotBlank() && description.isNotBlank() && selectedFile != null && !isPublishing
     val showTitleError = submitted && title.isBlank()
     val showDescriptionError = submitted && description.isBlank()

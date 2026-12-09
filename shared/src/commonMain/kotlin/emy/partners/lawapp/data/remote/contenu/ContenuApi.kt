@@ -3,7 +3,10 @@ package emy.partners.lawapp.data.remote.contenu
 import emy.partners.lawapp.data.local.LocalStore
 import emy.partners.lawapp.data.local.createLocalStore
 import emy.partners.lawapp.data.remote.ApiConfig
+import emy.partners.lawapp.data.remote.AppJson
 import emy.partners.lawapp.data.remote.auth.AuthRepository
+import emy.partners.lawapp.data.remote.extractArray
+import emy.partners.lawapp.data.remote.withBearerToken
 import emy.partners.lawapp.data.remote.createHttpClient
 import io.ktor.client.HttpClient
 import io.ktor.client.request.HttpRequestBuilder
@@ -20,6 +23,7 @@ import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import io.ktor.http.takeFrom
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
@@ -77,6 +81,22 @@ class ContenuApi(
                 )
             }
         }
+    }
+
+    suspend fun listScopes(accessToken: String): Result<List<ScopeEntityDto>> = runCatching {
+        val response = client.get {
+            url.takeFrom("${ApiConfig.BASE_URL}/api/v1/protected/scope")
+            withBearerToken(accessToken)
+        }
+        val body = response.bodyAsText()
+        if (!response.status.isSuccess()) {
+            throw ContenuApiException(extractMessage(body) ?: "Chargement des accès impossible")
+        }
+        AppJson.extractArray(body, "scopes", "scope", "data", "content", "items")
+            .mapNotNull { element ->
+                runCatching { AppJson.decodeFromJsonElement(ScopeEntityDto.serializer(), element) }.getOrNull()
+            }
+            .filter { it.active != false && it.id != null }
     }
 
     suspend fun likeContenu(
@@ -230,6 +250,12 @@ object ContenuRepository {
     }
 
     suspend fun refreshHomeFeed(): Result<List<ContenuFeedItem>> = loadHomeFeed(forceRefresh = true)
+
+    suspend fun loadScopes(): Result<List<ScopeEntityDto>> {
+        val token = AuthRepository.currentSession?.accessToken?.takeIf { it.isNotBlank() }
+            ?: return Result.failure(ContenuApiException("Connectez-vous pour charger les accès."))
+        return api.listScopes(token)
+    }
 
     suspend fun publishContenu(
         title: String,

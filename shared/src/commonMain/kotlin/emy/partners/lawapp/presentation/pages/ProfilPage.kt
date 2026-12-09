@@ -36,6 +36,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import emy.partners.lawapp.data.remote.auth.AuthRepository
@@ -44,6 +46,8 @@ import emy.partners.lawapp.data.remote.auth.AuthUserProfile
 import emy.partners.lawapp.data.remote.auth.SelectableAccountDto
 import emy.partners.lawapp.data.remote.auth.UserRequestChange
 import emy.partners.lawapp.data.remote.student.NamedOption
+import emy.partners.lawapp.data.remote.payment.PaymentRepository
+import emy.partners.lawapp.data.remote.student.AcademicPathDto
 import emy.partners.lawapp.data.remote.student.StudentRepository
 import emy.partners.lawapp.data.remote.teacher.TeacherRepository
 import emy.partners.lawapp.presentation.components.basics.ProfilePhotoAvatar
@@ -77,7 +81,10 @@ import lawapp.shared.generated.resources.action_see_less
 import lawapp.shared.generated.resources.action_sign_in
 import lawapp.shared.generated.resources.action_sign_out
 import lawapp.shared.generated.resources.common_not_specified
+import lawapp.shared.generated.resources.profile_academic_path
 import lawapp.shared.generated.resources.profile_account_failed
+import lawapp.shared.generated.resources.profile_faculty
+import lawapp.shared.generated.resources.profile_matricule
 import lawapp.shared.generated.resources.profile_account_saved
 import lawapp.shared.generated.resources.profile_account_type
 import lawapp.shared.generated.resources.profile_account_type_confirm
@@ -210,6 +217,8 @@ fun ProfilBuild(
     var teacherJustificatif by remember { mutableStateOf("") }
     var teacherGender by remember { mutableStateOf(genderMale) }
     var teacherEtablissementName by remember { mutableStateOf("") }
+    var subscriptionPremium by remember { mutableStateOf<Boolean?>(null) }
+    var academicPath by remember { mutableStateOf<AcademicPathDto?>(null) }
     var teacherProfileDone by remember(profile?.userId) {
         mutableStateOf(TeacherRepository.isTeacherProfileCompleted(profile?.userId))
     }
@@ -239,6 +248,19 @@ fun ProfilBuild(
         } ?: files.firstOrNull()
         if (image != null) {
             currentSession = AuthRepository.updateAvatarUri(image.uri) ?: currentSession
+        }
+    }
+
+    LaunchedEffect(isLoggedIn, profile?.userId, profile?.isStudent) {
+        if (!isLoggedIn) return@LaunchedEffect
+        subscriptionPremium = PaymentRepository.isPremium()
+        if (profile?.isStudent == true) {
+            StudentRepository.loadMyAcademicPath().onSuccess { path ->
+                academicPath = path
+                if (path.promotionId != null) {
+                    studentProfileDone = true
+                }
+            }
         }
     }
 
@@ -396,7 +418,7 @@ fun ProfilBuild(
         profile?.isTeacher == true -> stringResource(Res.string.profile_role_teacher)
         else -> null
     }
-    val planLabel = if (profile?.premium == true) {
+    val planLabel = if (subscriptionPremium == true || profile?.premium == true) {
         stringResource(Res.string.profile_plan_premium)
     } else {
         stringResource(Res.string.profile_plan_standard)
@@ -454,6 +476,29 @@ fun ProfilBuild(
                         PrimaryButton(
                             text = stringResource(Res.string.action_complete_profile),
                             onClick = { isEditing = true },
+                        )
+                    }
+                    Spacer(Modifier.height(AppDimens.Space16))
+                }
+
+                academicPath?.let { path ->
+                    AppCard {
+                        Text(
+                            text = stringResource(Res.string.profile_academic_path),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        ProfileInfoRow(
+                            stringResource(Res.string.profile_faculty),
+                            path.facultyName.orUnspecified(notSpecified),
+                        )
+                        ProfileInfoRow(
+                            stringResource(Res.string.profile_school),
+                            path.etablissementName.orUnspecified(notSpecified),
+                        )
+                        ProfileInfoRow(
+                            stringResource(Res.string.profile_matricule),
+                            path.matricule.orUnspecified(notSpecified),
                         )
                     }
                     Spacer(Modifier.height(AppDimens.Space16))
@@ -880,7 +925,15 @@ private fun ProfileHeader(
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(AppDimens.Space12),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(AppDimens.Radius16))
+            .background(
+                Brush.linearGradient(
+                    listOf(Color(0xFF2563EB), Color(0xFF114884), Color(0xFF08092B)),
+                ),
+            )
+            .padding(AppDimens.Space16),
     ) {
         Box {
             ProfilePhotoAvatar(
@@ -894,13 +947,13 @@ private fun ProfileHeader(
                         .align(Alignment.BottomEnd)
                         .size(AppDimens.MinTouch / 2)
                         .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary)
+                        .background(Color.White)
                         .clickable(onClick = onChangePhoto),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         "+",
-                        color = MaterialTheme.colorScheme.onPrimary,
+                        color = Color(0xFF114884),
                         style = MaterialTheme.typography.labelLarge,
                     )
                 }
@@ -910,20 +963,20 @@ private fun ProfileHeader(
             Text(
                 text = displayName,
                 style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onBackground,
+                color = Color.White,
             )
             Spacer(Modifier.height(AppDimens.Space4))
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = Color.White.copy(alpha = 0.82f),
             )
             if (onChangePhoto != null) {
                 Spacer(Modifier.height(AppDimens.Space4))
                 Text(
                     text = changePhotoLabel,
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = Color.White,
                     modifier = Modifier.clickable(onClick = onChangePhoto),
                 )
             }
