@@ -55,7 +55,9 @@ import emy.partners.lawapp.presentation.pages.auth.AuthActions
 import emy.partners.lawapp.presentation.pages.auth.AuthRequiredPanel
 import emy.partners.lawapp.presentation.pages.auth.LocalAuthActions
 import emy.partners.lawapp.presentation.pages.auth.LoginPage
+import emy.partners.lawapp.presentation.pages.auth.OtpPurpose
 import emy.partners.lawapp.presentation.pages.auth.OtpVerificationPage
+import emy.partners.lawapp.presentation.pages.auth.ResetPasswordPage
 import emy.partners.lawapp.presentation.pages.auth.RecoveryAccountPage
 import emy.partners.lawapp.presentation.pages.auth.RecoveryContactType
 import emy.partners.lawapp.presentation.pages.auth.RegisterPage
@@ -597,6 +599,7 @@ private class RecoveryAccountScreen : UniqueLawAppScreen() {
                     OtpVerificationScreen(
                         contactType = contactType,
                         contactValue = value,
+                        purpose = OtpPurpose.PasswordReset,
                     )
                 )
             },
@@ -607,26 +610,55 @@ private class RecoveryAccountScreen : UniqueLawAppScreen() {
 private data class OtpVerificationScreen(
     val contactType: RecoveryContactType,
     val contactValue: String,
+    val purpose: OtpPurpose = OtpPurpose.Account,
 ) : UniqueLawAppScreen() {
     override val topLevelDestinationKind: TopLevelDestinationKind = TopLevelDestinationKind.Profile
-    override val pageStateKey: String = "auth/otp/${contactType.name.lowercase()}"
+    override val pageStateKey: String = "auth/otp/${purpose.name.lowercase()}/${contactType.name.lowercase()}"
     override val showsAppChrome: Boolean = false
 
     @Composable
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
         rememberPageScrollState(pageStateKey, topLevelDestinationKind)
-        val destinationLabel = when (contactType) {
-            RecoveryContactType.Email -> contactValue
-            RecoveryContactType.Telephone -> contactValue
-        }
+        val destinationLabel = contactValue
 
         OtpVerificationPage(
             identifier = contactValue,
             destinationLabel = destinationLabel,
+            purpose = purpose,
             onBack = { navigator.pop() },
-            onVerifySuccess = {
-                navigator.popUntil { it is LoginScreen || it is ProfileScreen }
+            onVerifySuccess = { code ->
+                if (purpose == OtpPurpose.PasswordReset) {
+                    navigator.push(ResetPasswordScreen(identifier = contactValue, code = code))
+                } else {
+                    navigator.popUntil { it is LoginScreen || it is ProfileScreen }
+                }
+            },
+        )
+    }
+}
+
+private data class ResetPasswordScreen(
+    val identifier: String,
+    val code: String,
+) : UniqueLawAppScreen() {
+    override val topLevelDestinationKind: TopLevelDestinationKind = TopLevelDestinationKind.Profile
+    override val pageStateKey: String = "auth/reset-password"
+    override val showsAppChrome: Boolean = false
+
+    @Composable
+    override fun Content() {
+        val navigator = LocalNavigator.currentOrThrow
+        rememberPageScrollState(pageStateKey, topLevelDestinationKind)
+        ResetPasswordPage(
+            identifier = identifier,
+            code = code,
+            onBack = { navigator.pop() },
+            onResetSuccess = {
+                navigator.popUntil { it is LoginScreen }
+                if (navigator.lastItem !is LoginScreen) {
+                    navigator.replaceAll(LoginScreen())
+                }
             },
         )
     }

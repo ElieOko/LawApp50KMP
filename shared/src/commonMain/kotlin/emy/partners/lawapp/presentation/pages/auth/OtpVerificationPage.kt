@@ -27,6 +27,11 @@ import androidx.compose.ui.unit.sp
 import emy.partners.lawapp.data.remote.auth.AuthRepository
 import kotlinx.coroutines.launch
 
+enum class OtpPurpose {
+    Account,
+    PasswordReset,
+}
+
 private data class OtpPopup(
     val title: String,
     val message: String,
@@ -37,13 +42,15 @@ fun OtpVerificationPage(
     modifier: Modifier = Modifier,
     identifier: String,
     destinationLabel: String = identifier,
+    purpose: OtpPurpose = OtpPurpose.Account,
     onBack: () -> Unit = {},
-    onVerifySuccess: () -> Unit = {},
+    onVerifySuccess: (code: String) -> Unit = {},
 ) {
     OtpVerificationBuild(
         modifier = modifier,
         identifier = identifier,
         destinationLabel = destinationLabel,
+        purpose = purpose,
         onBack = onBack,
         onVerifySuccess = onVerifySuccess,
     )
@@ -54,8 +61,9 @@ fun OtpVerificationBuild(
     modifier: Modifier = Modifier,
     identifier: String,
     destinationLabel: String = identifier,
+    purpose: OtpPurpose = OtpPurpose.Account,
     onBack: () -> Unit = {},
-    onVerifySuccess: () -> Unit = {},
+    onVerifySuccess: (code: String) -> Unit = {},
 ) {
     var otp by remember { mutableStateOf("") }
     var isLoading by remember { mutableStateOf(false) }
@@ -119,7 +127,11 @@ fun OtpVerificationBuild(
                     loadingMessage = "Renvoi du code..."
                     isLoading = true
                     scope.launch {
-                        val result = AuthRepository.generateOtp(identifier)
+                        val result = if (purpose == OtpPurpose.PasswordReset) {
+                            AuthRepository.forgotPassword(identifier)
+                        } else {
+                            AuthRepository.generateOtp(identifier)
+                        }
                         isLoading = false
                         result.onSuccess {
                             popup = OtpPopup(
@@ -166,13 +178,14 @@ fun OtpVerificationBuild(
                             loadingMessage = "Verification en cours..."
                             isLoading = true
                             scope.launch {
-                                val result = AuthRepository.validateOtp(
-                                    identifier = identifier,
-                                    code = otp,
-                                )
+                                val result = if (purpose == OtpPurpose.PasswordReset) {
+                                    AuthRepository.verifyPasswordReset(identifier, otp)
+                                } else {
+                                    AuthRepository.validateOtp(identifier, otp).map { }
+                                }
                                 isLoading = false
                                 result.onSuccess {
-                                    onVerifySuccess()
+                                    onVerifySuccess(otp)
                                 }.onFailure { error ->
                                     popup = OtpPopup(
                                         title = "Code invalide",

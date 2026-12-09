@@ -18,6 +18,7 @@ enum class AuthDestination {
     Register,
     Recovery,
     Otp,
+    ResetPassword,
 }
 
 /**
@@ -35,6 +36,8 @@ private data class AuthFlowState(
     val recoveryContactType: RecoveryContactType = RecoveryContactType.Email,
     val recoveryContactValue: String = "",
     val otpBackDestination: AuthDestination = AuthDestination.Recovery,
+    val otpPurpose: OtpPurpose = OtpPurpose.Account,
+    val verifiedCode: String = "",
 )
 
 /**
@@ -77,6 +80,7 @@ fun AuthEntry(
                     recoveryContactType = RecoveryContactType.Email,
                     recoveryContactValue = email,
                     otpBackDestination = AuthDestination.Login,
+                    otpPurpose = OtpPurpose.Account,
                 )
             },
         )
@@ -89,6 +93,7 @@ fun AuthEntry(
                     recoveryContactType = contactType,
                     recoveryContactValue = value,
                     otpBackDestination = AuthDestination.Recovery,
+                    otpPurpose = OtpPurpose.PasswordReset,
                 )
             },
         )
@@ -96,10 +101,25 @@ fun AuthEntry(
             modifier = modifier,
             identifier = state.recoveryContactValue,
             destinationLabel = state.recoveryContactValue.ifBlank { "votre email" },
+            purpose = state.otpPurpose,
             onBack = { state = state.copy(destination = state.otpBackDestination) },
-            onVerifySuccess = {
-                state = state.copy(destination = AuthDestination.Login)
+            onVerifySuccess = { code ->
+                state = if (state.otpPurpose == OtpPurpose.PasswordReset) {
+                    state.copy(
+                        destination = AuthDestination.ResetPassword,
+                        verifiedCode = code,
+                    )
+                } else {
+                    state.copy(destination = AuthDestination.Login)
+                }
             },
+        )
+        AuthDestination.ResetPassword -> ResetPasswordPage(
+            modifier = modifier,
+            identifier = state.recoveryContactValue,
+            code = state.verifiedCode,
+            onBack = { state = state.copy(destination = AuthDestination.Otp) },
+            onResetSuccess = { state = state.copy(destination = AuthDestination.Login) },
         )
     }
 }

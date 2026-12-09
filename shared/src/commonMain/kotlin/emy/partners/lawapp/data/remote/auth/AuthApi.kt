@@ -128,6 +128,54 @@ class AuthApi(
         }
     }
 
+    suspend fun forgotPassword(identifier: String): Result<Unit> {
+        return postAuthMessage("/auth/password/forgot", IdentifiantRequest(identifier.trim())) {
+            "Envoi du code impossible (${it})"
+        }
+    }
+
+    suspend fun verifyPasswordReset(identifier: String, code: String): Result<Unit> {
+        return postAuthMessage(
+            "/auth/password/verify",
+            VerifyRequest(identifier = identifier.trim(), code = code.trim()),
+        ) {
+            "Code invalide (${it})"
+        }
+    }
+
+    suspend fun resetPassword(
+        identifier: String,
+        code: String,
+        newPassword: String,
+        confirmPassword: String,
+    ): Result<Unit> {
+        return postAuthMessage(
+            "/auth/password/reset",
+            PasswordResetRequest(
+                identifier = identifier.trim(),
+                code = code.trim(),
+                newPassword = newPassword,
+                confirmPassword = confirmPassword,
+            ),
+        ) {
+            "Réinitialisation impossible (${it})"
+        }
+    }
+
+    private suspend inline fun <reified T : Any> postAuthMessage(
+        path: String,
+        body: T,
+        crossinline failure: (Int) -> String,
+    ): Result<Unit> {
+        return runCatching {
+            val response = client.post(path) { setBody(body) }
+            val bodyText = response.bodyAsText()
+            if (!response.status.isSuccess()) {
+                throw AuthApiException(extractMessage(bodyText) ?: failure(response.status.value))
+            }
+        }
+    }
+
     suspend fun fetchUserProfile(userId: Long, accessToken: String): Result<AuthUserProfile> {
         return runCatching {
             val response = client.get {
@@ -456,6 +504,18 @@ object AuthRepository {
     suspend fun generateOtp(identifier: String): Result<Unit> {
         return api.generateOtp(identifier)
     }
+
+    suspend fun forgotPassword(identifier: String): Result<Unit> = api.forgotPassword(identifier)
+
+    suspend fun verifyPasswordReset(identifier: String, code: String): Result<Unit> =
+        api.verifyPasswordReset(identifier, code)
+
+    suspend fun resetPassword(
+        identifier: String,
+        code: String,
+        newPassword: String,
+        confirmPassword: String,
+    ): Result<Unit> = api.resetPassword(identifier, code, newPassword, confirmPassword)
 
     suspend fun getSelectableAccounts(): Result<List<SelectableAccountDto>> {
         return api.getSelectableAccounts()
