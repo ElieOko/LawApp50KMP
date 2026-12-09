@@ -24,7 +24,7 @@ import emy.partners.lawapp.data.local.AccountSecurityConsent
 import emy.partners.lawapp.data.remote.ApiConfig
 import emy.partners.lawapp.data.remote.auth.AuthRepository
 import emy.partners.lawapp.data.remote.auth.GoogleAuthCapture
-import emy.partners.lawapp.data.remote.auth.GoogleAuthWebView
+import emy.partners.lawapp.data.remote.auth.GoogleAuthSession
 import kotlinx.coroutines.launch
 
 @Composable
@@ -63,13 +63,19 @@ fun GoogleSignInFlow(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             )
         }
-        GoogleAuthWebView(
+        Text(
+            text = "La connexion s’ouvre dans le navigateur, puis revient dans l’application.",
+            color = AuthColors.TextSecondary,
+            fontSize = 13.sp,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        )
+        GoogleAuthSession(
             url = ApiConfig.GOOGLE_AUTH_URL,
             modifier = Modifier.weight(1f).fillMaxWidth(),
             onCapture = { capture ->
                 when (capture) {
                     is GoogleAuthCapture.Tokens -> {
-                        if (submitting) return@GoogleAuthWebView
+                        if (submitting) return@GoogleAuthSession
                         submitting = true
                         error = null
                         scope.launch {
@@ -84,11 +90,15 @@ fun GoogleSignInFlow(
                                 }
                         }
                     }
+                    is GoogleAuthCapture.Failed -> {
+                        if (!submitting) error = capture.message
+                    }
                     GoogleAuthCapture.Missing -> {
                         if (!submitting) {
                             error = "Google n’a pas renvoyé de session. Réessayez."
                         }
                     }
+                    GoogleAuthCapture.Cancelled,
                     GoogleAuthCapture.Pending -> Unit
                 }
             },

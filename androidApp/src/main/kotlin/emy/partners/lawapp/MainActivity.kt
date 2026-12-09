@@ -1,5 +1,6 @@
 package emy.partners.lawapp
 
+import android.content.Intent
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
@@ -27,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 import emy.partners.lawapp.data.local.AndroidAppContext
+import emy.partners.lawapp.data.remote.auth.GoogleAuthRedirects
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -35,11 +37,22 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         AndroidAppContext.init(applicationContext)
 
+        deliverGoogleRedirect(intent)
         setContent {
             CrashBoundary {
                 App()
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        deliverGoogleRedirect(intent)
+    }
+
+    private fun deliverGoogleRedirect(intent: Intent?) {
+        GoogleAuthRedirects.publish(intent?.dataString)
     }
 
     private fun installCrashLogger() {
