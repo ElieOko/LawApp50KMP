@@ -81,6 +81,8 @@ import io.github.fletchmckee.liquid.liquid
 import io.github.fletchmckee.liquid.rememberLiquidState
 import lawapp.shared.generated.resources.Res
 import lawapp.shared.generated.resources.discovery
+import lawapp.shared.generated.resources.eval_members_only_message
+import lawapp.shared.generated.resources.eval_members_only_title
 import lawapp.shared.generated.resources.evaluation
 import lawapp.shared.generated.resources.explore
 import lawapp.shared.generated.resources.house
@@ -88,6 +90,8 @@ import lawapp.shared.generated.resources.justice
 import lawapp.shared.generated.resources.profil
 import lawapp.shared.generated.resources.profil_user
 import lawapp.shared.generated.resources.quiz
+import lawapp.shared.generated.resources.quiz_members_only_message
+import lawapp.shared.generated.resources.quiz_members_only_title
 import lawapp.shared.generated.resources.session
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
@@ -405,8 +409,8 @@ private class QuizScreen : UniqueLawAppScreen() {
                     .fillMaxSize()
                     .padding(top = context.contentPadding.calculateTopPadding())
                     .padding(horizontal = 14.dp),
-                title = "Quiz reserve aux membres",
-                message = "Connectez-vous pour demarrer un quiz juridique.",
+                title = stringResource(Res.string.quiz_members_only_title),
+                message = stringResource(Res.string.quiz_members_only_message),
                 onLogin = authActions.openLogin,
             )
         } else {
@@ -653,11 +657,6 @@ private fun EvaluationRootContent(pageStateKey: String) {
     val isLoggedIn = !session?.accessToken.isNullOrBlank()
     val isTeacher = session?.profile?.isTeacher == true
     val canCreate = isLoggedIn && isTeacher
-    val blockedMessage = if (isLoggedIn && !isTeacher) {
-        "Seuls les enseignants peuvent creer des evaluations."
-    } else {
-        null
-    }
 
     if (!isLoggedIn) {
         AuthRequiredPanel(
@@ -665,8 +664,8 @@ private fun EvaluationRootContent(pageStateKey: String) {
                 .fillMaxSize()
                 .padding(top = context.contentPadding.calculateTopPadding())
                 .padding(horizontal = 14.dp),
-            title = "Evaluations reservees aux membres",
-            message = "Connectez-vous pour consulter et gerer vos evaluations juridiques.",
+                title = stringResource(Res.string.eval_members_only_title),
+                message = stringResource(Res.string.eval_members_only_message),
             onLogin = authActions.openLogin,
         )
     } else {
@@ -681,7 +680,6 @@ private fun EvaluationRootContent(pageStateKey: String) {
             },
             onOpenHistory = { navigator.push(SessionHistoryScreen()) },
             canCreateEvaluations = canCreate,
-            createBlockedMessage = blockedMessage,
             scrollVertical = scrollVertical,
         )
     }

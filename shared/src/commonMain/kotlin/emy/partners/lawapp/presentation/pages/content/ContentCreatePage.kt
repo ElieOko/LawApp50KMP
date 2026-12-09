@@ -1,24 +1,36 @@
 package emy.partners.lawapp.presentation.pages.content
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,11 +40,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.tooling.preview.Preview
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
@@ -40,34 +54,52 @@ import coil3.request.crossfade
 import emy.partners.lawapp.PlatformVideoPlayer
 import emy.partners.lawapp.data.remote.auth.AuthRepository
 import emy.partners.lawapp.data.remote.contenu.ContenuRepository
-import emy.partners.lawapp.data.remote.contenu.IMAGE_TYPE_CONTENU_ID
 import emy.partners.lawapp.data.remote.contenu.SCOPE_FREE_ID
 import emy.partners.lawapp.data.remote.contenu.SCOPE_PREMIUM_ID
-import emy.partners.lawapp.data.remote.contenu.VIDEO_TYPE_CONTENU_ID
-import emy.partners.lawapp.data.remote.contenu.resolveTypeContenuId
 import emy.partners.lawapp.domain.models.ContentAttachment
 import emy.partners.lawapp.domain.models.ContentDestination
 import emy.partners.lawapp.domain.models.UserGeneratedContentDraft
 import emy.partners.lawapp.presentation.components.basics.PickedFile
 import emy.partners.lawapp.presentation.components.basics.rememberFilePickerLauncher
-import emy.partners.lawapp.presentation.pages.auth.AuthBrandHeader
 import emy.partners.lawapp.presentation.pages.auth.AuthChoiceChips
-import emy.partners.lawapp.presentation.pages.auth.AuthColors
-import emy.partners.lawapp.presentation.pages.auth.AuthFormPanel
-import emy.partners.lawapp.presentation.pages.auth.AuthLoadingDialog
 import emy.partners.lawapp.presentation.pages.auth.AuthMessageDialog
-import emy.partners.lawapp.presentation.pages.auth.AuthPrimaryButton
 import emy.partners.lawapp.presentation.pages.auth.AuthTextField
-import emy.partners.lawapp.presentation.settings.LocalAppUiController
+import emy.partners.lawapp.presentation.ui.AppDimens
+import emy.partners.lawapp.presentation.ui.LawAppPreview
+import emy.partners.lawapp.presentation.ui.components.FieldError
+import emy.partners.lawapp.presentation.ui.components.PrimaryButton
+import emy.partners.lawapp.presentation.ui.components.appHorizontalSafeDrawing
 import kotlinx.coroutines.launch
 import lawapp.shared.generated.resources.Res
+import lawapp.shared.generated.resources.action_add_media
+import lawapp.shared.generated.resources.action_change_media
+import lawapp.shared.generated.resources.action_publish
+import lawapp.shared.generated.resources.action_remove_media
 import lawapp.shared.generated.resources.close
+import lawapp.shared.generated.resources.discovery
+import lawapp.shared.generated.resources.house
 import lawapp.shared.generated.resources.ic_add_media
 import lawapp.shared.generated.resources.ic_change_media
+import lawapp.shared.generated.resources.publish_access
+import lawapp.shared.generated.resources.publish_author_me
+import lawapp.shared.generated.resources.publish_error_description
+import lawapp.shared.generated.resources.publish_error_media
+import lawapp.shared.generated.resources.publish_error_title
+import lawapp.shared.generated.resources.publish_failed
+import lawapp.shared.generated.resources.publish_field_description
+import lawapp.shared.generated.resources.publish_field_title
+import lawapp.shared.generated.resources.publish_free
+import lawapp.shared.generated.resources.publish_in
+import lawapp.shared.generated.resources.publish_login_required_message
+import lawapp.shared.generated.resources.publish_login_required_title
+import lawapp.shared.generated.resources.publish_premium
+import lawapp.shared.generated.resources.publish_progress
+import lawapp.shared.generated.resources.publish_success_message
+import lawapp.shared.generated.resources.publish_success_title
+import lawapp.shared.generated.resources.publish_title
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.painterResource
-
-private val PageBgLight = Color(0xFFE8EEF7)
-private val PageBgDark = Color(0xFF0B1220)
+import org.jetbrains.compose.resources.stringResource
 
 private data class PublishPopup(
     val title: String,
@@ -75,6 +107,7 @@ private data class PublishPopup(
     val success: Boolean = false,
 )
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ContentCreatePage(
     modifier: Modifier = Modifier,
@@ -82,11 +115,10 @@ fun ContentCreatePage(
     onBack: () -> Unit = {},
     onPublish: (UserGeneratedContentDraft) -> Unit = {},
 ) {
-    val ui = LocalAppUiController.current
-    val pageBg = if (ui.settings.darkMode) PageBgDark else PageBgLight
     val scope = rememberCoroutineScope()
     val session = AuthRepository.currentSession
-    val authorName = remember(session) {
+    val authorMe = stringResource(Res.string.publish_author_me)
+    val authorName = remember(session, authorMe) {
         session?.profile?.let { profile ->
             listOfNotNull(
                 profile.firstName?.takeIf { it.isNotBlank() },
@@ -94,32 +126,31 @@ fun ContentCreatePage(
             ).joinToString(" ").ifBlank {
                 profile.username?.trimStart('@').orEmpty()
             }
-        }.orEmpty().ifBlank { "Moi" }
+        }.orEmpty().ifBlank { authorMe }
     }
 
     var destination by remember { mutableStateOf(initialDestination) }
     var title by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
-    var scopeLabel by remember { mutableStateOf("Free") }
     var selectedFile by remember { mutableStateOf<PickedFile?>(null) }
     var isPublishing by remember { mutableStateOf(false) }
     var popup by remember { mutableStateOf<PublishPopup?>(null) }
+    var submitted by remember { mutableStateOf(false) }
 
-    val typeContenuId = remember(selectedFile) {
-        resolveTypeContenuId(selectedFile?.mimeType, selectedFile?.name)
-    }
-    val typeLabel = when (typeContenuId) {
-        VIDEO_TYPE_CONTENU_ID -> "Video (type 3)"
-        IMAGE_TYPE_CONTENU_ID -> "Image (type 2)"
-        else -> "Texte (type 1)"
-    }
-    val scopeId = if (scopeLabel.equals("Premium", ignoreCase = true)) {
-        SCOPE_PREMIUM_ID
-    } else {
-        SCOPE_FREE_ID
-    }
-    val canPublish =
-        title.isNotBlank() && description.isNotBlank() && selectedFile != null && !isPublishing
+    val freeLabel = stringResource(Res.string.publish_free)
+    val premiumLabel = stringResource(Res.string.publish_premium)
+    var scopeLabel by remember { mutableStateOf(freeLabel) }
+    val homeLabel = stringResource(Res.string.house)
+    val exploreLabel = stringResource(Res.string.discovery)
+    val mediaError = stringResource(Res.string.publish_error_media)
+    val titleError = stringResource(Res.string.publish_error_title)
+    val descriptionError = stringResource(Res.string.publish_error_description)
+
+    val scopeId = if (scopeLabel == premiumLabel) SCOPE_PREMIUM_ID else SCOPE_FREE_ID
+    val canPublish = title.isNotBlank() && description.isNotBlank() && selectedFile != null && !isPublishing
+    val showTitleError = submitted && title.isBlank()
+    val showDescriptionError = submitted && description.isBlank()
+    val showMediaError = submitted && selectedFile == null
 
     val pickMedia = rememberFilePickerLauncher { files ->
         val media = files.firstOrNull { file ->
@@ -128,10 +159,6 @@ fun ContentCreatePage(
         selectedFile = media
     }
 
-    AuthLoadingDialog(
-        visible = isPublishing,
-        message = "Publication en cours...",
-    )
     popup?.let { dialog ->
         AuthMessageDialog(
             title = dialog.title,
@@ -158,190 +185,247 @@ fun ContentCreatePage(
         )
     }
 
-    Column(
-        modifier
-            .fillMaxSize()
-            .background(pageBg)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 14.dp)
-            .padding(top = 12.dp, bottom = 28.dp)
-    ) {
-        AuthBrandHeader(
-            title = "Publier un contenu",
-            subtitle = "Ajoute une image ou une video, precise le titre et la description, puis choisis Free ou Premium.",
-            onBack = onBack,
-        )
-        Spacer(Modifier.height(16.dp))
-
-        AuthFormPanel {
-            Text(
-                text = "Destination",
-                color = AuthColors.TextPrimary,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 18.sp,
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        text = stringResource(Res.string.publish_title),
+                        style = MaterialTheme.typography.titleLarge,
+                    )
+                },
+                navigationIcon = {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.size(AppDimens.MinTouch),
+                    ) {
+                        Text(
+                            text = "‹",
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                },
+                windowInsets = WindowInsets.statusBars,
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    titleContentColor = MaterialTheme.colorScheme.onBackground,
+                ),
             )
-            Spacer(Modifier.height(10.dp))
+        },
+        bottomBar = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surface)
+                    .windowInsetsPadding(WindowInsets.navigationBars)
+                    .padding(horizontal = AppDimens.ScreenHorizontal, vertical = AppDimens.Space12),
+            ) {
+                if (isPublishing) {
+                    LinearProgressIndicator(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(AppDimens.ProgressHeight)
+                            .clip(RoundedCornerShape(AppDimens.Radius12)),
+                    )
+                    Spacer(Modifier.height(AppDimens.Space8))
+                    Text(
+                        text = stringResource(Res.string.publish_progress),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(AppDimens.Space8))
+                }
+                PrimaryButton(
+                    text = stringResource(Res.string.action_publish),
+                    onClick = {
+                        submitted = true
+                        val currentSession = session
+                        val userId = currentSession?.profile?.userId
+                        val media = selectedFile
+                        if (currentSession == null || userId == null || currentSession.accessToken.isBlank()) {
+                            scope.launch {
+                                popup = PublishPopup(
+                                    title = getString(Res.string.publish_login_required_title),
+                                    message = getString(Res.string.publish_login_required_message),
+                                )
+                            }
+                            return@PrimaryButton
+                        }
+                        if (!canPublish) return@PrimaryButton
+                        isPublishing = true
+                        scope.launch {
+                            ContenuRepository.publishContenu(
+                                title = title,
+                                description = description,
+                                scopeId = scopeId,
+                                fileName = media!!.name,
+                                fileMimeType = media.mimeType,
+                                fileUri = media.uri,
+                            ).onSuccess {
+                                popup = PublishPopup(
+                                    title = getString(Res.string.publish_success_title),
+                                    message = getString(Res.string.publish_success_message),
+                                    success = true,
+                                )
+                            }.onFailure { error ->
+                                popup = PublishPopup(
+                                    title = getString(Res.string.publish_title),
+                                    message = error.message ?: getString(Res.string.publish_failed),
+                                )
+                            }
+                            isPublishing = false
+                        }
+                    },
+                    enabled = !isPublishing,
+                    visuallyEnabled = canPublish,
+                    loading = isPublishing,
+                )
+            }
+        },
+    ) { innerPadding ->
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .appHorizontalSafeDrawing()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = AppDimens.ScreenHorizontal)
+                .padding(top = AppDimens.Space8, bottom = AppDimens.Space16),
+        ) {
+            MediaDropzone(
+                file = selectedFile,
+                error = if (showMediaError) mediaError else null,
+                onPick = pickMedia,
+                onRemove = { selectedFile = null },
+            )
+            Spacer(Modifier.height(AppDimens.Space16))
+            AuthTextField(
+                value = title,
+                onValueChange = { title = it },
+                label = stringResource(Res.string.publish_field_title),
+            )
+            if (showTitleError) FieldError(titleError)
+            Spacer(Modifier.height(AppDimens.Space12))
+            PublishMultilineField(
+                value = description,
+                onValueChange = { description = it },
+                label = stringResource(Res.string.publish_field_description),
+                isError = showDescriptionError,
+            )
+            if (showDescriptionError) FieldError(descriptionError)
+            Spacer(Modifier.height(AppDimens.Space16))
             AuthChoiceChips(
-                label = "Ou publier apres envoi",
-                options = listOf("Home", "Explore"),
-                selected = if (destination == ContentDestination.Home) "Home" else "Explore",
+                label = stringResource(Res.string.publish_in),
+                options = listOf(homeLabel, exploreLabel),
+                selected = if (destination == ContentDestination.Home) homeLabel else exploreLabel,
                 onSelected = {
-                    destination = if (it == "Explore") {
+                    destination = if (it == exploreLabel) {
                         ContentDestination.Explore
                     } else {
                         ContentDestination.Home
                     }
                 },
             )
-            Spacer(Modifier.height(16.dp))
-
-            AuthTextField(
-                value = title,
-                onValueChange = { title = it },
-                label = "Titre *",
-            )
-            Spacer(Modifier.height(10.dp))
-            PublishMultilineField(
-                value = description,
-                onValueChange = { description = it },
-                label = "Description *",
-            )
-            Spacer(Modifier.height(14.dp))
-
+            Spacer(Modifier.height(AppDimens.Space16))
             AuthChoiceChips(
-                label = "Scope",
-                options = listOf("Free", "Premium"),
-                selected = scopeLabel,
+                label = stringResource(Res.string.publish_access),
+                options = listOf(freeLabel, premiumLabel),
+                selected = scopeLabel.ifBlank { freeLabel },
                 onSelected = { scopeLabel = it },
             )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = "Scope ${if (scopeId == SCOPE_PREMIUM_ID) "2 · Premium" else "1 · Free"}",
-                color = AuthColors.TextSecondary,
-                fontSize = 12.sp,
-            )
-            Spacer(Modifier.height(12.dp))
-            Text(
-                text = "Type de contenu : $typeLabel",
-                color = AuthColors.AccentBright,
-                fontWeight = FontWeight.Bold,
-                fontSize = 13.sp,
-            )
-            Spacer(Modifier.height(16.dp))
+        }
+    }
+}
 
-            Text(
-                text = "Media (image ou video) *",
-                color = AuthColors.TextPrimary,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 16.sp,
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = "Obligatoire : le serveur refuse une publication sans fichier.",
-                color = AuthColors.TextSecondary,
-                fontSize = 12.sp,
-            )
-            Spacer(Modifier.height(8.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                if (selectedFile == null) {
-                    IconButton(onClick = pickMedia) {
-                        Icon(
-                            painter = painterResource(Res.drawable.ic_add_media),
-                            contentDescription = "Ajouter un media",
-                            tint = AuthColors.AccentBright,
-                            modifier = Modifier.size(28.dp),
+@Composable
+private fun MediaDropzone(
+    file: PickedFile?,
+    error: String?,
+    onPick: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    val borderColor = if (error != null) {
+        MaterialTheme.colorScheme.error
+    } else {
+        MaterialTheme.colorScheme.outline
+    }
+    val shape = RoundedCornerShape(AppDimens.Radius16)
+    Column {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = AppDimens.DropzoneHeight)
+                .clip(shape)
+                .clickable(role = Role.Button, onClick = onPick)
+                .drawBehind {
+                    val stroke = Stroke(
+                        width = AppDimens.StrokeWidth.toPx() * 2,
+                        pathEffect = PathEffect.dashPathEffect(
+                            floatArrayOf(AppDimens.DashOn.toPx(), AppDimens.DashOff.toPx()),
+                        ),
+                    )
+                    drawRoundRect(
+                        color = borderColor,
+                        style = stroke,
+                        cornerRadius = CornerRadius(AppDimens.Radius16.toPx()),
+                    )
+                }
+                .padding(AppDimens.Space16),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (file == null) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(
+                        painter = painterResource(Res.drawable.ic_add_media),
+                        contentDescription = stringResource(Res.string.action_add_media),
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(AppDimens.IconSize),
+                    )
+                    Spacer(Modifier.height(AppDimens.Space8))
+                    Text(
+                        text = stringResource(Res.string.action_add_media),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } else {
+                Column(Modifier.fillMaxWidth()) {
+                    MediaPreview(file = file)
+                    Spacer(Modifier.height(AppDimens.Space8))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = file.name,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
                         )
-                    }
-                } else {
-                    IconButton(onClick = pickMedia) {
-                        Icon(
-                            painter = painterResource(Res.drawable.ic_change_media),
-                            contentDescription = "Changer le media",
-                            tint = AuthColors.AccentBright,
-                            modifier = Modifier.size(26.dp),
-                        )
-                    }
-                    IconButton(onClick = { selectedFile = null }) {
-                        Icon(
-                            painter = painterResource(Res.drawable.close),
-                            contentDescription = "Retirer le media",
-                            tint = Color(0xFFB91C1C),
-                            modifier = Modifier.size(22.dp),
-                        )
+                        IconButton(onClick = onPick, modifier = Modifier.size(AppDimens.MinTouch)) {
+                            Icon(
+                                painter = painterResource(Res.drawable.ic_change_media),
+                                contentDescription = stringResource(Res.string.action_change_media),
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                        IconButton(onClick = onRemove, modifier = Modifier.size(AppDimens.MinTouch)) {
+                            Icon(
+                                painter = painterResource(Res.drawable.close),
+                                contentDescription = stringResource(Res.string.action_remove_media),
+                                tint = MaterialTheme.colorScheme.error,
+                            )
+                        }
                     }
                 }
             }
-
-            selectedFile?.let { file ->
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = file.name,
-                    color = AuthColors.TextSecondary,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Spacer(Modifier.height(10.dp))
-                MediaPreview(file = file)
-            }
-
-            Spacer(Modifier.height(18.dp))
-            AuthPrimaryButton(
-                text = "Publier",
-                enabled = canPublish,
-                onClick = {
-                    val currentSession = session
-                    val userId = currentSession?.profile?.userId
-                    val media = selectedFile
-                    if (currentSession == null || userId == null || currentSession.accessToken.isBlank()) {
-                        popup = PublishPopup(
-                            title = "Connexion requise",
-                            message = "Connectez-vous depuis le profil pour publier un contenu.",
-                        )
-                        return@AuthPrimaryButton
-                    }
-                    if (media == null) {
-                        popup = PublishPopup(
-                            title = "Media requis",
-                            message = "Ajoutez une image ou une video avant de publier.",
-                        )
-                        return@AuthPrimaryButton
-                    }
-                    if (title.isBlank() || description.isBlank()) {
-                        popup = PublishPopup(
-                            title = "Champs requis",
-                            message = "Merci de renseigner un titre et une description.",
-                        )
-                        return@AuthPrimaryButton
-                    }
-                    isPublishing = true
-                    scope.launch {
-                        ContenuRepository.publishContenu(
-                            title = title,
-                            description = description,
-                            scopeId = scopeId,
-                            fileName = media.name,
-                            fileMimeType = media.mimeType,
-                            fileUri = media.uri,
-                        ).onSuccess {
-                            popup = PublishPopup(
-                                title = "Publie",
-                                message = "Contenu envoye. Faites un pull-to-refresh sur Home pour le voir dans le fil.",
-                                success = true,
-                            )
-                        }.onFailure { error ->
-                            popup = PublishPopup(
-                                title = "Publication",
-                                message = error.message ?: "Impossible de publier le contenu.",
-                            )
-                        }
-                        isPublishing = false
-                    }
-                },
-            )
         }
+        FieldError(error)
     }
 }
 
@@ -350,26 +434,25 @@ private fun PublishMultilineField(
     value: String,
     onValueChange: (String) -> Unit,
     label: String,
+    isError: Boolean = false,
 ) {
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
         label = { Text(label) },
+        isError = isError,
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 120.dp),
+            .heightIn(min = AppDimens.DropzoneHeight - AppDimens.Space32),
         minLines = 4,
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(AppDimens.Radius16),
         colors = OutlinedTextFieldDefaults.colors(
-            focusedTextColor = AuthColors.TextPrimary,
-            unfocusedTextColor = AuthColors.TextPrimary,
-            focusedBorderColor = AuthColors.AccentBright,
-            unfocusedBorderColor = AuthColors.Border,
-            cursorColor = AuthColors.AccentBright,
-            focusedLabelColor = AuthColors.AccentBright,
-            unfocusedLabelColor = AuthColors.TextSecondary,
-            focusedContainerColor = AuthColors.Field,
-            unfocusedContainerColor = AuthColors.Field,
+            focusedTextColor = MaterialTheme.colorScheme.onSurface,
+            unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+            focusedBorderColor = MaterialTheme.colorScheme.primary,
+            unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+            errorBorderColor = MaterialTheme.colorScheme.error,
+            cursorColor = MaterialTheme.colorScheme.primary,
         ),
     )
 }
@@ -382,8 +465,8 @@ private fun MediaPreview(file: PickedFile) {
                 url = file.uri,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(240.dp)
-                    .clip(RoundedCornerShape(18.dp)),
+                    .height(AppDimens.MediaPreviewHeight)
+                    .clip(RoundedCornerShape(AppDimens.Radius16)),
                 isPlaying = true,
                 isLooping = true,
                 showControls = true,
@@ -399,16 +482,15 @@ private fun MediaPreview(file: PickedFile) {
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 280.dp)
-                    .clip(RoundedCornerShape(18.dp)),
+                    .heightIn(max = AppDimens.MediaPreviewHeight + AppDimens.Space32)
+                    .clip(RoundedCornerShape(AppDimens.Radius16)),
             )
         }
         else -> {
             Text(
-                text = "Fichier: ${file.name}",
-                color = AuthColors.TextSecondary,
-                fontWeight = FontWeight.Bold,
-                fontSize = 13.sp,
+                text = file.name,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -445,3 +527,19 @@ private fun PickedFile.toAttachment() = ContentAttachment(
     uri = uri,
     mimeType = mimeType,
 )
+
+@Composable
+@Preview(showBackground = true, name = "Publier clair")
+fun ContentCreatePreview() {
+    LawAppPreview {
+        ContentCreatePage()
+    }
+}
+
+@Composable
+@Preview(showBackground = true, name = "Publier sombre")
+fun ContentCreatePreviewDark() {
+    LawAppPreview(dark = true) {
+        ContentCreatePage()
+    }
+}

@@ -1,5 +1,7 @@
 package emy.partners.lawapp.data.remote.evaluation
 
+import emy.partners.lawapp.data.remote.sanitizeServerText
+import emy.partners.lawapp.data.remote.sanitizeServerTextOrEmpty
 import emy.partners.lawapp.domain.models.EvaluationDAO
 import emy.partners.lawapp.domain.models.EvaluationSession
 import emy.partners.lawapp.domain.models.EvaluationStatus
@@ -346,12 +348,15 @@ fun EvaluationSessionDto.toSession(
         canAnswer -> "Ouverte"
         else -> "Session"
     }
+    val resolvedDescription = description
+        ?.takeIf { it.isNotBlank() && it != "string" }
+        ?.sanitizeServerText()
+        ?: "Evaluation disponible du ${startDate.orEmpty()} au ${endDate.orEmpty()}".trim()
     return EvaluationSession(
         id = evaluationId,
-        title = resolvedTitle,
-        domain = visibilityLabel,
-        description = description?.takeIf { it.isNotBlank() && it != "string" }
-            ?: "Evaluation disponible du ${startDate.orEmpty()} au ${endDate.orEmpty()}".trim(),
+        title = resolvedTitle.sanitizeServerText(),
+        domain = visibilityLabel.sanitizeServerText(),
+        description = resolvedDescription,
         status = if (completed) EvaluationStatus.Completed else EvaluationStatus.InProgress,
         progress = if (completed) 1f else 0f,
         score = null,
@@ -404,12 +409,15 @@ fun EvaluationAnswerableSummaryDto.toSession(
         canAnswer -> "Ouverte"
         else -> "Session"
     }
+    val resolvedDescription = description
+        ?.takeIf { it.isNotBlank() && it != "string" }
+        ?.sanitizeServerText()
+        ?: "Evaluation disponible du ${startDate.orEmpty()} au ${endDate.orEmpty()}".trim()
     return EvaluationSession(
         id = evaluationId,
-        title = resolvedTitle,
-        domain = visibilityLabel,
-        description = description?.takeIf { it.isNotBlank() && it != "string" }
-            ?: "Evaluation disponible du ${startDate.orEmpty()} au ${endDate.orEmpty()}".trim(),
+        title = resolvedTitle.sanitizeServerText(),
+        domain = visibilityLabel.sanitizeServerText(),
+        description = resolvedDescription,
         status = if (completed) EvaluationStatus.Completed else EvaluationStatus.InProgress,
         progress = if (completed) 1f else 0f,
         score = null,
@@ -443,7 +451,8 @@ fun EvaluationSessionDto.toTakeSheet(): EvaluationTakeSheet? {
             val question = block.question ?: return@forEachIndexed
             val questionId = question.id ?: return@forEachIndexed
             val options = block.questionOption.mapIndexedNotNull { optionIndex, item ->
-                val label = item.option?.takeIf { it.isNotBlank() } ?: return@mapIndexedNotNull null
+                val label = item.option?.takeIf { it.isNotBlank() }?.sanitizeServerText()
+                    ?: return@mapIndexedNotNull null
                 EvaluationTakeOption(
                     id = item.id ?: (optionIndex + 1L),
                     label = label,
@@ -452,7 +461,8 @@ fun EvaluationSessionDto.toTakeSheet(): EvaluationTakeSheet? {
             add(
                 EvaluationTakeQuestion(
                     id = questionId,
-                    title = question.title?.takeIf { it.isNotBlank() } ?: "Question ${index + 1}",
+                    title = question.title?.takeIf { it.isNotBlank() }?.sanitizeServerText()
+                        ?: "Question ${index + 1}",
                     point = question.point ?: 1.0,
                     kind = EvaluationQuestionKind.Option,
                     options = options,
@@ -467,7 +477,8 @@ fun EvaluationSessionDto.toTakeSheet(): EvaluationTakeSheet? {
             add(
                 EvaluationTakeQuestion(
                     id = questionId,
-                    title = question.title?.takeIf { it.isNotBlank() } ?: "Question ouverte ${index + 1}",
+                    title = question.title?.takeIf { it.isNotBlank() }?.sanitizeServerText()
+                        ?: "Question ouverte ${index + 1}",
                     point = question.point ?: 1.0,
                     kind = EvaluationQuestionKind.Open,
                     prompt = prompt,
@@ -482,7 +493,8 @@ fun EvaluationSessionDto.toTakeSheet(): EvaluationTakeSheet? {
             add(
                 EvaluationTakeQuestion(
                     id = questionId,
-                    title = question.title?.takeIf { it.isNotBlank() } ?: "Cas pratique ${index + 1}",
+                    title = question.title?.takeIf { it.isNotBlank() }?.sanitizeServerText()
+                        ?: "Cas pratique ${index + 1}",
                     point = question.point ?: 1.0,
                     kind = EvaluationQuestionKind.CaseStudy,
                     prompt = prompt,
@@ -492,8 +504,8 @@ fun EvaluationSessionDto.toTakeSheet(): EvaluationTakeSheet? {
     }
     return EvaluationTakeSheet(
         id = evaluationId,
-        title = title?.takeIf { it.isNotBlank() } ?: "Evaluation",
-        description = description.orEmpty(),
+        title = title?.takeIf { it.isNotBlank() }?.sanitizeServerText() ?: "Evaluation",
+        description = description.sanitizeServerTextOrEmpty(),
         startDate = startDate,
         endDate = endDate,
         questions = questions,
@@ -508,11 +520,13 @@ fun EvaluationPassageDto.toTakeSheet(): EvaluationTakeSheet? {
         val kind = question.kind.toQuestionKind(question.options.isNotEmpty())
         EvaluationTakeQuestion(
             id = questionId,
-            title = question.title?.takeIf { it.isNotBlank() } ?: "Question ${index + 1}",
+            title = question.title?.takeIf { it.isNotBlank() }?.sanitizeServerText()
+                ?: "Question ${index + 1}",
             point = question.point ?: 1.0,
             kind = kind,
             options = question.options.mapIndexedNotNull { optionIndex, option ->
-                val label = option.option?.takeIf { it.isNotBlank() } ?: return@mapIndexedNotNull null
+                val label = option.option?.takeIf { it.isNotBlank() }?.sanitizeServerText()
+                    ?: return@mapIndexedNotNull null
                 EvaluationTakeOption(
                     id = option.id ?: (optionIndex + 1L),
                     label = label,
@@ -524,8 +538,8 @@ fun EvaluationPassageDto.toTakeSheet(): EvaluationTakeSheet? {
     }
     return EvaluationTakeSheet(
         id = evaluationId,
-        title = title?.takeIf { it.isNotBlank() } ?: "Evaluation",
-        description = description.orEmpty(),
+        title = title?.takeIf { it.isNotBlank() }?.sanitizeServerText() ?: "Evaluation",
+        description = description.sanitizeServerTextOrEmpty(),
         startDate = startDate,
         endDate = endDate,
         questions = mapped,

@@ -176,7 +176,9 @@ object Constants {
             completedQuestions = 16,
             duration = "18 min",
             updatedAt = "Aujourd'hui",
-            level = "Intermediaire"
+            level = "Intermediaire",
+            startDate = "2026-09-01",
+            endDate = "2026-09-05"
         ),
         EvaluationSession(
             id = 2,
@@ -190,7 +192,10 @@ object Constants {
             completedQuestions = 20,
             duration = "14 min",
             updatedAt = "Hier",
-            level = "Avance"
+            level = "Avance",
+            startDate = "2026-08-20",
+            endDate = "2026-08-22",
+            alreadySubmitted = true
         ),
         EvaluationSession(
             id = 3,
@@ -204,7 +209,9 @@ object Constants {
             completedQuestions = 6,
             duration = "12 min",
             updatedAt = "Il y a 2 jours",
-            level = "Debutant"
+            level = "Debutant",
+            startDate = "2026-09-03",
+            endDate = "2026-09-10"
         ),
         EvaluationSession(
             id = 4,
@@ -218,7 +225,10 @@ object Constants {
             completedQuestions = 22,
             duration = "20 min",
             updatedAt = "Cette semaine",
-            level = "Intermediaire"
+            level = "Intermediaire",
+            startDate = "2026-07-01",
+            endDate = "2026-07-15",
+            alreadySubmitted = true
         )
     )
 

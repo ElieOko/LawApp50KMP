@@ -1,6 +1,8 @@
 package emy.partners.lawapp.data.remote.contenu
 
 import emy.partners.lawapp.data.remote.ApiConfig
+import emy.partners.lawapp.data.remote.sanitizeServerText
+import emy.partners.lawapp.data.remote.sanitizeServerTextOrEmpty
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -215,8 +217,8 @@ fun ContenuFeedItemDto.toFeedItem(currentUserId: Long? = null): ContenuFeedItem?
     }
     return ContenuFeedItem(
         id = id,
-        title = entity.title.orEmpty().ifBlank { "Sans titre" },
-        description = entity.description.orEmpty(),
+        title = entity.title.sanitizeServerTextOrEmpty().ifBlank { "Sans titre" },
+        description = entity.description.sanitizeServerTextOrEmpty(),
         fileContent = media?.let { resolveMediaUrl(it) },
         typeContenuId = entity.typeContenuId ?: typeContenu?.id,
         authorName = user?.displayName ?: "Utilisateur LawApp",
@@ -227,7 +229,7 @@ fun ContenuFeedItemDto.toFeedItem(currentUserId: Long? = null): ContenuFeedItem?
             val comment = wrapper.commentaire ?: return@mapNotNull null
             ContenuCommentUi(
                 id = comment.id ?: return@mapNotNull null,
-                text = comment.description.orEmpty(),
+                text = comment.description.sanitizeServerTextOrEmpty(),
                 authorName = wrapper.user?.displayName ?: "Utilisateur",
             )
         },

@@ -1,0 +1,512 @@
+package emy.partners.lawapp.presentation.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.window.Dialog
+import emy.partners.lawapp.presentation.ui.AppDimens
+import emy.partners.lawapp.presentation.ui.formatScoreValue
+import lawapp.shared.generated.resources.Res
+import lawapp.shared.generated.resources.action_cancel
+import lawapp.shared.generated.resources.action_confirm
+import lawapp.shared.generated.resources.action_retry
+import lawapp.shared.generated.resources.badge_not_graded
+import org.jetbrains.compose.resources.stringResource
+
+@Composable
+fun Modifier.appSafeDrawing(): Modifier =
+    windowInsetsPadding(WindowInsets.safeDrawing)
+
+@Composable
+fun Modifier.appStatusBars(): Modifier =
+    windowInsetsPadding(WindowInsets.statusBars)
+
+@Composable
+fun Modifier.appNavigationBars(): Modifier =
+    windowInsetsPadding(WindowInsets.navigationBars)
+
+@Composable
+fun Modifier.appHorizontalSafeDrawing(): Modifier =
+    windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+
+@Composable
+fun Modifier.appBottomSafeDrawing(): Modifier =
+    windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
+
+@Composable
+fun AppCard(
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+    contentPadding: PaddingValues = PaddingValues(AppDimens.CardPadding),
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val shape = RoundedCornerShape(AppDimens.Radius16)
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .then(
+                if (onClick != null) {
+                    Modifier
+                        .clip(shape)
+                        .clickable(role = Role.Button, onClick = onClick)
+                } else {
+                    Modifier.clip(shape)
+                }
+            ),
+        shape = shape,
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = AppDimens.Space4,
+        shadowElevation = AppDimens.Space4,
+    ) {
+        Column(
+            modifier = Modifier.padding(contentPadding),
+            content = content,
+        )
+    }
+}
+
+enum class StatusBadgeTone { Neutral, Success, Warning, Info, Error }
+
+@Composable
+fun StatusBadge(
+    text: String,
+    modifier: Modifier = Modifier,
+    tone: StatusBadgeTone = StatusBadgeTone.Neutral,
+) {
+    val colors = badgeColors(tone)
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelMedium,
+        color = colors.first,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier
+            .clip(RoundedCornerShape(AppDimens.Radius12))
+            .background(colors.second)
+            .padding(horizontal = AppDimens.Space8, vertical = AppDimens.Space4),
+    )
+}
+
+@Composable
+private fun badgeColors(tone: StatusBadgeTone): Pair<Color, Color> {
+    val scheme = MaterialTheme.colorScheme
+    return when (tone) {
+        StatusBadgeTone.Neutral -> scheme.onSurfaceVariant to scheme.surfaceVariant
+        StatusBadgeTone.Success -> scheme.tertiary to scheme.tertiaryContainer
+        StatusBadgeTone.Warning -> scheme.onSecondaryContainer to scheme.secondaryContainer
+        StatusBadgeTone.Info -> scheme.primary to scheme.primaryContainer
+        StatusBadgeTone.Error -> scheme.error to scheme.errorContainer
+    }
+}
+
+@Composable
+fun PrimaryButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier.fillMaxWidth(),
+    enabled: Boolean = true,
+    visuallyEnabled: Boolean = enabled,
+    loading: Boolean = false,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Button(
+        onClick = onClick,
+        enabled = enabled && !loading,
+        modifier = modifier.heightIn(min = AppDimens.MinTouch),
+        shape = RoundedCornerShape(AppDimens.Radius12),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = if (visuallyEnabled) scheme.primary else scheme.primary.copy(alpha = 0.38f),
+            contentColor = scheme.onPrimary,
+            disabledContainerColor = scheme.primary.copy(alpha = 0.38f),
+            disabledContentColor = scheme.onPrimary.copy(alpha = 0.72f),
+        ),
+    ) {
+        if (loading) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(AppDimens.IconSizeSmall),
+                strokeWidth = AppDimens.StrokeWidth * 2,
+                color = scheme.onPrimary,
+            )
+            Spacer(Modifier.width(AppDimens.Space8))
+        }
+        Text(text = text, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+@Composable
+fun TonalButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier.fillMaxWidth(),
+    enabled: Boolean = true,
+) {
+    FilledTonalButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.heightIn(min = AppDimens.MinTouch),
+        shape = RoundedCornerShape(AppDimens.Radius12),
+    ) {
+        Text(text = text, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+@Composable
+fun DestructiveOutlinedButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier.fillMaxWidth(),
+    enabled: Boolean = true,
+) {
+    val scheme = MaterialTheme.colorScheme
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.heightIn(min = AppDimens.MinTouch),
+        shape = RoundedCornerShape(AppDimens.Radius12),
+        colors = ButtonDefaults.outlinedButtonColors(
+            contentColor = scheme.error,
+        ),
+        border = BorderStroke(AppDimens.StrokeWidth, scheme.error),
+    ) {
+        Text(text = text, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+@Composable
+fun EmptyState(
+    title: String,
+    message: String,
+    modifier: Modifier = Modifier,
+    actionLabel: String? = stringResource(Res.string.action_retry),
+    onAction: (() -> Unit)? = null,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(AppDimens.Space24),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(AppDimens.Space8),
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onBackground,
+            textAlign = TextAlign.Center,
+        )
+        Text(
+            text = message,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        if (onAction != null && !actionLabel.isNullOrBlank()) {
+            Spacer(Modifier.height(AppDimens.Space8))
+            PrimaryButton(text = actionLabel, onClick = onAction)
+        }
+    }
+}
+
+@Composable
+fun ListRow(
+    title: String,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    leading: @Composable (() -> Unit)? = null,
+    trailing: @Composable (() -> Unit)? = { Chevron() },
+    onClick: (() -> Unit)? = null,
+) {
+    val shape = RoundedCornerShape(AppDimens.Radius12)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = AppDimens.MinTouch)
+            .clip(shape)
+            .then(
+                if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick)
+                else Modifier
+            )
+            .padding(horizontal = AppDimens.Space12, vertical = AppDimens.Space12),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(AppDimens.Space12),
+    ) {
+        if (leading != null) leading()
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Spacer(Modifier.height(AppDimens.Space4))
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        if (trailing != null) trailing()
+    }
+}
+
+@Composable
+fun Chevron() {
+    Text(
+        text = "›",
+        style = MaterialTheme.typography.headlineSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+@Composable
+fun PageHeader(
+    title: String,
+    stats: String,
+    modifier: Modifier = Modifier,
+    action: @Composable (RowScope.() -> Unit)? = null,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.Top,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+            Spacer(Modifier.height(AppDimens.Space4))
+            Text(
+                text = stats,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (action != null) {
+            Spacer(Modifier.width(AppDimens.Space8))
+            Row(content = action)
+        }
+    }
+}
+
+@Composable
+fun AppFilterChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    count: Int? = null,
+) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        modifier = modifier.heightIn(min = AppDimens.MinTouch),
+        label = {
+            val text = if (count != null) "$label ($count)" else label
+            Text(text = text, style = MaterialTheme.typography.labelLarge)
+        },
+        shape = RoundedCornerShape(AppDimens.Radius12),
+        colors = FilterChipDefaults.filterChipColors(),
+    )
+}
+
+@Composable
+fun SkeletonList(
+    modifier: Modifier = Modifier,
+    count: Int = 3,
+) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(AppDimens.Space12),
+    ) {
+        repeat(count) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(AppDimens.SkeletonCard)
+                    .clip(RoundedCornerShape(AppDimens.Radius16))
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+            )
+        }
+    }
+}
+
+@Composable
+fun AppConfirmDialog(
+    title: String,
+    message: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    confirmLabel: String = stringResource(Res.string.action_confirm),
+    cancelLabel: String = stringResource(Res.string.action_cancel),
+    destructive: Boolean = false,
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(AppDimens.Radius16),
+            color = MaterialTheme.colorScheme.surface,
+        ) {
+            Column(Modifier.padding(AppDimens.Space20)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(Modifier.height(AppDimens.Space8))
+                Text(
+                    text = message,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(AppDimens.Space16))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    TextButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.heightIn(min = AppDimens.MinTouch),
+                    ) {
+                        Text(cancelLabel)
+                    }
+                    Spacer(Modifier.width(AppDimens.Space8))
+                    if (destructive) {
+                        OutlinedButton(
+                            onClick = onConfirm,
+                            modifier = Modifier.heightIn(min = AppDimens.MinTouch),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = MaterialTheme.colorScheme.error,
+                            ),
+                        ) {
+                            Text(confirmLabel)
+                        }
+                    } else {
+                        Button(
+                            onClick = onConfirm,
+                            modifier = Modifier.heightIn(min = AppDimens.MinTouch),
+                        ) {
+                            Text(confirmLabel)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ScoreBlock(
+    score: Int?,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier) {
+        Text(
+            text = formatScoreValue(score),
+            style = MaterialTheme.typography.headlineMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        if (score == null) {
+            Spacer(Modifier.height(AppDimens.Space8))
+            StatusBadge(
+                text = stringResource(Res.string.badge_not_graded),
+                tone = StatusBadgeTone.Warning,
+            )
+        }
+    }
+}
+
+@Composable
+fun HiddenProgressBar(
+    progress: Float,
+    modifier: Modifier = Modifier,
+) {
+    if (progress <= 0f) return
+    LinearProgressIndicator(
+        progress = { progress.coerceIn(0f, 1f) },
+        modifier = modifier
+            .fillMaxWidth()
+            .height(AppDimens.ProgressHeight)
+            .clip(RoundedCornerShape(AppDimens.Radius12)),
+    )
+}
+
+@Composable
+fun StatusDot(
+    tone: StatusBadgeTone,
+    modifier: Modifier = Modifier,
+) {
+    val color = when (tone) {
+        StatusBadgeTone.Success -> MaterialTheme.colorScheme.tertiary
+        StatusBadgeTone.Warning -> MaterialTheme.colorScheme.secondary
+        StatusBadgeTone.Error -> MaterialTheme.colorScheme.error
+        StatusBadgeTone.Info -> MaterialTheme.colorScheme.primary
+        StatusBadgeTone.Neutral -> MaterialTheme.colorScheme.outline
+    }
+    Box(
+        modifier
+            .size(AppDimens.StatusDot)
+            .clip(CircleShape)
+            .background(color)
+            .border(AppDimens.StrokeWidth, color, CircleShape)
+    )
+}
+
+@Composable
+fun FieldError(text: String?) {
+    if (text.isNullOrBlank()) return
+    Spacer(Modifier.height(AppDimens.Space4))
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.error,
+    )
+}
