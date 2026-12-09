@@ -1,20 +1,38 @@
 package emy.partners.lawapp.presentation.pages.session
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
@@ -24,33 +42,28 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import emy.partners.lawapp.data.remote.quiz.QuizNotionTypeProgressDto
 import emy.partners.lawapp.data.remote.quiz.QuizRepository
 import emy.partners.lawapp.data.remote.quiz.QuizSummary
 import emy.partners.lawapp.presentation.ui.AppDimens
 import emy.partners.lawapp.presentation.ui.LawAppPreview
-import emy.partners.lawapp.data.remote.quiz.QuizNotionTypeProgressDto
-import emy.partners.lawapp.presentation.ui.components.AppCard
-import emy.partners.lawapp.presentation.ui.components.AppFilterChip
-import emy.partners.lawapp.presentation.ui.components.BrandHeader
 import emy.partners.lawapp.presentation.ui.components.EmptyState
-import emy.partners.lawapp.presentation.ui.components.HiddenProgressBar
-import emy.partners.lawapp.presentation.ui.components.PrimaryButton
 import emy.partners.lawapp.presentation.ui.components.SkeletonList
 import emy.partners.lawapp.presentation.ui.components.StatusBadge
 import emy.partners.lawapp.presentation.ui.components.StatusBadgeTone
-import emy.partners.lawapp.presentation.ui.components.TonalButton
 import emy.partners.lawapp.presentation.ui.components.appHorizontalSafeDrawing
 import emy.partners.lawapp.presentation.ui.components.appNavigationBars
 import emy.partners.lawapp.presentation.ui.joinMeta
 import kotlinx.coroutines.launch
 import lawapp.shared.generated.resources.Res
 import lawapp.shared.generated.resources.action_create_quiz
-import lawapp.shared.generated.resources.action_resume
-import lawapp.shared.generated.resources.action_retry
-import lawapp.shared.generated.resources.action_start
+import lawapp.shared.generated.resources.common_dot_separator
+import lawapp.shared.generated.resources.eval_badge_ungraded
 import lawapp.shared.generated.resources.quiz_empty_message
 import lawapp.shared.generated.resources.quiz_empty_title
 import lawapp.shared.generated.resources.quiz_error_message
@@ -60,9 +73,15 @@ import lawapp.shared.generated.resources.quiz_filter_done
 import lawapp.shared.generated.resources.quiz_filter_todo
 import lawapp.shared.generated.resources.quiz_levels
 import lawapp.shared.generated.resources.quiz_notion_progress
-import lawapp.shared.generated.resources.quiz_score_value
-import lawapp.shared.generated.resources.quiz_stats
+import lawapp.shared.generated.resources.quiz_stats_many_done
+import lawapp.shared.generated.resources.quiz_stats_many_todo
+import lawapp.shared.generated.resources.quiz_stats_none_done
+import lawapp.shared.generated.resources.quiz_stats_none_todo
+import lawapp.shared.generated.resources.quiz_stats_one_done
+import lawapp.shared.generated.resources.quiz_stats_one_todo
+import lawapp.shared.generated.resources.quiz_status_done
 import lawapp.shared.generated.resources.quiz_title
+import lawapp.shared.generated.resources.action_retry
 import org.jetbrains.compose.resources.stringResource
 
 private enum class QuizListFilter { All, Todo, Done }
@@ -162,7 +181,15 @@ fun QuizBuild(
         QuizListFilter.Todo -> uniqueQuizzes.filter { !it.completed }
         QuizListFilter.Done -> uniqueQuizzes.filter { it.completed }
     }
+    val duplicateTitles = remember(visible) {
+        visible.groupingBy { it.title.trim().lowercase() }
+            .eachCount()
+            .filterValues { it > 1 }
+            .keys
+    }
     val pullState = rememberPullToRefreshState()
+    val stats = quizStatsLabel(completedCount, todoCount)
+    val listBottom = AppDimens.BottomBarHeight + AppDimens.ListBottomExtra
 
     PullToRefreshBox(
         isRefreshing = isRefreshing,
@@ -181,11 +208,13 @@ fun QuizBuild(
                         .padding(horizontal = AppDimens.ScreenHorizontal)
                         .padding(top = AppDimens.Space8)
                         .appNavigationBars()
-                        .padding(bottom = AppDimens.BottomBarHeight + AppDimens.ListBottomExtra),
+                        .padding(bottom = listBottom),
                 ) {
-                    BrandHeader(
+                    QuizHeader(
                         title = stringResource(Res.string.quiz_title),
-                        stats = stringResource(Res.string.quiz_stats, 0, 0),
+                        stats = quizStatsLabel(0, 0),
+                        canCreate = canCreateQuizzes,
+                        onCreateClick = onCreateClick,
                     )
                     Spacer(Modifier.height(AppDimens.Space16))
                     SkeletonList()
@@ -201,84 +230,92 @@ fun QuizBuild(
                 )
             }
             else -> {
-                Column(
-                    Modifier
+                LazyColumn(
+                    modifier = Modifier
                         .fillMaxSize()
-                        .verticalScroll(scrollVertical)
                         .padding(horizontal = AppDimens.ScreenHorizontal)
-                        .padding(top = AppDimens.Space8)
                         .appNavigationBars()
-                        .padding(bottom = AppDimens.BottomBarHeight + AppDimens.ListBottomExtra),
+                        .padding(bottom = listBottom),
+                    contentPadding = PaddingValues(top = AppDimens.Space8),
                 ) {
-                    BrandHeader(
-                        title = stringResource(Res.string.quiz_title),
-                        stats = stringResource(Res.string.quiz_stats, todoCount, completedCount),
-                    )
+                    item {
+                        QuizHeader(
+                            title = stringResource(Res.string.quiz_title),
+                            stats = stats,
+                            canCreate = canCreateQuizzes,
+                            onCreateClick = onCreateClick,
+                        )
+                    }
                     if (notionProgress.isNotEmpty()) {
-                        Spacer(Modifier.height(AppDimens.Space12))
-                        Row(
-                            modifier = Modifier.horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(AppDimens.Space8),
-                        ) {
-                            notionProgress.forEach { item ->
-                                val label = item.notionType?.label?.takeIf { it.isNotBlank() }
-                                    ?: item.notionType?.code?.takeIf { it.isNotBlank() }
-                                if (label != null) {
-                                    StatusBadge(
-                                        text = stringResource(
-                                            Res.string.quiz_notion_progress,
-                                            label,
-                                            (item.progressPercent ?: 0.0).toInt(),
-                                        ),
-                                        tone = StatusBadgeTone.Info,
-                                    )
+                        item {
+                            Spacer(Modifier.height(AppDimens.Space12))
+                            Row(
+                                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(AppDimens.Space8),
+                            ) {
+                                notionProgress.forEach { item ->
+                                    val label = item.notionType?.label?.takeIf { it.isNotBlank() }
+                                        ?: item.notionType?.code?.takeIf { it.isNotBlank() }
+                                    if (label != null) {
+                                        StatusBadge(
+                                            text = stringResource(
+                                                Res.string.quiz_notion_progress,
+                                                label,
+                                                (item.progressPercent ?: 0.0).toInt(),
+                                            ),
+                                            tone = StatusBadgeTone.Info,
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
-                    if (canCreateQuizzes) {
-                        Spacer(Modifier.height(AppDimens.Space12))
-                        TonalButton(
-                            text = stringResource(Res.string.action_create_quiz),
-                            onClick = onCreateClick,
-                        )
+                    item {
+                        Spacer(Modifier.height(AppDimens.Space16))
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(AppDimens.Space8),
+                        ) {
+                            QuizFilterChip(
+                                label = stringResource(Res.string.quiz_filter_all),
+                                count = uniqueQuizzes.size,
+                                selected = selectedFilter == QuizListFilter.All,
+                                onClick = { selectedFilter = QuizListFilter.All },
+                            )
+                            QuizFilterChip(
+                                label = stringResource(Res.string.quiz_filter_todo),
+                                count = todoCount,
+                                selected = selectedFilter == QuizListFilter.Todo,
+                                onClick = { selectedFilter = QuizListFilter.Todo },
+                            )
+                            QuizFilterChip(
+                                label = stringResource(Res.string.quiz_filter_done),
+                                count = completedCount,
+                                selected = selectedFilter == QuizListFilter.Done,
+                                onClick = { selectedFilter = QuizListFilter.Done },
+                            )
+                        }
                     }
-                    Spacer(Modifier.height(AppDimens.Space16))
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(AppDimens.Space8),
-                    ) {
-                        AppFilterChip(
-                            label = stringResource(Res.string.quiz_filter_all),
-                            selected = selectedFilter == QuizListFilter.All,
-                            onClick = { selectedFilter = QuizListFilter.All },
-                            count = uniqueQuizzes.size,
-                        )
-                        AppFilterChip(
-                            label = stringResource(Res.string.quiz_filter_todo),
-                            selected = selectedFilter == QuizListFilter.Todo,
-                            onClick = { selectedFilter = QuizListFilter.Todo },
-                            count = todoCount,
-                        )
-                        AppFilterChip(
-                            label = stringResource(Res.string.quiz_filter_done),
-                            selected = selectedFilter == QuizListFilter.Done,
-                            onClick = { selectedFilter = QuizListFilter.Done },
-                            count = completedCount,
-                        )
-                    }
-                    Spacer(Modifier.height(AppDimens.Space16))
+                    item { Spacer(Modifier.height(AppDimens.Space16)) }
                     if (visible.isEmpty()) {
-                        EmptyState(
-                            title = stringResource(Res.string.quiz_empty_title),
-                            message = stringResource(Res.string.quiz_empty_message),
-                            actionLabel = null,
-                        )
+                        item {
+                            EmptyState(
+                                title = stringResource(Res.string.quiz_empty_title),
+                                message = stringResource(Res.string.quiz_empty_message),
+                                actionLabel = null,
+                            )
+                        }
                     } else {
-                        Column(verticalArrangement = Arrangement.spacedBy(AppDimens.Space12)) {
-                            visible.forEach { quiz ->
-                                QuizCard(quiz = quiz, onClick = { onQuizClick(quiz) })
-                            }
+                        items(
+                            items = visible,
+                            key = { it.id },
+                        ) { quiz ->
+                            QuizListCard(
+                                quiz = quiz,
+                                distinguish = quiz.title.trim().lowercase() in duplicateTitles,
+                                onClick = { onQuizClick(quiz) },
+                                modifier = Modifier.padding(bottom = AppDimens.Space8),
+                            )
                         }
                     }
                 }
@@ -288,61 +325,176 @@ fun QuizBuild(
 }
 
 @Composable
-private fun QuizCard(
-    quiz: QuizSummary,
+private fun quizStatsLabel(completed: Int, todo: Int): String {
+    val done = when (completed) {
+        0 -> stringResource(Res.string.quiz_stats_none_done)
+        1 -> stringResource(Res.string.quiz_stats_one_done)
+        else -> stringResource(Res.string.quiz_stats_many_done, completed)
+    }
+    val remaining = when (todo) {
+        0 -> stringResource(Res.string.quiz_stats_none_todo)
+        1 -> stringResource(Res.string.quiz_stats_one_todo)
+        else -> stringResource(Res.string.quiz_stats_many_todo, todo)
+    }
+    return stringResource(Res.string.common_dot_separator, done, remaining)
+}
+
+@Composable
+private fun QuizHeader(
+    title: String,
+    stats: String,
+    canCreate: Boolean,
+    onCreateClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = stats,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (canCreate) {
+            FilledTonalIconButton(
+                onClick = onCreateClick,
+                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                ),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Add,
+                    contentDescription = stringResource(Res.string.action_create_quiz),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuizFilterChip(
+    label: String,
+    count: Int,
+    selected: Boolean,
     onClick: () -> Unit,
 ) {
-    val inProgress = !quiz.completed && (quiz.highestCompletedLevelOrder > 0 || quiz.progressPercent > 0f)
-    val actionLabel = if (inProgress) {
-        stringResource(Res.string.action_resume)
+    val scheme = MaterialTheme.colorScheme
+    val text = if (count > 0) {
+        stringResource(Res.string.common_dot_separator, label, count.toString())
     } else {
-        stringResource(Res.string.action_start)
+        label
     }
-    val meta = joinMeta(
-        if (quiz.totalLevels > 0) stringResource(Res.string.quiz_levels, quiz.totalLevels) else null,
-        quiz.score?.toInt()?.let { stringResource(Res.string.quiz_score_value, it) },
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = {
+            Text(text = text, style = MaterialTheme.typography.labelLarge)
+        },
+        shape = RoundedCornerShape(AppDimens.Radius12),
+        border = FilterChipDefaults.filterChipBorder(
+            enabled = true,
+            selected = selected,
+            borderColor = scheme.outline,
+            selectedBorderColor = scheme.primary,
+            disabledBorderColor = scheme.outline,
+            disabledSelectedBorderColor = scheme.primary,
+            borderWidth = AppDimens.StrokeWidth,
+            selectedBorderWidth = AppDimens.StrokeWidth,
+        ),
+        colors = FilterChipDefaults.filterChipColors(
+            containerColor = scheme.surface,
+            labelColor = scheme.onSurface,
+            iconColor = scheme.onSurface,
+            selectedContainerColor = scheme.primary,
+            selectedLabelColor = scheme.onPrimary,
+            selectedLeadingIconColor = scheme.onPrimary,
+        ),
     )
-    AppCard(onClick = onClick) {
-        if (quiz.notionTypeLabel.isNotBlank()) {
-            StatusBadge(
-                text = quiz.notionTypeLabel,
-                tone = StatusBadgeTone.Info,
-            )
-            Spacer(Modifier.height(AppDimens.Space8))
+}
+
+@Composable
+private fun QuizListCard(
+    quiz: QuizSummary,
+    distinguish: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val notion = quiz.notionTypeLabel.takeIf { it.isNotBlank() }
+    val levels = if (quiz.totalLevels > 0) stringResource(Res.string.quiz_levels, quiz.totalLevels) else null
+    val extra = quiz.description.takeIf { distinguish && it.isNotBlank() && it != notion }
+    val subtitle = joinMeta(
+        if (quiz.completed) stringResource(Res.string.quiz_status_done) else null,
+        notion,
+        extra,
+        levels,
+    )
+    val score = quiz.score?.toInt()
+    OutlinedCard(
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(AppDimens.Radius12),
+        colors = CardDefaults.outlinedCardColors(containerColor = scheme.surface),
+        border = BorderStroke(AppDimens.StrokeWidth, scheme.outlineVariant),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(AppDimens.Space12),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(AppDimens.Space12),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(AppDimens.StatusIcon)
+                    .clip(CircleShape)
+                    .background(scheme.tertiaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Check,
+                    contentDescription = null,
+                    tint = scheme.onTertiaryContainer,
+                    modifier = Modifier.size(AppDimens.IconSizeSmall),
+                )
+            }
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = quiz.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = scheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (subtitle.isNotBlank()) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            when {
+                score != null -> StatusBadge(
+                    text = "$score %",
+                    tone = StatusBadgeTone.Neutral,
+                )
+                quiz.completed -> StatusBadge(
+                    text = stringResource(Res.string.eval_badge_ungraded),
+                    tone = StatusBadgeTone.Neutral,
+                )
+            }
         }
-        Text(
-            text = quiz.title,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        if (quiz.description.isNotBlank()) {
-            Spacer(Modifier.height(AppDimens.Space4))
-            Text(
-                text = quiz.description,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        if (meta.isNotBlank()) {
-            Spacer(Modifier.height(AppDimens.Space4))
-            Text(
-                text = meta,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        HiddenProgressBar(
-            progress = quiz.progressPercent,
-            modifier = Modifier.padding(top = AppDimens.Space12),
-        )
-        Spacer(Modifier.height(AppDimens.Space12))
-        PrimaryButton(text = actionLabel, onClick = onClick)
     }
 }
 
@@ -350,7 +502,7 @@ private fun QuizCard(
 @Preview(showBackground = true, name = "Quiz clair")
 fun QuizPreview() {
     LawAppPreview {
-        QuizBuild(quizzes = previewQuizzes())
+        QuizBuild(quizzes = previewQuizzes(), canCreateQuizzes = true)
     }
 }
 
@@ -358,7 +510,23 @@ fun QuizPreview() {
 @Preview(showBackground = true, name = "Quiz sombre")
 fun QuizPreviewDark() {
     LawAppPreview(dark = true) {
-        QuizBuild(quizzes = previewQuizzes())
+        QuizBuild(quizzes = previewQuizzes(), canCreateQuizzes = true)
+    }
+}
+
+@Composable
+@Preview(showBackground = true, name = "Quiz vide")
+fun QuizPreviewEmpty() {
+    LawAppPreview {
+        QuizBuild(quizzes = emptyList())
+    }
+}
+
+@Composable
+@Preview(showBackground = true, name = "Quiz vide sombre")
+fun QuizPreviewEmptyDark() {
+    LawAppPreview(dark = true) {
+        QuizBuild(quizzes = emptyList())
     }
 }
 

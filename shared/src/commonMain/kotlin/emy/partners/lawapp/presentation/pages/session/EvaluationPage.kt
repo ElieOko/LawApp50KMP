@@ -52,6 +52,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.foundation.ScrollState
 import emy.partners.lawapp.data.Constants
@@ -522,30 +523,41 @@ private fun AccessCodeRow(
         OutlinedTextField(
             value = accessCode,
             onValueChange = onAccessCodeChange,
-            placeholder = { Text(stringResource(Res.string.eval_code_label)) },
+            placeholder = {
+                Text(
+                    text = stringResource(Res.string.eval_code_label),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            },
             leadingIcon = {
                 Icon(
                     imageVector = Icons.Outlined.Key,
                     contentDescription = null,
-                    modifier = Modifier.size(AppDimens.IconSizeSmall),
+                    modifier = Modifier.size(AppDimens.IconSize),
                 )
             },
             singleLine = true,
             isError = isError,
+            textStyle = MaterialTheme.typography.bodyLarge,
             shape = RoundedCornerShape(AppDimens.Radius12),
             modifier = Modifier
                 .weight(1f)
-                .height(AppDimens.MinTouch),
+                .height(AppDimens.FieldHeight),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = scheme.primary,
                 unfocusedBorderColor = scheme.outline,
                 errorBorderColor = scheme.error,
                 cursorColor = scheme.primary,
+                focusedTextColor = scheme.onSurface,
+                unfocusedTextColor = scheme.onSurface,
+                focusedPlaceholderColor = scheme.onSurfaceVariant,
+                unfocusedPlaceholderColor = scheme.onSurfaceVariant,
             ),
         )
         Button(
             onClick = onUnlock,
-            modifier = Modifier.height(AppDimens.MinTouch),
+            modifier = Modifier.height(AppDimens.FieldHeight),
             shape = RoundedCornerShape(AppDimens.Radius12),
             contentPadding = PaddingValues(horizontal = AppDimens.Space16),
             colors = ButtonDefaults.buttonColors(
