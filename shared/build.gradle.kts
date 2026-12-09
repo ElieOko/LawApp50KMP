@@ -41,6 +41,7 @@ kotlin {
             implementation(libs.compose.uiToolingPreview)
             implementation(libs.foundation.pager)
             implementation(libs.ktor.client.okhttp)
+            implementation("androidx.browser:browser:1.8.0")
             implementation("androidx.media3:media3-exoplayer:1.4.1")
             implementation("androidx.media3:media3-ui:1.4.1")
             implementation(libs.androidx.media3.exoplayer)

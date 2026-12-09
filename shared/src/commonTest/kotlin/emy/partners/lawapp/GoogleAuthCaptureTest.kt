@@ -1,5 +1,6 @@
 package emy.partners.lawapp
 
+import emy.partners.lawapp.data.remote.ApiConfig
 import emy.partners.lawapp.data.remote.auth.GoogleAuthCapture
 import emy.partners.lawapp.data.remote.auth.googleAuthCapture
 import kotlin.test.Test
@@ -10,6 +11,24 @@ import emy.partners.lawapp.data.remote.auth.findAuthTokens
 
 class GoogleAuthCaptureTest {
     private val jwt = "aaa.bbb.ccc"
+
+    @Test
+    fun googleButtonUsesMobileRoute() {
+        assertEquals(
+            "https://backend.lawapp50.com/api/auth/google/mobile",
+            ApiConfig.GOOGLE_AUTH_URL,
+        )
+    }
+
+    @Test
+    fun readsJwtFromMobileCallback() {
+        val url = "lawapp50://oauth/callback?token=$jwt&refresh_token=refresh-1"
+        assertEquals(jwt to "refresh-1", findAuthTokens(url))
+        assertIs<GoogleAuthCapture.Tokens>(googleAuthCapture(url))
+        assertIs<GoogleAuthCapture.Failed>(
+            googleAuthCapture("lawapp50://oauth/callback?error=email_missing"),
+        )
+    }
 
     @Test
     fun readsJwtFromLawAppRedirect() {

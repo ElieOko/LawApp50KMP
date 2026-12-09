@@ -1,60 +1,69 @@
 package emy.partners.lawapp.data.remote.auth
 
-import android.annotation.SuppressLint
-import android.view.ViewGroup
-import android.webkit.CookieManager
-import android.webkit.WebResourceRequest
-import android.webkit.WebView
-import android.webkit.WebViewClient
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
+import android.net.Uri
+import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.platform.LocalContext
 
-@SuppressLint("SetJavaScriptEnabled")
+object GoogleAuthRedirects {
+    private val pending = mutableListOf<String>()
+    private var listener: ((String) -> Unit)? = null
+
+    fun publish(url: String?) {
+        if (url.isNullOrBlank() || !url.startsWith("$GoogleAuthCallbackScheme://")) return
+        val current = listener
+        if (current != null) current(url) else pending += url
+    }
+
+    fun subscribe(onUrl: (String) -> Unit): () -> Unit {
+        listener = onUrl
+        pending.toList().forEach(onUrl)
+        pending.clear()
+        return {
+            if (listener === onUrl) listener = null
+        }
+    }
+}
+
 @Composable
-actual fun GoogleAuthWebView(
+actual fun GoogleAuthSession(
     url: String,
     modifier: Modifier,
     onCapture: (GoogleAuthCapture) -> Unit,
 ) {
+    val context = LocalContext.current
     val callback = rememberUpdatedState(onCapture)
-    AndroidView(
-        modifier = modifier,
-        factory = { context ->
-            WebView(context).apply {
-                layoutParams = ViewGroup.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                )
-                settings.javaScriptEnabled = true
-                settings.domStorageEnabled = true
-                settings.userAgentString = GoogleAuthUserAgent
-                CookieManager.getInstance().setAcceptCookie(true)
-                CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-                webViewClient = object : WebViewClient() {
-                    override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                        val target = request.url?.toString().orEmpty()
-                        val capture = googleAuthCapture(
-                            url = target,
-                            cookieHeader = CookieManager.getInstance().getCookie(target),
-                        )
-                        if (capture is GoogleAuthCapture.Tokens) callback.value(capture)
-                        return false
-                    }
+    DisposableEffect(url) {
+        val unsubscribe = GoogleAuthRedirects.subscribe { incoming ->
+            callback.value(googleAuthCapture(incoming))
+        }
+        val uri = Uri.parse(url)
+        val activity = context.findActivity()
+        val launched = runCatching {
+            CustomTabsIntent.Builder().setShowTitle(true).build().launchUrl(activity ?: context, uri)
+        }
+        if (launched.isFailure) {
+            val view = Intent(Intent.ACTION_VIEW, uri)
+            if (activity == null) view.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            runCatching { (activity ?: context).startActivity(view) }
+                .onFailure { callback.value(GoogleAuthCapture.Missing) }
+        }
+        onDispose { unsubscribe() }
+    }
+}
 
-                    override fun onPageFinished(view: WebView?, finishedUrl: String?) {
-                        val target = finishedUrl ?: return
-                        val cookies = CookieManager.getInstance().getCookie(target)
-                        view?.evaluateJavascript(
-                            "(function(){return document.body?document.body.innerText:'';})()",
-                        ) { raw ->
-                            callback.value(googleAuthCapture(target, unwrapJsString(raw), cookies))
-                        }
-                    }
-                }
-                loadUrl(url)
-            }
-        },
-    )
+private fun Context.findActivity(): Activity? {
+    var current: Context = this
+    while (current is ContextWrapper) {
+        if (current is Activity) return current
+        current = current.baseContext
+    }
+    return null
 }
