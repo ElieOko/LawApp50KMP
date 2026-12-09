@@ -45,6 +45,13 @@
 
     <string name="quiz_title">Quiz</string>
     <string name="quiz_stats">%1$d disponibles · %2$d terminés</string>
+    <string name="quiz_stats_none_done">Aucun terminé</string>
+    <string name="quiz_stats_one_done">1 terminé</string>
+    <string name="quiz_stats_many_done">%1$d terminés</string>
+    <string name="quiz_stats_none_todo">aucun à faire</string>
+    <string name="quiz_stats_one_todo">1 à faire</string>
+    <string name="quiz_stats_many_todo">%1$d à faire</string>
+    <string name="quiz_status_done">Terminé</string>
     <string name="quiz_filter_all">Tous</string>
     <string name="quiz_filter_todo">À faire</string>
     <string name="quiz_filter_done">Terminés</string>

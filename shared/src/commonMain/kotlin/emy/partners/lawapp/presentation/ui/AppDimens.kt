@@ -15,6 +15,7 @@ object AppDimens {
     val Radius16 = 16.dp
 
     val MinTouch = 48.dp
+    val FieldHeight = 56.dp
     val IconSize = 24.dp
     val IconSizeSmall = 20.dp
     val AvatarSize = 64.dp
