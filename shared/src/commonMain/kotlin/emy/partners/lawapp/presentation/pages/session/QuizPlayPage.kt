@@ -2,6 +2,7 @@ package emy.partners.lawapp.presentation.pages.session
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,14 +12,28 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -31,24 +46,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import emy.partners.lawapp.data.remote.quiz.QuizPlayContent
+import emy.partners.lawapp.data.remote.quiz.QuizPlayLevel
 import emy.partners.lawapp.data.remote.quiz.QuizRepository
 import emy.partners.lawapp.domain.models.QuizQuestion
-import emy.partners.lawapp.presentation.pages.auth.AuthColors
-import emy.partners.lawapp.presentation.pages.auth.AuthFormPanel
-import emy.partners.lawapp.presentation.pages.auth.AuthPrimaryButton
-import emy.partners.lawapp.presentation.settings.LocalAppUiController
-import emy.partners.lawapp.presentation.themes.BlueDark
-import emy.partners.lawapp.presentation.themes.BlueDarkEffect
+import emy.partners.lawapp.presentation.ui.AppDimens
+import emy.partners.lawapp.presentation.ui.LawAppPreview
 import kotlinx.coroutines.launch
-
-private val PageBgLight = Color(0xFFE8EEF7)
-private val PageBgDark = Color(0xFF0B1220)
 
 @Composable
 fun QuizPlayPage(
@@ -57,8 +65,7 @@ fun QuizPlayPage(
     onBack: () -> Unit = {},
     scrollVertical: ScrollState = rememberScrollState(),
 ) {
-    val ui = LocalAppUiController.current
-    val pageBg = if (ui.settings.darkMode) PageBgDark else PageBgLight
+    val scheme = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
     var content by remember { mutableStateOf<QuizPlayContent?>(null) }
     var isLoading by remember { mutableStateOf(true) }
@@ -76,180 +83,289 @@ fun QuizPlayPage(
                 errorMessage = null
             }
             .onFailure {
-                errorMessage = it.message ?: "Impossible d'ouvrir ce quiz"
+                errorMessage = it.message ?: "Impossible d’ouvrir ce quiz"
             }
         isLoading = false
     }
 
+    val loaded = content
     Column(
         modifier
             .fillMaxSize()
-            .background(pageBg)
-            .verticalScroll(scrollVertical)
-            .padding(horizontal = 14.dp)
-            .padding(top = 8.dp, bottom = 96.dp)
+            .background(scheme.background),
     ) {
-        Text(
-            text = "< Retour aux quiz",
-            color = AuthColors.TextPrimary,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier
-                .clip(RoundedCornerShape(30.dp))
-                .background(Color.White)
-                .clickable(onClick = onBack)
-                .padding(horizontal = 14.dp, vertical = 9.dp)
-        )
-        Spacer(Modifier.height(14.dp))
-
         when {
             isLoading -> {
-                Box(Modifier.fillMaxWidth().height(220.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = AuthColors.AccentBright)
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = scheme.primary)
                 }
             }
             errorMessage != null -> {
-                AuthFormPanel {
-                    Text(errorMessage.orEmpty(), color = AuthColors.TextPrimary, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(12.dp))
-                    AuthPrimaryButton(text = "Retour", onClick = onBack)
-                }
+                PlayMessage(
+                    message = errorMessage.orEmpty(),
+                    action = "Retour",
+                    onAction = onBack,
+                    onBack = onBack,
+                )
             }
-            content == null || content!!.levels.isEmpty() -> {
-                AuthFormPanel {
-                    Text("Ce quiz n'a pas encore de questions.", color = AuthColors.TextPrimary)
-                }
+            loaded == null || loaded.levels.isEmpty() -> {
+                PlayMessage(
+                    message = "Ce quiz n’a pas encore de questions.",
+                    action = "Retour",
+                    onAction = onBack,
+                    onBack = onBack,
+                )
             }
             else -> {
-                val quiz = content!!
-                val level = quiz.levels[currentLevelIndex.intValue.coerceIn(0, quiz.levels.lastIndex)]
-                val question = level.questions[currentQuestionIndex.intValue.coerceIn(0, level.questions.lastIndex)]
+                val level = loaded.levels[currentLevelIndex.intValue.coerceIn(0, loaded.levels.lastIndex)]
+                val questionIndex = currentQuestionIndex.intValue.coerceIn(0, level.questions.lastIndex)
+                val question = level.questions[questionIndex]
                 val selectedIndex = answers[question.id]
+                val score = level.questions.count { item -> answers[item.id] == item.correctIndex }
                 val answeredInLevel = level.questions.count { answers.containsKey(it.id) }
-                val score = level.questions.count { item ->
-                    answers[item.id] == item.correctIndex
-                }
                 val progress = (answeredInLevel.toFloat() / level.questions.size).coerceIn(0f, 1f)
-                val isLastQuestion = currentQuestionIndex.intValue == level.questions.lastIndex
-                val isLastLevel = currentLevelIndex.intValue == quiz.levels.lastIndex
+                val isLastQuestion = questionIndex == level.questions.lastIndex
+                val isLastLevel = currentLevelIndex.intValue == loaded.levels.lastIndex
+                val openUntil = level.questions.indexOfFirst { !answers.containsKey(it.id) }
+                    .let { if (it < 0) level.questions.lastIndex else it }
 
-                QuizPlayHeader(
-                    title = quiz.title,
-                    levelTitle = level.title,
-                    answered = answeredInLevel,
-                    total = level.questions.size,
+                QuizPlaySession(
+                    title = loaded.title,
+                    level = level,
+                    question = question,
+                    questionIndex = questionIndex,
+                    selectedIndex = selectedIndex,
                     score = score,
                     progress = progress,
-                )
-                Spacer(Modifier.height(14.dp))
-                AuthFormPanel {
-                    QuestionCard(
-                        question = question,
-                        current = currentQuestionIndex.intValue + 1,
-                        total = level.questions.size,
-                        selectedIndex = selectedIndex,
-                        onSelect = { answers[question.id] = it },
-                    )
-                    Spacer(Modifier.height(14.dp))
-                    if (!statusMessage.isNullOrBlank()) {
-                        Text(
-                            statusMessage.orEmpty(),
-                            color = AuthColors.AccentBright,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp,
-                        )
-                        Spacer(Modifier.height(10.dp))
-                    }
-                    AuthPrimaryButton(
-                        text = when {
-                            !isLastQuestion -> "Question suivante"
-                            !isLastLevel -> "Niveau suivant"
-                            else -> "Terminer le quiz"
-                        },
-                        enabled = selectedIndex != null,
-                        onClick = {
-                            if (!isLastQuestion) {
-                                currentQuestionIndex.intValue += 1
-                                return@AuthPrimaryButton
-                            }
+                    statusMessage = statusMessage,
+                    openUntil = openUntil,
+                    answered = { index ->
+                        level.questions.getOrNull(index)?.id?.let(answers::containsKey) == true
+                    },
+                    isFirst = questionIndex == 0,
+                    primaryLabel = when {
+                        !isLastQuestion -> "Question suivante"
+                        !isLastLevel -> "Niveau suivant"
+                        else -> "Terminer le quiz"
+                    },
+                    primaryEnabled = selectedIndex != null,
+                    onBack = onBack,
+                    onSelect = { answers[question.id] = it },
+                    onPrevious = { currentQuestionIndex.intValue = questionIndex - 1 },
+                    onJump = { index ->
+                        if (index <= openUntil) currentQuestionIndex.intValue = index
+                    },
+                    onPrimary = {
+                        if (!isLastQuestion) {
+                            currentQuestionIndex.intValue = questionIndex + 1
+                        } else {
                             val levelScore = score.toDouble()
                             scope.launch {
                                 QuizRepository.recordLevelProgress(
-                                    quizId = quiz.id,
+                                    quizId = loaded.id,
                                     levelOrder = level.levelOrder,
                                     score = levelScore,
                                 ).onSuccess {
-                                    statusMessage = "Niveau ${level.levelOrder} enregistre"
+                                    statusMessage = "Niveau ${level.levelOrder} enregistré"
                                 }.onFailure {
-                                    statusMessage = it.message ?: "Progression non enregistree"
+                                    statusMessage = it.message ?: "Progression non enregistrée"
                                 }
                                 if (!isLastLevel) {
                                     currentLevelIndex.intValue += 1
                                     currentQuestionIndex.intValue = 0
                                 }
                             }
-                        },
-                    )
-                }
+                        }
+                    },
+                    scrollVertical = scrollVertical,
+                )
             }
         }
     }
 }
 
 @Composable
-private fun QuizPlayHeader(
+private fun QuizPlaySession(
     title: String,
-    levelTitle: String,
-    answered: Int,
-    total: Int,
+    level: QuizPlayLevel,
+    question: QuizQuestion,
+    questionIndex: Int,
+    selectedIndex: Int?,
     score: Int,
     progress: Float,
+    statusMessage: String?,
+    openUntil: Int,
+    answered: (Int) -> Boolean,
+    isFirst: Boolean,
+    primaryLabel: String,
+    primaryEnabled: Boolean,
+    onBack: () -> Unit,
+    onSelect: (Int) -> Unit,
+    onPrevious: () -> Unit,
+    onJump: (Int) -> Unit,
+    onPrimary: () -> Unit,
+    scrollVertical: ScrollState,
 ) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(28.dp))
-            .background(
-                Brush.linearGradient(
-                    listOf(
-                        Color(0xFF2563EB).copy(alpha = 0.95f),
-                        BlueDark.copy(alpha = 0.94f),
-                        BlueDarkEffect.copy(alpha = 0.94f),
-                    )
+    val scheme = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = AppDimens.Space8, vertical = AppDimens.Space4),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            FilledTonalIconButton(
+                onClick = onBack,
+                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                    containerColor = scheme.primaryContainer,
+                    contentColor = scheme.onPrimaryContainer,
+                ),
+            ) {
+                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Retour aux quiz")
+            }
+            Column(Modifier.weight(1f).padding(start = AppDimens.Space8)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = scheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
-            )
-            .padding(18.dp)
-    ) {
-        Text(levelTitle, color = Color.White.copy(alpha = 0.75f), fontWeight = FontWeight.Bold, fontSize = 13.sp)
-        Text(title, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
-        Spacer(Modifier.height(16.dp))
+                Text(
+                    text = "${level.title} · $score/${level.questions.size}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
         LinearProgressIndicator(
             progress = { progress },
             modifier = Modifier
                 .fillMaxWidth()
-                .height(9.dp)
-                .clip(RoundedCornerShape(40.dp)),
-            color = Color.White,
-            trackColor = Color.White.copy(alpha = 0.18f),
+                .padding(horizontal = AppDimens.ScreenHorizontal)
+                .height(AppDimens.ProgressHeight)
+                .clip(RoundedCornerShape(AppDimens.Radius12)),
+            color = scheme.primary,
+            trackColor = scheme.surfaceVariant,
         )
-        Spacer(Modifier.height(14.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            QuizPlayMetric("Repondu", "$answered/$total", Modifier.weight(1f))
-            QuizPlayMetric("Score", "$score/$total", Modifier.weight(1f))
+        QuestionIndexRow(
+            count = level.questions.size,
+            current = questionIndex,
+            answered = answered,
+            openUntil = openUntil,
+            onJump = onJump,
+        )
+        Column(
+            Modifier
+                .weight(1f)
+                .verticalScroll(scrollVertical)
+                .padding(horizontal = AppDimens.ScreenHorizontal)
+                .padding(top = AppDimens.Space12, bottom = AppDimens.Space16),
+        ) {
+            QuestionCard(
+                question = question,
+                current = questionIndex + 1,
+                total = level.questions.size,
+                selectedIndex = selectedIndex,
+                onSelect = onSelect,
+            )
+            if (!statusMessage.isNullOrBlank()) {
+                Spacer(Modifier.height(AppDimens.Space12))
+                Text(
+                    text = statusMessage,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = scheme.primary,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = AppDimens.ScreenHorizontal)
+                .padding(top = AppDimens.Space8, bottom = 72.dp),
+            horizontalArrangement = Arrangement.spacedBy(AppDimens.Space8),
+        ) {
+            if (!isFirst) {
+                OutlinedButton(
+                    onClick = onPrevious,
+                    modifier = Modifier.weight(1f).height(AppDimens.FieldHeight),
+                    shape = RoundedCornerShape(AppDimens.Radius12),
+                ) {
+                    Text("Précédente", style = MaterialTheme.typography.labelLarge)
+                }
+            }
+            Button(
+                onClick = onPrimary,
+                enabled = primaryEnabled,
+                modifier = Modifier.weight(1.4f).height(AppDimens.FieldHeight),
+                shape = RoundedCornerShape(AppDimens.Radius12),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = scheme.primary,
+                    contentColor = scheme.onPrimary,
+                    disabledContainerColor = scheme.primary.copy(alpha = 0.38f),
+                    disabledContentColor = scheme.onPrimary,
+                ),
+            ) {
+                Text(primaryLabel, style = MaterialTheme.typography.labelLarge)
+            }
         }
     }
 }
 
 @Composable
-private fun QuizPlayMetric(label: String, value: String, modifier: Modifier = Modifier) {
-    Column(
-        modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(Color.White.copy(alpha = 0.14f))
-            .padding(12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+private fun QuestionIndexRow(
+    count: Int,
+    current: Int,
+    answered: (Int) -> Boolean,
+    openUntil: Int,
+    onJump: (Int) -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    LazyRow(
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(
+            horizontal = AppDimens.ScreenHorizontal,
+            vertical = AppDimens.Space8,
+        ),
+        horizontalArrangement = Arrangement.spacedBy(AppDimens.Space8),
     ) {
-        Text(value, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
-        Text(label, color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
+        items(count) { index ->
+            val isCurrent = index == current
+            val isAnswered = answered(index)
+            val container = when {
+                isCurrent -> scheme.primary
+                isAnswered -> scheme.primaryContainer
+                else -> scheme.surface
+            }
+            val content = when {
+                isCurrent -> scheme.onPrimary
+                isAnswered -> scheme.onPrimaryContainer
+                else -> scheme.onSurfaceVariant
+            }
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(container)
+                    .border(
+                        width = AppDimens.StrokeWidth,
+                        color = if (isCurrent) scheme.primary else scheme.outlineVariant,
+                        shape = CircleShape,
+                    )
+                    .clickable(enabled = index <= openUntil) { onJump(index) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "${index + 1}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = content,
+                )
+            }
+        }
     }
 }
 
@@ -261,53 +377,73 @@ private fun QuestionCard(
     selectedIndex: Int?,
     onSelect: (Int) -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth()) {
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(question.category, color = AuthColors.AccentBright, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-            Text(
-                "$current/$total",
-                color = AuthColors.TextSecondary,
-                fontWeight = FontWeight.Bold,
-            )
-        }
-        Spacer(Modifier.height(12.dp))
-        Text(
-            question.title,
-            color = AuthColors.TextPrimary,
-            fontWeight = FontWeight.ExtraBold,
-            fontSize = 22.sp,
-            lineHeight = 28.sp,
-        )
-        Spacer(Modifier.height(16.dp))
-        question.options.forEachIndexed { index, option ->
-            AnswerOption(
-                label = option,
-                index = index,
-                correctIndex = question.correctIndex,
-                selectedIndex = selectedIndex,
-                onClick = { onSelect(index) },
-            )
-            Spacer(Modifier.height(10.dp))
-        }
-        if (selectedIndex != null) {
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = if (selectedIndex == question.correctIndex) "Bonne reponse" else "A revoir",
-                color = if (selectedIndex == question.correctIndex) Color(0xFF10B981) else Color(0xFFEF4444),
-                fontWeight = FontWeight.ExtraBold,
-            )
-            if (question.explanation.isNotBlank()) {
-                Spacer(Modifier.height(4.dp))
+    val scheme = MaterialTheme.colorScheme
+    val correct = selectedIndex == question.correctIndex
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(AppDimens.Radius16),
+        color = scheme.surface,
+        border = androidx.compose.foundation.BorderStroke(AppDimens.StrokeWidth, scheme.outlineVariant),
+    ) {
+        Column(Modifier.padding(AppDimens.Space16)) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(
-                    text = question.explanation,
-                    color = AuthColors.TextSecondary,
-                    fontSize = 13.sp,
-                    lineHeight = 18.sp,
+                    text = question.category,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = scheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
                 )
+                Text(
+                    text = "$current/$total",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = scheme.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.height(AppDimens.Space12))
+            Text(
+                text = question.title,
+                style = MaterialTheme.typography.titleLarge,
+                color = scheme.onSurface,
+            )
+            Spacer(Modifier.height(AppDimens.Space16))
+            question.options.forEachIndexed { index, option ->
+                AnswerOption(
+                    label = option,
+                    index = index,
+                    correctIndex = question.correctIndex,
+                    selectedIndex = selectedIndex,
+                    onClick = { onSelect(index) },
+                )
+                if (index != question.options.lastIndex) Spacer(Modifier.height(AppDimens.Space8))
+            }
+            if (selectedIndex != null) {
+                Spacer(Modifier.height(AppDimens.Space12))
+                Surface(
+                    shape = RoundedCornerShape(AppDimens.Radius12),
+                    color = if (correct) scheme.tertiaryContainer else scheme.errorContainer,
+                ) {
+                    Column(Modifier.padding(AppDimens.Space12)) {
+                        Text(
+                            text = if (correct) "Bonne réponse" else "À revoir",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = if (correct) scheme.onTertiaryContainer else scheme.onErrorContainer,
+                        )
+                        if (question.explanation.isNotBlank()) {
+                            Spacer(Modifier.height(AppDimens.Space4))
+                            Text(
+                                text = question.explanation,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (correct) scheme.onTertiaryContainer else scheme.onErrorContainer,
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -321,40 +457,173 @@ private fun AnswerOption(
     selectedIndex: Int?,
     onClick: () -> Unit,
 ) {
+    val scheme = MaterialTheme.colorScheme
     val wasSelected = selectedIndex == index
     val hasAnswer = selectedIndex != null
-    val color = when {
-        hasAnswer && index == correctIndex -> Color(0xFF10B981)
-        wasSelected -> Color(0xFFEF4444)
-        else -> Color(0xFFF8FAFC)
+    val isCorrect = hasAnswer && index == correctIndex
+    val container = when {
+        isCorrect -> scheme.tertiaryContainer
+        wasSelected -> scheme.errorContainer
+        else -> scheme.surface
     }
-    val contentColor = when {
-        hasAnswer && index == correctIndex -> Color.White
-        wasSelected -> Color.White
-        else -> AuthColors.TextPrimary
+    val content = when {
+        isCorrect -> scheme.onTertiaryContainer
+        wasSelected -> scheme.onErrorContainer
+        else -> scheme.onSurface
     }
-
+    val border = when {
+        isCorrect -> scheme.tertiary
+        wasSelected -> scheme.error
+        else -> scheme.outlineVariant
+    }
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(color)
+            .clip(RoundedCornerShape(AppDimens.Radius12))
+            .background(container)
+            .border(AppDimens.StrokeWidth, border, RoundedCornerShape(AppDimens.Radius12))
             .clickable(enabled = !hasAnswer, onClick = onClick)
-            .padding(14.dp),
+            .padding(horizontal = AppDimens.Space12, vertical = AppDimens.Space12),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             Modifier
-                .size(30.dp)
-                .clip(RoundedCornerShape(50))
-                .background(
-                    if (hasAnswer) Color.White.copy(alpha = 0.2f) else AuthColors.AccentBright.copy(alpha = 0.12f)
-                ),
+                .size(32.dp)
+                .clip(CircleShape)
+                .background(if (hasAnswer) content.copy(alpha = 0.12f) else scheme.primaryContainer),
             contentAlignment = Alignment.Center,
         ) {
-            Text(('A' + index).toString(), color = contentColor, fontWeight = FontWeight.Bold)
+            Text(
+                text = ('A' + index).toString(),
+                style = MaterialTheme.typography.labelLarge,
+                color = content,
+            )
         }
-        Spacer(Modifier.size(12.dp))
-        Text(label, color = contentColor, fontWeight = FontWeight.SemiBold, lineHeight = 18.sp)
+        Spacer(Modifier.size(AppDimens.Space12))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyLarge,
+            color = content,
+            modifier = Modifier.weight(1f),
+        )
     }
 }
+
+@Composable
+private fun PlayMessage(
+    message: String,
+    action: String,
+    onAction: () -> Unit,
+    onBack: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Column(
+        Modifier
+            .fillMaxSize()
+            .padding(AppDimens.ScreenHorizontal),
+    ) {
+        FilledTonalIconButton(
+            onClick = onBack,
+            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                containerColor = scheme.primaryContainer,
+                contentColor = scheme.onPrimaryContainer,
+            ),
+        ) {
+            Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Retour")
+        }
+        Spacer(Modifier.height(AppDimens.Space16))
+        Text(message, style = MaterialTheme.typography.bodyLarge, color = scheme.onSurface)
+        Spacer(Modifier.height(AppDimens.Space16))
+        Button(
+            onClick = onAction,
+            modifier = Modifier.fillMaxWidth().height(AppDimens.FieldHeight),
+            shape = RoundedCornerShape(AppDimens.Radius12),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = scheme.primary,
+                contentColor = scheme.onPrimary,
+            ),
+        ) {
+            Text(action, style = MaterialTheme.typography.labelLarge)
+        }
+    }
+}
+
+@Composable
+@Preview(showBackground = true, name = "Quiz en cours")
+private fun QuizPlayPreview() {
+    LawAppPreview {
+        QuizPlaySession(
+            title = "Quiz droit civil",
+            level = previewLevel(),
+            question = previewLevel().questions[1],
+            questionIndex = 1,
+            selectedIndex = 0,
+            score = 0,
+            progress = 0.5f,
+            statusMessage = null,
+            openUntil = 1,
+            answered = { it == 0 },
+            isFirst = false,
+            primaryLabel = "Question suivante",
+            primaryEnabled = true,
+            onBack = {},
+            onSelect = {},
+            onPrevious = {},
+            onJump = {},
+            onPrimary = {},
+            scrollVertical = rememberScrollState(),
+        )
+    }
+}
+
+@Composable
+@Preview(showBackground = true, name = "Quiz en cours sombre")
+private fun QuizPlayPreviewDark() {
+    LawAppPreview(dark = true) {
+        QuizPlaySession(
+            title = "Quiz droit civil",
+            level = previewLevel(),
+            question = previewLevel().questions[0],
+            questionIndex = 0,
+            selectedIndex = null,
+            score = 0,
+            progress = 0f,
+            statusMessage = null,
+            openUntil = 0,
+            answered = { false },
+            isFirst = true,
+            primaryLabel = "Question suivante",
+            primaryEnabled = false,
+            onBack = {},
+            onSelect = {},
+            onPrevious = {},
+            onJump = {},
+            onPrimary = {},
+            scrollVertical = rememberScrollState(),
+        )
+    }
+}
+
+private fun previewLevel() = QuizPlayLevel(
+    id = 1,
+    title = "Niveau 1",
+    levelOrder = 1,
+    questions = listOf(
+        QuizQuestion(
+            id = 1,
+            title = "Quel article pose le principe de la liberté contractuelle ?",
+            category = "Droit civil",
+            options = listOf("Article 1102", "Article 1240", "Article 6"),
+            correctIndex = 0,
+            explanation = "L’article 1102 du Code civil consacre la liberté contractuelle.",
+        ),
+        QuizQuestion(
+            id = 2,
+            title = "La responsabilité civile suppose une faute, un dommage et un lien de causalité.",
+            category = "Droit civil",
+            options = listOf("Vrai", "Faux"),
+            correctIndex = 0,
+            explanation = "Ce sont les trois conditions classiques de la responsabilité civile.",
+        ),
+    ),
+)
