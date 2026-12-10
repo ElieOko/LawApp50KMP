@@ -2,27 +2,37 @@ package emy.partners.lawapp.presentation.pages.session
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -36,17 +46,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import emy.partners.lawapp.LockSystemBack
 import emy.partners.lawapp.data.remote.evaluation.EvaluationAnswerInput
 import emy.partners.lawapp.data.remote.evaluation.EvaluationAttemptProgress
 import emy.partners.lawapp.data.remote.evaluation.EvaluationOptionAnswerStore
 import emy.partners.lawapp.data.remote.evaluation.EvaluationQuestionKind
 import emy.partners.lawapp.data.remote.evaluation.EvaluationRepository
+import emy.partners.lawapp.data.remote.evaluation.EvaluationTakeOption
 import emy.partners.lawapp.data.remote.evaluation.EvaluationTakeQuestion
 import emy.partners.lawapp.data.remote.evaluation.EvaluationTakeSheet
 import emy.partners.lawapp.data.remote.evaluation.EvaluationTextAnswerStore
@@ -55,18 +64,11 @@ import emy.partners.lawapp.data.remote.evaluation.nowEpochMs
 import emy.partners.lawapp.data.remote.evaluation.remainingSeconds
 import emy.partners.lawapp.data.remote.evaluation.resolveCompteurMinutes
 import kotlinx.coroutines.delay
-import emy.partners.lawapp.presentation.pages.auth.AuthColors
-import emy.partners.lawapp.presentation.pages.auth.AuthFormPanel
 import emy.partners.lawapp.presentation.pages.auth.AuthLoadingDialog
 import emy.partners.lawapp.presentation.pages.auth.AuthMessageDialog
-import emy.partners.lawapp.presentation.pages.auth.AuthPrimaryButton
-import emy.partners.lawapp.presentation.settings.LocalAppUiController
-import emy.partners.lawapp.presentation.themes.BlueDark
-import emy.partners.lawapp.presentation.themes.BlueDarkEffect
+import emy.partners.lawapp.presentation.ui.AppDimens
+import emy.partners.lawapp.presentation.ui.LawAppPreview
 import kotlinx.coroutines.launch
-
-private val PageBgLight = Color(0xFFE8EEF7)
-private val PageBgDark = Color(0xFF0B1220)
 
 @Composable
 fun EvaluationTakePage(
@@ -76,8 +78,7 @@ fun EvaluationTakePage(
     onSubmitted: () -> Unit = {},
     scrollVertical: ScrollState = rememberScrollState(),
 ) {
-    val ui = LocalAppUiController.current
-    val pageBg = if (ui.settings.darkMode) PageBgDark else PageBgLight
+    val scheme = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
     var sheet by remember { mutableStateOf<EvaluationTakeSheet?>(null) }
     var isLoading by remember { mutableStateOf(true) }
@@ -147,8 +148,8 @@ fun EvaluationTakePage(
         if (timedOut && answers.isEmpty()) {
             EvaluationRepository.clearAttempt(currentSheet.id)
             allowExitAfterResult = true
-            resultTitle = "Temps ecoule"
-            resultMessage = "Le chrono est termine. Aucune reponse n'a pu etre envoyee."
+            resultTitle = "Temps écoulé"
+            resultMessage = "Le chrono est terminé. Aucune réponse n’a pu être envoyée."
             return
         }
         isSubmitting = true
@@ -156,9 +157,9 @@ fun EvaluationTakePage(
             EvaluationRepository.submitAnswers(currentSheet.id, answers)
                 .onSuccess { result ->
                     allowExitAfterResult = true
-                    resultTitle = if (timedOut) "Temps ecoule" else "Evaluation soumise"
+                    resultTitle = if (timedOut) "Temps écoulé" else "Évaluation soumise"
                     resultMessage = if (timedOut) {
-                        "Le chrono est termine. Tes reponses ont ete envoyees."
+                        "Le chrono est terminé. Tes réponses ont été envoyées."
                     } else {
                         result.message
                     }
@@ -175,9 +176,9 @@ fun EvaluationTakePage(
                         EvaluationRepository.clearAttempt(currentSheet.id)
                         allowExitAfterResult = true
                     }
-                    resultTitle = if (timedOut) "Temps ecoule" else "Soumission impossible"
+                    resultTitle = if (timedOut) "Temps écoulé" else "Soumission impossible"
                     resultMessage = message.ifBlank {
-                        if (timedOut) "Le chrono est termine." else "La soumission a echoue"
+                        if (timedOut) "Le chrono est terminé." else "La soumission a échoué"
                     }
                 }
             isSubmitting = false
@@ -216,7 +217,7 @@ fun EvaluationTakePage(
                 }
             }
             .onFailure {
-                errorMessage = it.message ?: "Impossible d'ouvrir cette evaluation"
+                errorMessage = it.message ?: "Impossible d’ouvrir cette évaluation"
             }
         isLoading = false
     }
@@ -246,127 +247,99 @@ fun EvaluationTakePage(
         submitEvaluation(currentSheet, timedOut = true)
     }
 
+    val loaded = sheet
     Column(
         modifier
             .fillMaxSize()
-            .background(pageBg)
-            .statusBarsPadding()
-            .verticalScroll(scrollVertical)
-            .padding(horizontal = 14.dp)
-            .padding(top = 8.dp, bottom = 32.dp)
+            .background(scheme.background)
+            .statusBarsPadding(),
     ) {
-        if (errorMessage != null) {
-            Text(
-                text = "< Quitter",
-                color = AuthColors.TextPrimary,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(30.dp))
-                    .background(Color.White)
-                    .clickable(onClick = onExitAllowed)
-                    .padding(horizontal = 14.dp, vertical = 9.dp)
-            )
-            Spacer(Modifier.height(14.dp))
-        }
-
         when {
             isLoading -> {
-                Box(Modifier.fillMaxWidth().height(220.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = AuthColors.AccentBright)
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = scheme.primary)
                 }
             }
             errorMessage != null -> {
-                AuthFormPanel {
-                    Text(errorMessage.orEmpty(), color = AuthColors.TextPrimary, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(12.dp))
-                    AuthPrimaryButton(text = "Quitter", onClick = onExitAllowed)
-                }
+                TakeMessage(
+                    message = errorMessage.orEmpty(),
+                    action = "Quitter",
+                    onAction = onExitAllowed,
+                )
             }
-            sheet == null || sheet!!.questions.isEmpty() -> {
-                AuthFormPanel {
-                    Text("Cette evaluation n'a pas encore de questions.", color = AuthColors.TextPrimary)
-                    Spacer(Modifier.height(12.dp))
-                    AuthPrimaryButton(text = "Quitter", onClick = onExitAllowed)
-                }
+            loaded == null || loaded.questions.isEmpty() -> {
+                TakeMessage(
+                    message = "Cette évaluation n’a pas encore de questions.",
+                    action = "Quitter",
+                    onAction = onExitAllowed,
+                )
             }
             else -> {
-                val currentSheet = sheet!!
-                val question = currentSheet.questions[currentIndex.intValue.coerceIn(0, currentSheet.questions.lastIndex)]
-                val answeredCount = currentSheet.questions.count { item ->
+                val questionIndex = currentIndex.intValue.coerceIn(0, loaded.questions.lastIndex)
+                val question = loaded.questions[questionIndex]
+                val answeredCount = loaded.questions.count { item ->
                     when (item.kind) {
                         EvaluationQuestionKind.Option -> selectedOptions.containsKey(item.id)
                         else -> !textAnswers[item.id].isNullOrBlank()
                     }
                 }
-                val progress = (answeredCount.toFloat() / currentSheet.questions.size).coerceIn(0f, 1f)
-                val isLast = currentIndex.intValue == currentSheet.questions.lastIndex
-                val isFirst = currentIndex.intValue == 0
+                val progress = (answeredCount.toFloat() / loaded.questions.size).coerceIn(0f, 1f)
+                val isLast = questionIndex == loaded.questions.lastIndex
                 val canAdvance = when (question.kind) {
                     EvaluationQuestionKind.Option -> selectedOptions.containsKey(question.id)
                     else -> !textAnswers[question.id].isNullOrBlank()
                 }
-
-                EvaluationTakeHeader(
-                    title = currentSheet.title,
-                    answered = answeredCount,
-                    total = currentSheet.questions.size,
+                EvaluationTakeSession(
+                    sheet = loaded,
+                    question = question,
+                    questionIndex = questionIndex,
+                    answeredCount = answeredCount,
                     progress = progress,
-                    compteurMinutes = currentSheet.compteurMinutes,
                     secondsLeft = secondsLeft,
                     expired = timeExpired,
+                    selectedOptionId = selectedOptions[question.id],
+                    textValue = textAnswers[question.id].orEmpty(),
+                    isAnswered = { item ->
+                        when (item.kind) {
+                            EvaluationQuestionKind.Option -> selectedOptions.containsKey(item.id)
+                            else -> !textAnswers[item.id].isNullOrBlank()
+                        }
+                    },
+                    locked = isSubmitting || timeExpired,
+                    primaryEnabled = canAdvance && !isSubmitting && !timeExpired,
+                    primaryLabel = if (isLast) "Soumettre l’évaluation" else "Question suivante",
+                    onSelectOption = { optionId ->
+                        if (!timeExpired) {
+                            selectedOptions[question.id] = optionId
+                            persistProgress(loaded)
+                        }
+                    },
+                    onTextChange = { value ->
+                        if (!timeExpired) {
+                            textAnswers[question.id] = value
+                            persistProgress(loaded)
+                        }
+                    },
+                    onPrevious = {
+                        currentIndex.intValue = questionIndex - 1
+                        persistProgress(loaded)
+                    },
+                    onJump = { index ->
+                        if (!timeExpired) {
+                            currentIndex.intValue = index
+                            persistProgress(loaded)
+                        }
+                    },
+                    onPrimary = {
+                        if (!isLast) {
+                            currentIndex.intValue = questionIndex + 1
+                            persistProgress(loaded)
+                        } else {
+                            submitEvaluation(loaded, timedOut = false)
+                        }
+                    },
+                    scrollVertical = scrollVertical,
                 )
-                Spacer(Modifier.height(14.dp))
-                AuthFormPanel {
-                    TakeQuestionCard(
-                        question = question,
-                        current = currentIndex.intValue + 1,
-                        total = currentSheet.questions.size,
-                        selectedOptionId = selectedOptions[question.id],
-                        textValue = textAnswers[question.id].orEmpty(),
-                        onSelectOption = { optionId ->
-                            if (!timeExpired) {
-                                selectedOptions[question.id] = optionId
-                                persistProgress(currentSheet)
-                            }
-                        },
-                        onTextChange = { value ->
-                            if (!timeExpired) {
-                                textAnswers[question.id] = value
-                                persistProgress(currentSheet)
-                            }
-                        },
-                    )
-                    Spacer(Modifier.height(14.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        if (!isFirst) {
-                            OutlinedButton(
-                                onClick = {
-                                    currentIndex.intValue -= 1
-                                    persistProgress(currentSheet)
-                                },
-                                enabled = !isSubmitting && !timeExpired,
-                                modifier = Modifier.weight(1f).height(52.dp),
-                                shape = RoundedCornerShape(18.dp),
-                            ) {
-                                Text("Precedente", fontWeight = FontWeight.Bold)
-                            }
-                        }
-                        Box(Modifier.weight(1.4f)) {
-                            AuthPrimaryButton(
-                                text = if (isLast) "Soumettre l'evaluation" else "Question suivante",
-                                enabled = canAdvance && !isSubmitting && !timeExpired,
-                                onClick = {
-                                    if (!isLast) {
-                                        currentIndex.intValue += 1
-                                        persistProgress(currentSheet)
-                                        return@AuthPrimaryButton
-                                    }
-                                    submitEvaluation(currentSheet, timedOut = false)
-                                },
-                            )
-                        }
-                    }
-                }
             }
         }
     }
@@ -388,72 +361,163 @@ fun EvaluationTakePage(
 }
 
 @Composable
-private fun EvaluationTakeHeader(
-    title: String,
-    answered: Int,
-    total: Int,
+private fun EvaluationTakeSession(
+    sheet: EvaluationTakeSheet,
+    question: EvaluationTakeQuestion,
+    questionIndex: Int,
+    answeredCount: Int,
     progress: Float,
-    compteurMinutes: Long,
     secondsLeft: Long,
     expired: Boolean,
+    selectedOptionId: Long?,
+    textValue: String,
+    isAnswered: (EvaluationTakeQuestion) -> Boolean,
+    locked: Boolean,
+    primaryEnabled: Boolean,
+    primaryLabel: String,
+    onSelectOption: (Long) -> Unit,
+    onTextChange: (String) -> Unit,
+    onPrevious: () -> Unit,
+    onJump: (Int) -> Unit,
+    onPrimary: () -> Unit,
+    scrollVertical: ScrollState,
 ) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(28.dp))
-            .background(
-                Brush.linearGradient(
-                    listOf(
-                        BlueDark.copy(alpha = 0.96f),
-                        Color(0xFF2563EB).copy(alpha = 0.9f),
-                        BlueDarkEffect.copy(alpha = 0.94f),
-                    )
-                )
-            )
-            .padding(18.dp)
-    ) {
+    val scheme = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxSize()) {
         Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Top,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = AppDimens.ScreenHorizontal, vertical = AppDimens.Space8),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(Modifier.weight(1f)) {
-                Text("Evaluation verrouillee", color = Color.White.copy(alpha = 0.75f), fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                Text(title, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+            Column(Modifier.weight(1f).padding(end = AppDimens.Space12)) {
+                Text(
+                    text = sheet.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = scheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = "$answeredCount/${sheet.questions.size} réponses",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant,
+                )
             }
             ChronoBadge(
-                compteurMinutes = compteurMinutes,
+                compteurMinutes = sheet.compteurMinutes,
                 secondsLeft = secondsLeft,
                 expired = expired,
             )
         }
-        Spacer(Modifier.height(8.dp))
-        Text(
-            if (compteurMinutes > 0L) {
-                "Menus et navigation desactives. Le compteur de ${compteurMinutes.toInt()} min continue meme si tu quittes l'ecran."
-            } else {
-                "Menus et navigation desactives jusqu'a la soumission. Ta progression est enregistree a chaque reponse."
-            },
-            color = Color.White.copy(alpha = 0.78f),
-            fontSize = 13.sp,
-            lineHeight = 18.sp,
-        )
-        Spacer(Modifier.height(16.dp))
+        if (sheet.compteurMinutes > 0L) {
+            Text(
+                text = "Le temps continue même si vous quittez cet écran.",
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = AppDimens.ScreenHorizontal),
+            )
+        }
         LinearProgressIndicator(
             progress = { progress },
             modifier = Modifier
                 .fillMaxWidth()
-                .height(9.dp)
-                .clip(RoundedCornerShape(40.dp)),
-            color = Color.White,
-            trackColor = Color.White.copy(alpha = 0.18f),
+                .padding(horizontal = AppDimens.ScreenHorizontal, vertical = AppDimens.Space8)
+                .height(AppDimens.ProgressHeight)
+                .clip(RoundedCornerShape(AppDimens.Radius12)),
+            color = scheme.primary,
+            trackColor = scheme.surfaceVariant,
         )
-        Spacer(Modifier.height(12.dp))
-        Text(
-            "$answered/$total reponse(s) conservees",
-            color = Color.White.copy(alpha = 0.8f),
-            fontWeight = FontWeight.Bold,
-        )
+        LazyRow(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = AppDimens.ScreenHorizontal, vertical = AppDimens.Space4),
+            horizontalArrangement = Arrangement.spacedBy(AppDimens.Space8),
+        ) {
+            items(sheet.questions.size) { index ->
+                val isCurrent = index == questionIndex
+                val answered = sheet.questions.getOrNull(index)?.let(isAnswered) == true
+                val container = when {
+                    isCurrent -> scheme.primary
+                    answered -> scheme.primaryContainer
+                    else -> scheme.surface
+                }
+                val content = when {
+                    isCurrent -> scheme.onPrimary
+                    answered -> scheme.onPrimaryContainer
+                    else -> scheme.onSurfaceVariant
+                }
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(container)
+                        .border(
+                            AppDimens.StrokeWidth,
+                            if (isCurrent) scheme.primary else scheme.outlineVariant,
+                            CircleShape,
+                        )
+                        .clickable(enabled = !locked) { onJump(index) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "${index + 1}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = content,
+                    )
+                }
+            }
+        }
+        Column(
+            Modifier
+                .weight(1f)
+                .verticalScroll(scrollVertical)
+                .padding(horizontal = AppDimens.ScreenHorizontal)
+                .padding(top = AppDimens.Space8, bottom = AppDimens.Space16),
+        ) {
+            TakeQuestionCard(
+                question = question,
+                current = questionIndex + 1,
+                total = sheet.questions.size,
+                selectedOptionId = selectedOptionId,
+                textValue = textValue,
+                enabled = !locked,
+                onSelectOption = onSelectOption,
+                onTextChange = onTextChange,
+            )
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = AppDimens.ScreenHorizontal)
+                .padding(top = AppDimens.Space8, bottom = AppDimens.Space12),
+            horizontalArrangement = Arrangement.spacedBy(AppDimens.Space8),
+        ) {
+            if (questionIndex > 0) {
+                OutlinedButton(
+                    onClick = onPrevious,
+                    enabled = !locked,
+                    modifier = Modifier.weight(1f).height(AppDimens.FieldHeight),
+                    shape = RoundedCornerShape(AppDimens.Radius12),
+                ) {
+                    Text("Précédente", style = MaterialTheme.typography.labelLarge)
+                }
+            }
+            Button(
+                onClick = onPrimary,
+                enabled = primaryEnabled,
+                modifier = Modifier.weight(1.4f).height(AppDimens.FieldHeight),
+                shape = RoundedCornerShape(AppDimens.Radius12),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = scheme.primary,
+                    contentColor = scheme.onPrimary,
+                    disabledContainerColor = scheme.primary.copy(alpha = 0.38f),
+                    disabledContentColor = scheme.onPrimary,
+                ),
+            ) {
+                Text(primaryLabel, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
     }
 }
 
@@ -463,6 +527,7 @@ private fun ChronoBadge(
     secondsLeft: Long,
     expired: Boolean,
 ) {
+    val scheme = MaterialTheme.colorScheme
     val urgent = expired || (secondsLeft in 0L..59L)
     val label = when {
         compteurMinutes <= 0L -> "Sans limite"
@@ -470,18 +535,26 @@ private fun ChronoBadge(
         secondsLeft < 0L -> formatCountdown(compteurMinutes * 60L)
         else -> formatCountdown(secondsLeft)
     }
+    val timed = compteurMinutes > 0L
     Column(
         modifier = Modifier
-            .clip(RoundedCornerShape(18.dp))
-            .background(if (urgent && compteurMinutes > 0L) Color(0xFFEF4444) else Color.White.copy(alpha = 0.16f))
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .clip(RoundedCornerShape(AppDimens.Radius12))
+            .background(
+                if (urgent && timed) scheme.errorContainer else scheme.primaryContainer,
+            )
+            .padding(horizontal = AppDimens.Space12, vertical = AppDimens.Space8),
         horizontalAlignment = Alignment.End,
     ) {
-        Text("Chrono", color = Color.White.copy(alpha = 0.75f), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-        Text(label, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
-        if (compteurMinutes > 0L) {
-            Text("${compteurMinutes.toInt()} min", color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp)
-        }
+        Text(
+            text = "Chrono",
+            style = MaterialTheme.typography.labelSmall,
+            color = if (urgent && timed) scheme.onErrorContainer else scheme.onPrimaryContainer,
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.titleLarge,
+            color = if (urgent && timed) scheme.onErrorContainer else scheme.onPrimaryContainer,
+        )
     }
 }
 
@@ -492,95 +565,230 @@ private fun TakeQuestionCard(
     total: Int,
     selectedOptionId: Long?,
     textValue: String,
+    enabled: Boolean,
     onSelectOption: (Long) -> Unit,
     onTextChange: (String) -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth()) {
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(AppDimens.Radius16),
+        color = scheme.surface,
+        border = androidx.compose.foundation.BorderStroke(AppDimens.StrokeWidth, scheme.outlineVariant),
+    ) {
+        Column(Modifier.padding(AppDimens.Space16)) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = when (question.kind) {
+                        EvaluationQuestionKind.Option -> "QCM"
+                        EvaluationQuestionKind.Open -> "Question ouverte"
+                        EvaluationQuestionKind.CaseStudy -> "Cas pratique"
+                    },
+                    style = MaterialTheme.typography.labelLarge,
+                    color = scheme.primary,
+                )
+                Text(
+                    text = "$current/$total",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = scheme.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.height(AppDimens.Space12))
             Text(
-                text = when (question.kind) {
-                    EvaluationQuestionKind.Option -> "QCM"
-                    EvaluationQuestionKind.Open -> "Question ouverte"
-                    EvaluationQuestionKind.CaseStudy -> "Cas pratique"
-                },
-                color = AuthColors.AccentBright,
-                fontWeight = FontWeight.Bold,
-                fontSize = 13.sp,
+                text = question.title,
+                style = MaterialTheme.typography.titleLarge,
+                color = scheme.onSurface,
             )
-            Text("$current/$total", color = AuthColors.TextSecondary, fontWeight = FontWeight.Bold)
-        }
-        Spacer(Modifier.height(12.dp))
-        Text(
-            question.title,
-            color = AuthColors.TextPrimary,
-            fontWeight = FontWeight.ExtraBold,
-            fontSize = 22.sp,
-            lineHeight = 28.sp,
-        )
-        if (!question.prompt.isNullOrBlank()) {
-            Spacer(Modifier.height(8.dp))
-            Text(question.prompt, color = AuthColors.TextSecondary, fontSize = 13.sp, lineHeight = 18.sp)
-        }
-        Spacer(Modifier.height(16.dp))
-        when (question.kind) {
-            EvaluationQuestionKind.Option -> {
-                question.options.forEachIndexed { index, option ->
-                    val selected = selectedOptionId == option.id
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(if (selected) AuthColors.AccentBright else Color(0xFFF8FAFC))
-                            .clickable { onSelectOption(option.id) }
-                            .padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(
+            if (!question.prompt.isNullOrBlank()) {
+                Spacer(Modifier.height(AppDimens.Space8))
+                Text(
+                    text = question.prompt,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = scheme.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.height(AppDimens.Space16))
+            when (question.kind) {
+                EvaluationQuestionKind.Option -> {
+                    question.options.forEachIndexed { index, option ->
+                        val selected = selectedOptionId == option.id
+                        Row(
                             Modifier
-                                .size(30.dp)
-                                .clip(RoundedCornerShape(50))
-                                .background(
-                                    if (selected) Color.White.copy(alpha = 0.2f)
-                                    else AuthColors.AccentBright.copy(alpha = 0.12f)
-                                ),
-                            contentAlignment = Alignment.Center,
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(AppDimens.Radius12))
+                                .background(if (selected) scheme.primaryContainer else scheme.surface)
+                                .border(
+                                    AppDimens.StrokeWidth,
+                                    if (selected) scheme.primary else scheme.outlineVariant,
+                                    RoundedCornerShape(AppDimens.Radius12),
+                                )
+                                .clickable(enabled = enabled) { onSelectOption(option.id) }
+                                .padding(horizontal = AppDimens.Space12, vertical = AppDimens.Space12),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
+                            Box(
+                                Modifier
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .background(if (selected) scheme.primary else scheme.surfaceVariant),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = ('A' + index).toString(),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = if (selected) scheme.onPrimary else scheme.onSurface,
+                                )
+                            }
+                            Spacer(Modifier.size(AppDimens.Space12))
                             Text(
-                                ('A' + index).toString(),
-                                color = if (selected) Color.White else AuthColors.TextPrimary,
-                                fontWeight = FontWeight.Bold,
+                                text = option.label,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = if (selected) scheme.onPrimaryContainer else scheme.onSurface,
+                                modifier = Modifier.weight(1f),
                             )
                         }
-                        Spacer(Modifier.size(12.dp))
-                        Text(
-                            option.label,
-                            color = if (selected) Color.White else AuthColors.TextPrimary,
-                            fontWeight = FontWeight.SemiBold,
-                            lineHeight = 18.sp,
-                        )
+                        if (index != question.options.lastIndex) Spacer(Modifier.height(AppDimens.Space8))
                     }
-                    Spacer(Modifier.height(10.dp))
                 }
-            }
-            else -> {
-                OutlinedTextField(
-                    value = textValue,
-                    onValueChange = onTextChange,
-                    placeholder = { Text("Ta reponse") },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 120.dp),
-                    shape = RoundedCornerShape(18.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        unfocusedBorderColor = Color.Black.copy(0.2f),
-                        focusedBorderColor = Color(0xFF2563EB).copy(alpha = 0.7f),
-                    ),
-                )
+                else -> {
+                    OutlinedTextField(
+                        value = textValue,
+                        onValueChange = onTextChange,
+                        enabled = enabled,
+                        placeholder = { Text("Votre réponse") },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 140.dp),
+                        shape = RoundedCornerShape(AppDimens.Radius12),
+                        textStyle = MaterialTheme.typography.bodyLarge,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = scheme.primary,
+                            unfocusedBorderColor = scheme.outline,
+                            cursorColor = scheme.primary,
+                            focusedTextColor = scheme.onSurface,
+                            unfocusedTextColor = scheme.onSurface,
+                            focusedPlaceholderColor = scheme.onSurfaceVariant,
+                            unfocusedPlaceholderColor = scheme.onSurfaceVariant,
+                        ),
+                    )
+                }
             }
         }
     }
 }
+
+@Composable
+private fun TakeMessage(
+    message: String,
+    action: String,
+    onAction: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Column(
+        Modifier
+            .fillMaxSize()
+            .padding(AppDimens.ScreenHorizontal),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(message, style = MaterialTheme.typography.bodyLarge, color = scheme.onSurface)
+        Spacer(Modifier.height(AppDimens.Space16))
+        Button(
+            onClick = onAction,
+            modifier = Modifier.fillMaxWidth().height(AppDimens.FieldHeight),
+            shape = RoundedCornerShape(AppDimens.Radius12),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = scheme.primary,
+                contentColor = scheme.onPrimary,
+            ),
+        ) {
+            Text(action, style = MaterialTheme.typography.labelLarge)
+        }
+    }
+}
+
+@Composable
+@Preview(showBackground = true, name = "Évaluation en cours")
+private fun EvaluationTakePreview() {
+    LawAppPreview {
+        EvaluationTakeSession(
+            sheet = previewSheet(),
+            question = previewSheet().questions[0],
+            questionIndex = 0,
+            answeredCount = 1,
+            progress = 0.5f,
+            secondsLeft = 12 * 60L + 30,
+            expired = false,
+            selectedOptionId = 11L,
+            textValue = "",
+            isAnswered = { it.id == 1L },
+            locked = false,
+            primaryEnabled = true,
+            primaryLabel = "Question suivante",
+            onSelectOption = {},
+            onTextChange = {},
+            onPrevious = {},
+            onJump = {},
+            onPrimary = {},
+            scrollVertical = rememberScrollState(),
+        )
+    }
+}
+
+@Composable
+@Preview(showBackground = true, name = "Évaluation en cours sombre")
+private fun EvaluationTakePreviewDark() {
+    LawAppPreview(dark = true) {
+        EvaluationTakeSession(
+            sheet = previewSheet(),
+            question = previewSheet().questions[1],
+            questionIndex = 1,
+            answeredCount = 1,
+            progress = 0.5f,
+            secondsLeft = 45,
+            expired = false,
+            selectedOptionId = null,
+            textValue = "Le contrat est nul pour vice du consentement.",
+            isAnswered = { it.id == 1L },
+            locked = false,
+            primaryEnabled = true,
+            primaryLabel = "Soumettre l’évaluation",
+            onSelectOption = {},
+            onTextChange = {},
+            onPrevious = {},
+            onJump = {},
+            onPrimary = {},
+            scrollVertical = rememberScrollState(),
+        )
+    }
+}
+
+private fun previewSheet() = EvaluationTakeSheet(
+    id = 1,
+    title = "Contrôle de droit des obligations",
+    description = "",
+    startDate = null,
+    endDate = null,
+    compteurMinutes = 30,
+    questions = listOf(
+        EvaluationTakeQuestion(
+            id = 1,
+            title = "La force obligatoire du contrat est prévue par quel article ?",
+            point = 1.0,
+            kind = EvaluationQuestionKind.Option,
+            options = listOf(
+                EvaluationTakeOption(11, "Article 1103"),
+                EvaluationTakeOption(12, "Article 1240"),
+            ),
+        ),
+        EvaluationTakeQuestion(
+            id = 2,
+            title = "Qualifiez la nullité d’un contrat conclu sous la violence.",
+            point = 2.0,
+            kind = EvaluationQuestionKind.Open,
+            prompt = "Répondez en quelques lignes.",
+        ),
+    ),
+)
+
