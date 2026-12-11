@@ -56,6 +56,7 @@ import emy.partners.lawapp.presentation.pages.auth.AuthActions
 import emy.partners.lawapp.presentation.pages.auth.AuthRequiredPanel
 import emy.partners.lawapp.presentation.pages.auth.LocalAuthActions
 import emy.partners.lawapp.presentation.pages.auth.LoginPage
+import emy.partners.lawapp.presentation.pages.auth.PrivacyPolicyPage
 import emy.partners.lawapp.presentation.pages.auth.OtpPurpose
 import emy.partners.lawapp.presentation.pages.auth.OtpVerificationPage
 import emy.partners.lawapp.presentation.pages.auth.ResetPasswordPage
@@ -79,7 +80,6 @@ import emy.partners.lawapp.presentation.pages.session.QuizPage
 import emy.partners.lawapp.presentation.pages.session.QuizPlayPage
 import emy.partners.lawapp.presentation.pages.session.SessionHistoryPage
 import emy.partners.lawapp.presentation.pages.settings.LanguageSettingsPage
-import emy.partners.lawapp.presentation.pages.settings.SecurityEngagementPage
 import emy.partners.lawapp.presentation.pages.settings.ThemeSettingsPage
 import emy.partners.lawapp.presentation.settings.AppUiController
 import emy.partners.lawapp.presentation.settings.LocalAppUiController
@@ -574,7 +574,20 @@ private class SecurityEngagementScreen : UniqueLawAppScreen() {
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
         rememberPageScrollState(pageStateKey, topLevelDestinationKind)
-        SecurityEngagementPage(onBack = { navigator.pop() })
+        PrivacyPolicyPage(onBack = { navigator.pop() })
+    }
+}
+
+private class PrivacyPolicyScreen : UniqueLawAppScreen() {
+    override val topLevelDestinationKind: TopLevelDestinationKind = TopLevelDestinationKind.Profile
+    override val pageStateKey: String = "auth/privacy"
+    override val showsAppChrome: Boolean = false
+
+    @Composable
+    override fun Content() {
+        val navigator = LocalNavigator.currentOrThrow
+        rememberPageScrollState(pageStateKey, topLevelDestinationKind)
+        PrivacyPolicyPage(onBack = { navigator.pop() })
     }
 }
 
@@ -614,6 +627,7 @@ private class RegisterScreen : UniqueLawAppScreen() {
             onBack = { navigator.pop() },
             onLoginClick = { navigator.pop() },
             onGoogleClick = { context.returnToTab(TopLevelDestinationKind.Home) },
+            onOpenPrivacyPolicy = { navigator.push(PrivacyPolicyScreen()) },
             onRegisterSuccess = { email ->
                 navigator.replace(
                     OtpVerificationScreen(

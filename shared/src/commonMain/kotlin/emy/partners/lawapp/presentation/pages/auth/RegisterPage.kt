@@ -36,6 +36,7 @@ fun RegisterPage(
     onBack: () -> Unit = {},
     onLoginClick: () -> Unit = {},
     onGoogleClick: () -> Unit = {},
+    onOpenPrivacyPolicy: () -> Unit = {},
     onRegisterSuccess: (email: String) -> Unit = {},
 ) {
     RegisterBuild(
@@ -43,6 +44,7 @@ fun RegisterPage(
         onBack = onBack,
         onLoginClick = onLoginClick,
         onGoogleClick = onGoogleClick,
+        onOpenPrivacyPolicy = onOpenPrivacyPolicy,
         onRegisterSuccess = onRegisterSuccess,
     )
 }
@@ -53,6 +55,7 @@ fun RegisterBuild(
     onBack: () -> Unit = {},
     onLoginClick: () -> Unit = {},
     onGoogleClick: () -> Unit = {},
+    onOpenPrivacyPolicy: () -> Unit = {},
     onRegisterSuccess: (email: String) -> Unit = {},
 ) {
     var nom by remember { mutableStateOf("") }
@@ -66,7 +69,6 @@ fun RegisterBuild(
     var gender by remember { mutableStateOf("Masculin") }
     var typeCompte by remember { mutableStateOf("Etudiant") }
     var securityAccepted by remember { mutableStateOf(AccountSecurityConsent.isAccepted()) }
-    var securityDetailsOpen by remember { mutableStateOf(false) }
     var isLoading by remember { mutableStateOf(false) }
     var showGoogle by remember { mutableStateOf(false) }
     var popup by remember { mutableStateOf<RegisterPopup?>(null) }
@@ -100,7 +102,6 @@ fun RegisterBuild(
     ) {
         AuthBrandHeader(
             title = "Inscription",
-            subtitle = "Creez un compte enseignant ou etudiant pour suivre et diffuser des contenus juridiques.",
             onBack = onBack,
         )
         Spacer(Modifier.height(14.dp))
@@ -110,8 +111,8 @@ fun RegisterBuild(
                 onClick = {
                     if (!securityAccepted) {
                         popup = RegisterPopup(
-                            title = "Activite de securite",
-                            message = "Cochez l'engagement de securite du compte avant de continuer avec Google."
+                            title = "Politique de confidentialité",
+                            message = "Acceptez la politique de confidentialité pour continuer avec Google."
                         )
                     } else {
                         showGoogle = true
@@ -176,11 +177,10 @@ fun RegisterBuild(
                 onSelected = { typeCompte = it }
             )
             Spacer(Modifier.height(16.dp))
-            AuthSecurityConsentCard(
+            AuthPrivacyConsentRow(
                 checked = securityAccepted,
                 onCheckedChange = { securityAccepted = it },
-                expanded = securityDetailsOpen,
-                onToggleDetails = { securityDetailsOpen = !securityDetailsOpen },
+                onSeeMore = onOpenPrivacyPolicy,
             )
             Spacer(Modifier.height(16.dp))
             AuthPrimaryButton(
@@ -203,8 +203,8 @@ fun RegisterBuild(
                         }
                         !securityAccepted -> {
                             popup = RegisterPopup(
-                                title = "Activite de securite",
-                                message = "Cochez l'engagement de securite du compte. Il couvre l'hebergement cloud, SaaS et VPS de vos informations."
+                                title = "Politique de confidentialité",
+                                message = "Acceptez la politique de confidentialité pour créer le compte."
                             )
                         }
                         else -> {

@@ -45,29 +45,48 @@ object AccountSecurityConsent {
     }
 }
 
+data class PrivacyPolicySection(
+    val titleFr: String,
+    val titleEn: String,
+    val bodyFr: String,
+    val bodyEn: String,
+)
+
 object AccountSecurityEngagementCopy {
-    const val TitleFr = "Activite de securite du compte"
-    const val TitleEn = "Account security activity"
-    const val CheckboxFr =
-        "J'accepte le suivi de l'activite de securite de mon compte et le traitement de mes informations."
-    const val CheckboxEn =
-        "I accept account security activity tracking and the processing of my information."
-    const val SummaryFr =
-        "Cet engagement est obligatoire pour une premiere experience sure, fluide et prete pour la production."
-    const val SummaryEn =
-        "This commitment is required for a safe, smooth first experience that is ready for production."
-    val DetailsFr = listOf(
-        "LawApp50 enregistre l'activite de securite du compte : connexions, creations de compte, recuperations, preferences et pratiques d'usage.",
-        "Ces informations sont hebergees dans l'ecosysteme LawApp50, y compris sur des serveurs cloud, des services SaaS et des VPS.",
-        "Nous les inscrivons de facon traceable pour proteger le compte, suivre les preferences et eviter les inconvenients d'une premiere utilisation.",
-        "Les donnees restent sous notre responsabilite de traitement : elles servent a la securite, a la continuite du service et a l'efficacite de l'application, pas a un usage opaque.",
-        "Sans cette case cochee, la connexion ou la creation de compte ne peut pas continuer.",
+    const val TitleFr = "Politique de confidentialité"
+    const val TitleEn = "Privacy policy"
+    const val CheckboxFr = "J’accepte la politique de confidentialité."
+    const val CheckboxEn = "I accept the privacy policy."
+    const val SummaryFr = "Vos données servent à créer le compte, sécuriser l’accès et faire fonctionner LawApp50."
+    const val SummaryEn = "Your data is used to create the account, secure access and run LawApp50."
+    const val SeeMoreFr = "Voir plus"
+    const val SeeMoreEn = "See more"
+    val Sections = listOf(
+        PrivacyPolicySection(
+            titleFr = "Données collectées",
+            titleEn = "Data we collect",
+            bodyFr = "LawApp50 enregistre les informations du compte : identité, connexions, récupération, préférences et usage de l’application.",
+            bodyEn = "LawApp50 records account information: identity, sign-ins, recovery, preferences and app usage.",
+        ),
+        PrivacyPolicySection(
+            titleFr = "Hébergement",
+            titleEn = "Hosting",
+            bodyFr = "Ces informations sont hébergées dans l’écosystème LawApp50, y compris sur des serveurs cloud, des services SaaS et des VPS.",
+            bodyEn = "This information is hosted in the LawApp50 ecosystem, including cloud servers, SaaS services and VPS hosts.",
+        ),
+        PrivacyPolicySection(
+            titleFr = "Utilisation",
+            titleEn = "How we use it",
+            bodyFr = "Nous les utilisons pour protéger le compte, assurer la continuité du service et améliorer l’application, pas pour un usage opaque.",
+            bodyEn = "We use it to protect the account, keep the service running and improve the app, not for opaque reuse.",
+        ),
+        PrivacyPolicySection(
+            titleFr = "Votre choix",
+            titleEn = "Your choice",
+            bodyFr = "La création de compte demande d’accepter cette politique. La connexion d’un compte existant n’impose pas de la relire.",
+            bodyEn = "Creating an account requires accepting this policy. Signing in to an existing account does not.",
+        ),
     )
-    val DetailsEn = listOf(
-        "LawApp50 records account security activity: sign-ins, account creation, recovery, preferences and usage practices.",
-        "This information is hosted in the LawApp50 ecosystem, including cloud servers, SaaS services and VPS hosts.",
-        "We keep it traceable to protect the account, follow preferences and avoid friction during first use.",
-        "The data stays under our processing responsibility: it is used for security, service continuity and app efficiency, not for opaque reuse.",
-        "Without this checkbox, sign-in or account creation cannot continue.",
-    )
+    val DetailsFr = Sections.map { it.bodyFr }
+    val DetailsEn = Sections.map { it.bodyEn }
 }
