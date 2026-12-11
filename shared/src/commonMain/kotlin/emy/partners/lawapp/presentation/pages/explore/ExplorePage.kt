@@ -32,6 +32,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,9 +44,14 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
+import coil3.request.crossfade
 import emy.partners.lawapp.data.Constants.blog
-import emy.partners.lawapp.data.remote.contenu.ContenuFeedItem
-import emy.partners.lawapp.data.remote.contenu.ContenuRepository
+import emy.partners.lawapp.data.remote.auth.AuthRepository
+import emy.partners.lawapp.data.remote.document.DocumentRepository
+import emy.partners.lawapp.data.remote.document.LibraryDocument
 import emy.partners.lawapp.domain.models.Blog
 import emy.partners.lawapp.domain.models.ContentDestination
 import emy.partners.lawapp.domain.models.UserGeneratedContent
@@ -75,6 +81,12 @@ import lawapp.shared.generated.resources.explore_see_more_count
 import lawapp.shared.generated.resources.explore_subtitle
 import lawapp.shared.generated.resources.explore_title
 import lawapp.shared.generated.resources.explore_your_posts
+import lawapp.shared.generated.resources.explore_all_types
+import lawapp.shared.generated.resources.explore_document_free
+import lawapp.shared.generated.resources.explore_document_price
+import lawapp.shared.generated.resources.explore_library
+import lawapp.shared.generated.resources.explore_library_count
+import lawapp.shared.generated.resources.explore_login_library
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -84,8 +96,9 @@ fun ExplorePage(
     scrollVertical: ScrollState = rememberScrollState(),
     createdContents: List<UserGeneratedContent> = emptyList(),
     onBlogClick: (Blog) -> Unit = {},
+    onDocumentClick: (LibraryDocument) -> Unit = {},
 ) {
-    ExploreBuild(modifier, scrollVertical, createdContents, onBlogClick)
+    ExploreBuild(modifier, scrollVertical, createdContents, onBlogClick, onDocumentClick)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -95,15 +108,20 @@ fun ExploreBuild(
     scrollVertical: ScrollState = rememberScrollState(),
     createdContents: List<UserGeneratedContent> = emptyList(),
     onBlogClick: (Blog) -> Unit = {},
+    onDocumentClick: (LibraryDocument) -> Unit = {},
 ) {
     val exploreContents = remember(createdContents) {
         createdContents.filter { it.destination == ContentDestination.Explore }
     }
-    var feed by remember { mutableStateOf(ContenuRepository.cachedFeed()) }
+    val documents by DocumentRepository.observeDocuments().collectAsState()
+    val documentTypes by DocumentRepository.observeTypes().collectAsState()
+    var libraryError by remember { mutableStateOf<String?>(null) }
     var refreshing by remember { mutableStateOf(false) }
+    val loggedIn = AuthRepository.currentSession?.accessToken?.isNotBlank() == true
     val scope = rememberCoroutineScope()
     val pullState = rememberPullToRefreshState()
     val topics = remember { defaultExploreTopics() }
+    var selectedTypeId by remember { mutableStateOf(0L) }
     var selectedTopicId by remember { mutableStateOf(0) }
     var query by remember { mutableStateOf("") }
     var expanded by remember { mutableStateOf(false) }
@@ -116,20 +134,31 @@ fun ExploreBuild(
             expanded = expanded,
         )
     }
-    val publications = remember(exploreContents, feed, query) {
+    val visibleDocuments = remember(documents, selectedTypeId, query) {
         val needle = query.trim().lowercase()
-        val remote = feed.filter { item ->
-            needle.isEmpty() ||
-                item.title.lowercase().contains(needle) ||
-                item.description.lowercase().contains(needle) ||
-                item.authorName.lowercase().contains(needle)
+        documents.filter { document ->
+            val typeOk = selectedTypeId == 0L || document.typeDocumentId == selectedTypeId
+            val queryOk = needle.isEmpty() ||
+                document.title.lowercase().contains(needle) ||
+                document.description.lowercase().contains(needle) ||
+                document.typeTitle.lowercase().contains(needle)
+            typeOk && queryOk
         }
-        exploreContents to remote
+    }
+    val featuredDocuments = visibleDocuments.take(6)
+
+    suspend fun reloadLibrary(force: Boolean) {
+        DocumentRepository.loadTypes(force)
+        DocumentRepository.loadDocuments(force)
+            .onSuccess { libraryError = null }
+            .onFailure { cause ->
+                libraryError = cause.message
+            }
     }
 
-    LaunchedEffect(Unit) {
-        if (feed.isEmpty()) {
-            ContenuRepository.loadHomeFeed().onSuccess { feed = it }
+    LaunchedEffect(loggedIn) {
+        if (loggedIn && documents.isEmpty()) {
+            reloadLibrary(force = false)
         }
     }
 
@@ -139,8 +168,7 @@ fun ExploreBuild(
             if (refreshing) return@PullToRefreshBox
             refreshing = true
             scope.launch {
-                ContenuRepository.refreshHomeFeed()
-                    .onSuccess { feed = it }
+                if (loggedIn) reloadLibrary(force = true)
                 refreshing = false
             }
         },
@@ -182,22 +210,50 @@ fun ExploreBuild(
                     .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(AppDimens.Space8),
             ) {
-                topics.forEach { topic ->
+                FilterChip(
+                    selected = selectedTypeId == 0L,
+                    onClick = { selectedTypeId = 0L },
+                    label = { Text(stringResource(Res.string.explore_all_types), style = MaterialTheme.typography.labelLarge) },
+                    shape = RoundedCornerShape(AppDimens.Radius12),
+                    colors = FilterChipDefaults.filterChipColors(),
+                )
+                documentTypes.forEach { type ->
+                    val typeId = type.id ?: return@forEach
                     FilterChip(
-                        selected = topic.id == selectedTopicId,
-                        onClick = {
-                            selectedTopicId = topic.id
-                            expanded = false
-                        },
-                        label = { Text(topic.name, style = MaterialTheme.typography.labelLarge) },
+                        selected = selectedTypeId == typeId,
+                        onClick = { selectedTypeId = typeId },
+                        label = { Text(type.titre.orEmpty(), style = MaterialTheme.typography.labelLarge) },
                         shape = RoundedCornerShape(AppDimens.Radius12),
                         colors = FilterChipDefaults.filterChipColors(),
                     )
                 }
             }
 
-            val (localPosts, remotePosts) = publications
-            if (localPosts.isNotEmpty() || remotePosts.isNotEmpty()) {
+            Spacer(Modifier.height(AppDimens.Space16))
+            Text(
+                text = stringResource(Res.string.explore_library),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Spacer(Modifier.height(AppDimens.Space4))
+            Text(
+                text = when {
+                    !loggedIn -> stringResource(Res.string.explore_login_library)
+                    libraryError != null && visibleDocuments.isEmpty() -> libraryError.orEmpty()
+                    else -> stringResource(Res.string.explore_library_count, visibleDocuments.size)
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (featuredDocuments.isNotEmpty()) {
+                Spacer(Modifier.height(AppDimens.Space12))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(AppDimens.Space12)) {
+                    items(featuredDocuments, key = { "doc-feat-${it.id}" }) { document ->
+                        LibraryDocumentCard(document = document, onClick = { onDocumentClick(document) })
+                    }
+                }
+            }
+            if (exploreContents.isNotEmpty()) {
                 Spacer(Modifier.height(AppDimens.Space16))
                 Text(
                     text = stringResource(Res.string.explore_your_posts),
@@ -209,13 +265,24 @@ fun ExploreBuild(
                     horizontalArrangement = Arrangement.spacedBy(AppDimens.Space8),
                     contentPadding = PaddingValues(end = AppDimens.Space4),
                 ) {
-                    items(localPosts, key = { "local-${it.id}" }) { content ->
+                    items(exploreContents, key = { "local-${it.id}" }) { content ->
                         UserExploreCard(content = content)
                     }
-                    items(remotePosts.take(8), key = { "remote-${it.id}" }) { item ->
-                        RemoteExploreCard(item = item)
-                    }
                 }
+            }
+            if (visibleDocuments.isNotEmpty()) {
+                Spacer(Modifier.height(AppDimens.Space16))
+                visibleDocuments.forEach { document ->
+                    LibraryDocumentRow(document = document, onClick = { onDocumentClick(document) })
+                    Spacer(Modifier.height(AppDimens.Space8))
+                }
+            } else if (loggedIn && libraryError == null) {
+                Spacer(Modifier.height(AppDimens.Space12))
+                EmptyState(
+                    title = stringResource(Res.string.explore_empty_title),
+                    message = stringResource(Res.string.explore_empty_message),
+                    actionLabel = null,
+                )
             }
 
             Spacer(Modifier.height(AppDimens.Space16))
@@ -356,6 +423,119 @@ private fun ExploreListRow(blog: Blog, onClick: () -> Unit) {
 }
 
 @Composable
+private fun LibraryDocumentCard(document: LibraryDocument, onClick: () -> Unit) {
+    AppCard(
+        onClick = onClick,
+        modifier = Modifier.width(AppDimens.DropzoneHeight + AppDimens.Space32),
+        contentPadding = PaddingValues(0.dp),
+    ) {
+        DocumentCover(
+            url = document.backgroundUrl,
+            title = document.title,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(AppDimens.MediaPreviewHeight / 2 + AppDimens.Space16),
+        )
+        Column(Modifier.padding(AppDimens.Space12)) {
+            StatusBadge(text = document.typeTitle, tone = StatusBadgeTone.Info)
+            Spacer(Modifier.height(AppDimens.Space8))
+            Text(
+                text = document.title,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(AppDimens.Space4))
+            Text(
+                text = documentPriceLabel(document),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+    }
+}
+
+@Composable
+private fun LibraryDocumentRow(document: LibraryDocument, onClick: () -> Unit) {
+    AppCard(onClick = onClick) {
+        Row(horizontalArrangement = Arrangement.spacedBy(AppDimens.Space12)) {
+            DocumentCover(
+                url = document.backgroundUrl,
+                title = document.title,
+                modifier = Modifier
+                    .size(AppDimens.AvatarSize)
+                    .clip(RoundedCornerShape(AppDimens.Radius12)),
+            )
+            Column(Modifier.weight(1f)) {
+                Text(
+                    document.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(AppDimens.Space4))
+                Text(
+                    document.description.ifBlank { document.typeTitle },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(AppDimens.Space4))
+                Text(
+                    documentPriceLabel(document),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DocumentCover(url: String?, title: String, modifier: Modifier = Modifier) {
+    if (!url.isNullOrBlank()) {
+        AsyncImage(
+            model = ImageRequest.Builder(LocalPlatformContext.current)
+                .data(url)
+                .crossfade(true)
+                .build(),
+            contentDescription = title,
+            contentScale = ContentScale.Crop,
+            modifier = modifier,
+        )
+    } else {
+        Column(
+            modifier = modifier
+                .background(MaterialTheme.colorScheme.primaryContainer)
+                .padding(AppDimens.Space8),
+            verticalArrangement = Arrangement.Bottom,
+        ) {
+            Text(
+                text = title.take(1).uppercase(),
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+        }
+    }
+}
+
+@Composable
+private fun documentPriceLabel(document: LibraryDocument): String {
+    return if (document.premium && document.price > 0L) {
+        stringResource(
+            Res.string.explore_document_price,
+            document.price.toString(),
+            document.deviseCode.orEmpty().ifBlank { "USD" },
+        )
+    } else {
+        stringResource(Res.string.explore_document_free)
+    }
+}
+
+@Composable
 private fun UserExploreCard(content: UserGeneratedContent) {
     AppCard(modifier = Modifier.width(AppDimens.DropzoneHeight + AppDimens.Space32)) {
         StatusBadge(text = stringResource(Res.string.explore_new), tone = StatusBadgeTone.Info)
@@ -379,34 +559,6 @@ private fun UserExploreCard(content: UserGeneratedContent) {
         Spacer(Modifier.height(AppDimens.Space8))
         Text(
             stringResource(Res.string.explore_by_author, content.author),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-@Composable
-private fun RemoteExploreCard(item: ContenuFeedItem) {
-    AppCard(modifier = Modifier.width(AppDimens.DropzoneHeight + AppDimens.Space32)) {
-        Text(
-            item.title,
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Spacer(Modifier.height(AppDimens.Space4))
-        Text(
-            item.description,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 3,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.heightIn(max = AppDimens.AvatarSize),
-        )
-        Spacer(Modifier.height(AppDimens.Space8))
-        Text(
-            stringResource(Res.string.explore_by_author, item.authorName),
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

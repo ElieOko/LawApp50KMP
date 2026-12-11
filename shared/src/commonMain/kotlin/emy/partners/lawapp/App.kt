@@ -64,6 +64,7 @@ import emy.partners.lawapp.presentation.pages.auth.RecoveryContactType
 import emy.partners.lawapp.presentation.pages.auth.RegisterPage
 import emy.partners.lawapp.presentation.pages.content.ContentCreatePage
 import emy.partners.lawapp.presentation.pages.explore.ExploreDetailPage
+import emy.partners.lawapp.presentation.pages.explore.ExploreDocumentPage
 import emy.partners.lawapp.presentation.pages.explore.ExplorePage
 import emy.partners.lawapp.presentation.pages.home.HomePage
 import emy.partners.lawapp.data.remote.teacher.TeacherRepository
@@ -240,6 +241,22 @@ private data class ContentCreateScreen(
                     }
                 )
             }
+        )
+    }
+}
+
+private data class ExploreDocumentScreen(val documentId: Long) : UniqueLawAppScreen() {
+    override val topLevelDestinationKind: TopLevelDestinationKind = TopLevelDestinationKind.Explore
+    override val pageStateKey: String = "explore/document/$documentId"
+    override val showsAppChrome: Boolean = false
+
+    @Composable
+    override fun Content() {
+        val navigator = LocalNavigator.currentOrThrow
+        ExploreDocumentPage(
+            documentId = documentId,
+            modifier = Modifier.fillMaxSize(),
+            onBack = { navigator.pop() },
         )
     }
 }
@@ -702,6 +719,7 @@ private fun ExploreRootContent(pageStateKey: String) {
         scrollVertical = scrollVertical,
         createdContents = context.createdContents,
         onBlogClick = { navigator.push(ExploreDetailScreen(it.id)) },
+        onDocumentClick = { navigator.push(ExploreDocumentScreen(it.id)) },
     )
 }
 

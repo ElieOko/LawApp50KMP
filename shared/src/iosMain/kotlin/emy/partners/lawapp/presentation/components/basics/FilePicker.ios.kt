@@ -5,8 +5,9 @@ import androidx.compose.runtime.remember
 
 @Composable
 actual fun rememberFilePickerLauncher(
+    mimeTypes: List<String>,
     onFilesPicked: (List<PickedFile>) -> Unit
-): () -> Unit = remember {
+): () -> Unit = remember(mimeTypes) {
     {
         onFilesPicked(emptyList())
     }

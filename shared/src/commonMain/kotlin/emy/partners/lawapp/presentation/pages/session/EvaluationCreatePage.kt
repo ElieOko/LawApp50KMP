@@ -1228,22 +1228,6 @@ private fun AttachedFileRow(
     Spacer(Modifier.height(6.dp))
 }
 
-private fun PickedFile.isImageLike(): Boolean {
-    val mime = mimeType.orEmpty().lowercase()
-    val uriValue = uri.lowercase()
-    return mime.startsWith("image/") ||
-        uriValue.endsWith(".png") ||
-        uriValue.endsWith(".jpg") ||
-        uriValue.endsWith(".jpeg") ||
-        uriValue.endsWith(".webp")
-}
-
-private fun PickedFile.isPdfLike(): Boolean {
-    val mime = mimeType.orEmpty().lowercase()
-    val uriValue = uri.lowercase()
-    return mime == "application/pdf" || uriValue.endsWith(".pdf")
-}
-
 private fun formatDuration(totalMinutes: Int): String {
     val hours = totalMinutes / 60
     val minutes = totalMinutes % 60
