@@ -5,6 +5,11 @@ const val UnspecifiedValue = "—"
 fun formatScoreValue(score: Int?): String =
     if (score == null) UnspecifiedValue else "$score\u00A0%"
 
+fun formatSubmissionScore(scoreQcm: Double?, totalScore: Double?): String? {
+    val score = totalScore ?: scoreQcm ?: return null
+    return "${score.toInt()}\u00A0%"
+}
+
 fun formatQuestionProgress(completed: Int, total: Int): String? {
     if (total <= 0) return null
     return "$completed/$total"

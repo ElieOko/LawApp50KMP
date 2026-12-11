@@ -85,6 +85,17 @@
     <string name="eval_filter_done">Terminées</string>
     <string name="eval_filter_created">Créées</string>
     <string name="eval_history_link">Voir l’historique des soumissions</string>
+    <string name="eval_history_title">Historique des soumissions</string>
+    <string name="eval_history_subtitle">Scores, dates et copies enregistrées pour ce profil.</string>
+    <string name="eval_history_evaluations">Évaluations soumises</string>
+    <string name="eval_history_quizzes">Quiz commencés</string>
+    <string name="eval_history_empty_title">Aucune soumission</string>
+    <string name="eval_history_empty_message">Les évaluations que vous terminez apparaîtront ici avec leur score.</string>
+    <string name="eval_history_quiz_empty">Aucun quiz commencé pour le moment.</string>
+    <string name="eval_history_submitted_at">Soumise le %1$s</string>
+    <string name="eval_history_answers_count">%1$d réponses</string>
+    <string name="eval_history_error">Impossible de charger l’historique. Vérifiez votre connexion puis réessayez.</string>
+    <string name="quiz_history_progress">Niveau %1$d/%2$d</string>
     <string name="eval_status_done">Terminée</string>
     <string name="eval_status_in_progress">En cours</string>
     <string name="eval_status_available">Disponible</string>

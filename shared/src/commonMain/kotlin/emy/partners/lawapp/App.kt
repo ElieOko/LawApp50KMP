@@ -23,10 +23,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.core.screen.ScreenKey
@@ -102,7 +104,6 @@ import org.jetbrains.compose.resources.stringResource
 
 private data class TopLevelDestination(
     val kind: TopLevelDestinationKind,
-    val createScreen: () -> LawAppScreen,
     val name: String,
     val icon: ImageVector,
 )
@@ -118,6 +119,7 @@ private enum class TopLevelDestinationKind {
 private class LawAppNavigationContext(
     val contentPadding: PaddingValues,
     val state: LawAppState,
+    val returnToTab: (TopLevelDestinationKind) -> Unit,
 ) {
     val evaluations: List<EvaluationSession>
         get() {
@@ -138,11 +140,27 @@ private class LawAppState(
     val createdContents: SnapshotStateList<UserGeneratedContent>,
 ) {
     private val pageScrollStates = mutableStateMapOf<String, ScrollState>()
+    val tabScreens: Map<TopLevelDestinationKind, LawAppScreen> = mapOf(
+        TopLevelDestinationKind.Home to HomeScreen(),
+        TopLevelDestinationKind.Explore to ExploreScreen(),
+        TopLevelDestinationKind.Evaluation to EvaluationScreen(),
+        TopLevelDestinationKind.Quiz to QuizScreen(),
+        TopLevelDestinationKind.Profile to ProfileScreen(),
+    )
+    val visitedTabs = mutableStateListOf(TopLevelDestinationKind.Home)
 
     var currentPageState by mutableStateOf<LawAppPageState?>(null)
 
     fun scrollStateFor(pageKey: String): ScrollState =
         pageScrollStates.getOrPut(pageKey) { ScrollState(initial = 0) }
+
+    fun screenFor(kind: TopLevelDestinationKind): LawAppScreen = tabScreens.getValue(kind)
+
+    fun isTabRoot(screen: Screen): Boolean = tabScreens.values.any { it === screen }
+
+    fun visit(kind: TopLevelDestinationKind) {
+        if (kind !in visitedTabs) visitedTabs.add(kind)
+    }
 }
 
 private data class LawAppPageState(
@@ -169,9 +187,11 @@ private class HomeScreen : UniqueLawAppScreen() {
     @Composable
     override fun Content() {
         val context = LocalLawAppNavigationContext.current
+        val navigator = LocalNavigator.currentOrThrow
         rememberPageScrollState(pageStateKey, topLevelDestinationKind)
         HomePage(
             modifier = Modifier.padding(bottom = context.contentPadding.calculateBottomPadding()),
+            isActive = navigator.lastItem === this,
             createdContents = context.createdContents
         )
     }
@@ -203,6 +223,7 @@ private data class ContentCreateScreen(
     @Composable
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
+        val context = LocalLawAppNavigationContext.current
         rememberPageScrollState(pageStateKey, topLevelDestinationKind)
 
         ContentCreatePage(
@@ -211,8 +232,12 @@ private data class ContentCreateScreen(
             onBack = { navigator.pop() },
             onPublish = { draft ->
                 // Pas d'ajout local : le contenu apparait sur Home apres pull-to-refresh.
-                navigator.replaceAll(
-                    if (draft.destination == ContentDestination.Home) HomeScreen() else ExploreScreen()
+                context.returnToTab(
+                    if (draft.destination == ContentDestination.Home) {
+                        TopLevelDestinationKind.Home
+                    } else {
+                        TopLevelDestinationKind.Explore
+                    }
                 )
             }
         )
@@ -278,7 +303,7 @@ private data class EvaluationDetailScreen(val evaluationId: Long) : UniqueLawApp
             isTeacher = AuthRepository.currentSession?.profile?.isTeacher == true,
             onBack = { navigator.pop() },
             onContinue = { navigator.replaceAll(EvaluationTakeScreen(evaluationId)) },
-            onReviseWithQuiz = { navigator.replaceAll(QuizScreen()) },
+            onReviseWithQuiz = { context.returnToTab(TopLevelDestinationKind.Quiz) },
             onCorrect = { navigator.push(EvaluationCorrectionScreen(evaluationId)) },
             scrollVertical = scrollVertical,
         )
@@ -457,16 +482,17 @@ private data class EvaluationTakeScreen(val evaluationId: Long) : UniqueLawAppSc
 
     @Composable
     override fun Content() {
+        val context = LocalLawAppNavigationContext.current
         val navigator = LocalNavigator.currentOrThrow
         val scrollVertical = rememberPageScrollState(pageStateKey, topLevelDestinationKind)
         EvaluationTakePage(
             evaluationId = evaluationId,
             modifier = Modifier.fillMaxSize(),
             onExitAllowed = {
-                if (navigator.canPop) navigator.pop() else navigator.replaceAll(EvaluationScreen())
+                if (navigator.canPop) navigator.pop() else context.returnToTab(TopLevelDestinationKind.Evaluation)
             },
             onSubmitted = {
-                navigator.replaceAll(EvaluationScreen())
+                context.returnToTab(TopLevelDestinationKind.Evaluation)
             },
             scrollVertical = scrollVertical,
         )
@@ -545,12 +571,13 @@ private class LoginScreen : UniqueLawAppScreen() {
         val navigator = LocalNavigator.currentOrThrow
         rememberPageScrollState(pageStateKey, topLevelDestinationKind)
 
+        val context = LocalLawAppNavigationContext.current
         LoginPage(
             onBack = { navigator.pop() },
             onRegisterClick = { navigator.push(RegisterScreen()) },
             onForgotPasswordClick = { navigator.push(RecoveryAccountScreen()) },
-            onGoogleClick = { navigator.replaceAll(HomeScreen()) },
-            onLoginSuccess = { navigator.replaceAll(HomeScreen()) },
+            onGoogleClick = { context.returnToTab(TopLevelDestinationKind.Home) },
+            onLoginSuccess = { context.returnToTab(TopLevelDestinationKind.Home) },
         )
     }
 }
@@ -565,10 +592,11 @@ private class RegisterScreen : UniqueLawAppScreen() {
         val navigator = LocalNavigator.currentOrThrow
         rememberPageScrollState(pageStateKey, topLevelDestinationKind)
 
+        val context = LocalLawAppNavigationContext.current
         RegisterPage(
             onBack = { navigator.pop() },
             onLoginClick = { navigator.pop() },
-            onGoogleClick = { navigator.replaceAll(HomeScreen()) },
+            onGoogleClick = { context.returnToTab(TopLevelDestinationKind.Home) },
             onRegisterSuccess = { email ->
                 navigator.replace(
                     OtpVerificationScreen(
@@ -721,16 +749,20 @@ private fun rememberPageScrollState(
     topLevelDestinationKind: TopLevelDestinationKind,
 ): ScrollState {
     val context = LocalLawAppNavigationContext.current
+    val navigator = LocalNavigator.currentOrThrow
     val scrollState = remember(pageStateKey) {
         context.state.scrollStateFor(pageStateKey)
     }
+    val isActivePage = (navigator.lastItem as? LawAppScreen)?.pageStateKey == pageStateKey
 
-    DisposableEffect(context.state, pageStateKey, topLevelDestinationKind, scrollState) {
-        context.state.currentPageState = LawAppPageState(
-            key = pageStateKey,
-            topLevelDestinationKind = topLevelDestinationKind,
-            scrollState = scrollState,
-        )
+    DisposableEffect(isActivePage, context.state, pageStateKey, topLevelDestinationKind, scrollState) {
+        if (isActivePage) {
+            context.state.currentPageState = LawAppPageState(
+                key = pageStateKey,
+                topLevelDestinationKind = topLevelDestinationKind,
+                scrollState = scrollState,
+            )
+        }
         onDispose {
             if (context.state.currentPageState?.key == pageStateKey) {
                 context.state.currentPageState = null
@@ -777,11 +809,11 @@ fun App() {
     val colorScheme = lawAppColorScheme(uiSettings.darkMode)
     val defaultTopBarScrollState = rememberScrollState()
     val topLevelDestinations = listOf(
-        TopLevelDestination(TopLevelDestinationKind.Home, ::HomeScreen, stringResource(Res.string.house), Icons.Outlined.Home),
-        TopLevelDestination(TopLevelDestinationKind.Explore, ::ExploreScreen, stringResource(Res.string.discovery), Icons.Outlined.Explore),
-        TopLevelDestination(TopLevelDestinationKind.Evaluation, ::EvaluationScreen, stringResource(Res.string.session), Icons.Outlined.FactCheck),
-        TopLevelDestination(TopLevelDestinationKind.Quiz, ::QuizScreen, stringResource(Res.string.quiz), Icons.Outlined.Quiz),
-        TopLevelDestination(TopLevelDestinationKind.Profile, ::ProfileScreen, stringResource(Res.string.profil), Icons.Outlined.Person),
+        TopLevelDestination(TopLevelDestinationKind.Home, stringResource(Res.string.house), Icons.Outlined.Home),
+        TopLevelDestination(TopLevelDestinationKind.Explore, stringResource(Res.string.discovery), Icons.Outlined.Explore),
+        TopLevelDestination(TopLevelDestinationKind.Evaluation, stringResource(Res.string.session), Icons.Outlined.FactCheck),
+        TopLevelDestination(TopLevelDestinationKind.Quiz, stringResource(Res.string.quiz), Icons.Outlined.Quiz),
+        TopLevelDestination(TopLevelDestinationKind.Profile, stringResource(Res.string.profil), Icons.Outlined.Person),
     )
     CompositionLocalProvider(LocalAppUiController provides uiController) {
         MaterialTheme(
@@ -792,7 +824,7 @@ fun App() {
                 remember {
                     EvaluationRepository.activeAttemptEvaluationId()
                         ?.let { EvaluationTakeScreen(it) }
-                        ?: HomeScreen()
+                        ?: appState.screenFor(TopLevelDestinationKind.Home)
                 },
                 onBackPressed = { screen ->
                     (screen as? LawAppScreen)?.locksAppNavigation != true
@@ -836,7 +868,13 @@ fun App() {
                                     if ((navigator.lastItem as? LawAppScreen)?.locksAppNavigation != true) {
                                         topLevelDestinations
                                             .firstOrNull { it.kind.name == item.id }
-                                            ?.let { navigator.replaceAll(it.createScreen()) }
+                                            ?.let { destination ->
+                                                appState.visit(destination.kind)
+                                                val root = appState.screenFor(destination.kind)
+                                                if (navigator.lastItem !== root) {
+                                                    navigator.replaceAll(root)
+                                                }
+                                            }
                                     }
                                 },
                             )
@@ -917,6 +955,13 @@ fun App() {
                         val navigationContext = LawAppNavigationContext(
                             contentPadding = it,
                             state = appState,
+                            returnToTab = { kind ->
+                                appState.visit(kind)
+                                val root = appState.screenFor(kind)
+                                if (navigator.lastItem !== root) {
+                                    navigator.replaceAll(root)
+                                }
+                            },
                         )
                         val authActions = remember(navigator) {
                             AuthActions(
@@ -930,7 +975,35 @@ fun App() {
                                 LocalAuthActions provides authActions,
                             ) {
                                 RedirectIfEvaluationLocked(navigator)
-                                CurrentScreen()
+                                val last = navigator.lastItem
+                                val showingTabRoot = appState.isTabRoot(last)
+                                val selectedKind = (last as? LawAppScreen)?.topLevelDestinationKind
+                                    ?: TopLevelDestinationKind.Home
+                                appState.visitedTabs.forEach { kind ->
+                                    val visible = showingTabRoot && selectedKind == kind
+                                    key(kind) {
+                                        Box(
+                                            Modifier
+                                                .fillMaxSize()
+                                                .zIndex(if (visible) 1f else 0f)
+                                                .graphicsLayer {
+                                                    alpha = if (visible) 1f else 0f
+                                                    translationX = if (visible) 0f else 10_000f
+                                                }
+                                        ) {
+                                            appState.screenFor(kind).Content()
+                                        }
+                                    }
+                                }
+                                if (!showingTabRoot) {
+                                    Box(
+                                        Modifier
+                                            .fillMaxSize()
+                                            .zIndex(2f)
+                                    ) {
+                                        CurrentScreen()
+                                    }
+                                }
                             }
                         }
                     }

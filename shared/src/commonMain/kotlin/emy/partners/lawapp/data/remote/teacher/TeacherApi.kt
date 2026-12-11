@@ -76,6 +76,13 @@ object TeacherRepository {
 
     private val api = TeacherApi()
     private val store: LocalStore by lazy { createLocalStore() }
+    private var memoryTeacherTypes: List<NamedOption> = emptyList()
+
+    fun cachedTeacherTypes(): List<NamedOption> = memoryTeacherTypes
+
+    fun clearCache() {
+        memoryTeacherTypes = emptyList()
+    }
 
     fun isTeacherAuthorized(): Boolean =
         AuthRepository.currentSession?.profile?.isTeacher == true
@@ -89,7 +96,8 @@ object TeacherRepository {
         store.putString(KEY_TEACHER_DONE_PREFIX + userId, "1")
     }
 
-    suspend fun loadTeacherTypes(): Result<List<NamedOption>> = api.getTeacherTypes()
+    suspend fun loadTeacherTypes(): Result<List<NamedOption>> =
+        api.getTeacherTypes().onSuccess { memoryTeacherTypes = it }
 
     suspend fun completeTeacherProfile(
         typeTeacherId: Long,

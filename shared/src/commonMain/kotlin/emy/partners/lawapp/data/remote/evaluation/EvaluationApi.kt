@@ -389,6 +389,7 @@ object EvaluationRepository {
     private var memoryDetails: Map<Long, EvaluationSessionDto> = emptyMap()
     private var memoryForMeIds: Set<Long> = emptySet()
     private var memoryMineIds: Set<Long> = emptySet()
+    private var memoryMySubmissions: Map<Long, EvaluationSubmissionDetailDto> = emptyMap()
 
     fun forMeIds(): Set<Long> = memoryForMeIds
     fun mineIds(): Set<Long> = memoryMineIds
@@ -648,6 +649,35 @@ object EvaluationRepository {
     fun submittedHistory(): List<EvaluationSession> =
         cachedSessions().filter { it.alreadySubmitted || it.status == EvaluationStatus.Completed }
 
+    fun cachedMySubmission(evaluationId: Long): EvaluationSubmissionDetailDto? =
+        memoryMySubmissions[evaluationId]
+
+    suspend fun loadHistoryWithSubmissions(
+        forceRefresh: Boolean = false,
+    ): Result<List<SubmissionHistoryItem>> {
+        val cached = cachedSessions()
+        if (forceRefresh || cached.isEmpty()) {
+            val loaded = loadEvaluations(forceRefresh = forceRefresh)
+            if (loaded.isFailure && submittedHistory().isEmpty()) {
+                return Result.failure(
+                    loaded.exceptionOrNull()
+                        ?: EvaluationApiException("Chargement de l'historique impossible")
+                )
+            }
+        }
+        val sessions = submittedHistory()
+        val items = sessions.map { session ->
+            val cachedSubmission = memoryMySubmissions[session.id]
+            val submission = if (cachedSubmission != null && !forceRefresh) {
+                cachedSubmission
+            } else {
+                loadMySubmission(session.id).getOrNull() ?: cachedSubmission
+            }
+            SubmissionHistoryItem(session = session, submission = submission)
+        }
+        return Result.success(items)
+    }
+
     fun correctionQuestions(evaluationId: Long): List<EvaluationTakeQuestion> {
         val detail = memoryDetails[evaluationId] ?: return emptyList()
         return detail.toTakeSheet()?.questions.orEmpty()
@@ -675,7 +705,10 @@ object EvaluationRepository {
     suspend fun loadMySubmission(evaluationId: Long): Result<EvaluationSubmissionDetailDto> {
         val token = AuthRepository.currentSession?.accessToken?.takeIf { it.isNotBlank() }
             ?: return Result.failure(EvaluationApiException("Connectez-vous pour voir votre soumission."))
-        return api.getMySubmission(token, evaluationId)
+        return api.getMySubmission(token, evaluationId).onSuccess { detail ->
+            val key = detail.evaluationId ?: evaluationId
+            memoryMySubmissions = memoryMySubmissions + (key to detail)
+        }
     }
 
     suspend fun loadSubmissions(evaluationId: Long): Result<List<EvaluationSubmissionSummaryDto>> {
