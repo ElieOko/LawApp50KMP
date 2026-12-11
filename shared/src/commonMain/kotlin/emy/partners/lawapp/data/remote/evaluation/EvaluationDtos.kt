@@ -70,8 +70,10 @@ data class EvaluationCriteresDto(
     val allowDocumentUpload: Boolean? = null,
 )
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class EvaluationSessionDto(
+    @JsonNames("evaluationId")
     val id: Long? = null,
     val title: String? = null,
     val description: String? = null,
@@ -116,8 +118,10 @@ data class EvaluationSessionDto(
         get() = resolvedPublicationScope.uppercase().contains("PRIV")
 }
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class EvaluationAnswerableSummaryDto(
+    @JsonNames("evaluationId")
     val id: Long? = null,
     val title: String? = null,
     val description: String? = null,
@@ -142,12 +146,14 @@ data class EvaluationOptionPassageDto(
     val option: String? = null,
 )
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class EvaluationQuestionPassageDto(
     val id: Long? = null,
     val title: String? = null,
     val point: Double? = null,
     val kind: String? = null,
+    @JsonNames("questionOption", "questionOptions")
     val options: List<EvaluationOptionPassageDto> = emptyList(),
     val promptTitle: String? = null,
     val promptFileContent: String? = null,
@@ -517,14 +523,15 @@ fun EvaluationPassageDto.toTakeSheet(): EvaluationTakeSheet? {
     val evaluationId = id ?: return null
     val mapped = questions.mapIndexedNotNull { index, question ->
         val questionId = question.id ?: return@mapIndexedNotNull null
-        val kind = question.kind.toQuestionKind(question.options.isNotEmpty())
+        val optionItems = question.options
+        val kind = question.kind.toQuestionKind(optionItems.isNotEmpty())
         EvaluationTakeQuestion(
             id = questionId,
             title = question.title?.takeIf { it.isNotBlank() }?.sanitizeServerText()
                 ?: "Question ${index + 1}",
             point = question.point ?: 1.0,
             kind = kind,
-            options = question.options.mapIndexedNotNull { optionIndex, option ->
+            options = optionItems.mapIndexedNotNull { optionIndex, option ->
                 val label = option.option?.takeIf { it.isNotBlank() }?.sanitizeServerText()
                     ?: return@mapIndexedNotNull null
                 EvaluationTakeOption(

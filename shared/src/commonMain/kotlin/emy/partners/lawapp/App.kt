@@ -3,7 +3,6 @@ package emy.partners.lawapp
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -925,7 +924,7 @@ fun App() {
                                 openRegister = { navigator.push(RegisterScreen()) },
                             )
                         }
-                        Column {
+                        Box(Modifier.fillMaxSize()) {
                             CompositionLocalProvider(
                                 LocalLawAppNavigationContext provides navigationContext,
                                 LocalAuthActions provides authActions,

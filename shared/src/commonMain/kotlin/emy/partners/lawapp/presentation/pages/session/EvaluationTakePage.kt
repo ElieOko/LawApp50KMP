@@ -467,23 +467,29 @@ private fun EvaluationTakeSession(
                 }
             }
         }
-        Column(
+        Box(
             Modifier
                 .weight(1f)
-                .verticalScroll(scrollVertical)
-                .padding(horizontal = AppDimens.ScreenHorizontal)
-                .padding(top = AppDimens.Space8, bottom = AppDimens.Space16),
+                .fillMaxWidth(),
         ) {
-            TakeQuestionCard(
-                question = question,
-                current = questionIndex + 1,
-                total = sheet.questions.size,
-                selectedOptionId = selectedOptionId,
-                textValue = textValue,
-                enabled = !locked,
-                onSelectOption = onSelectOption,
-                onTextChange = onTextChange,
-            )
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(scrollVertical)
+                    .padding(horizontal = AppDimens.ScreenHorizontal)
+                    .padding(top = AppDimens.Space8, bottom = AppDimens.Space16),
+            ) {
+                TakeQuestionCard(
+                    question = question,
+                    current = questionIndex + 1,
+                    total = sheet.questions.size,
+                    selectedOptionId = selectedOptionId,
+                    textValue = textValue,
+                    enabled = !locked,
+                    onSelectOption = onSelectOption,
+                    onTextChange = onTextChange,
+                )
+            }
         }
         Row(
             modifier = Modifier

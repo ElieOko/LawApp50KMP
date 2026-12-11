@@ -14,6 +14,7 @@ internal val AppJson = Json {
     ignoreUnknownKeys = true
     isLenient = true
     explicitNulls = false
+    coerceInputValues = true
 }
 
 internal fun HttpRequestBuilder.withBearerToken(token: String) {

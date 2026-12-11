@@ -257,28 +257,34 @@ private fun QuizPlaySession(
             openUntil = openUntil,
             onJump = onJump,
         )
-        Column(
+        Box(
             Modifier
                 .weight(1f)
-                .verticalScroll(scrollVertical)
-                .padding(horizontal = AppDimens.ScreenHorizontal)
-                .padding(top = AppDimens.Space12, bottom = AppDimens.Space16),
+                .fillMaxWidth(),
         ) {
-            QuestionCard(
-                question = question,
-                current = questionIndex + 1,
-                total = level.questions.size,
-                selectedIndex = selectedIndex,
-                onSelect = onSelect,
-            )
-            if (!statusMessage.isNullOrBlank()) {
-                Spacer(Modifier.height(AppDimens.Space12))
-                Text(
-                    text = statusMessage,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = scheme.primary,
-                    fontWeight = FontWeight.SemiBold,
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(scrollVertical)
+                    .padding(horizontal = AppDimens.ScreenHorizontal)
+                    .padding(top = AppDimens.Space12, bottom = AppDimens.Space16),
+            ) {
+                QuestionCard(
+                    question = question,
+                    current = questionIndex + 1,
+                    total = level.questions.size,
+                    selectedIndex = selectedIndex,
+                    onSelect = onSelect,
                 )
+                if (!statusMessage.isNullOrBlank()) {
+                    Spacer(Modifier.height(AppDimens.Space12))
+                    Text(
+                        text = statusMessage,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = scheme.primary,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
             }
         }
         Row(
