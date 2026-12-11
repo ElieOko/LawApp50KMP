@@ -138,7 +138,7 @@
     <string name="profile_settings">Paramètres</string>
     <string name="profile_theme">Mode d’affichage</string>
     <string name="profile_language">Langue</string>
-    <string name="profile_security">Activité de sécurité</string>
+    <string name="profile_security">Confidentialité</string>
     <string name="profile_account_type">Type de compte</string>
     <string name="profile_account_type_hint">Choisissez Étudiant ou Enseignant. Ce choix est définitif.</string>
     <string name="profile_account_type_confirm">Ce choix est définitif.</string>

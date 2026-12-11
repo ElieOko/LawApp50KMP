@@ -63,7 +63,7 @@ private val PanelShape = RoundedCornerShape(28.dp)
 @Composable
 internal fun AuthBrandHeader(
     title: String,
-    subtitle: String,
+    subtitle: String? = null,
     onBack: (() -> Unit)? = null,
 ) {
     Column(
@@ -135,13 +135,15 @@ internal fun AuthBrandHeader(
             fontSize = 26.sp,
             fontWeight = FontWeight.ExtraBold
         )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = subtitle,
-            color = Color.White.copy(alpha = 0.75f),
-            fontSize = 14.sp,
-            lineHeight = 19.sp
-        )
+        if (!subtitle.isNullOrBlank()) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = subtitle,
+                color = Color.White.copy(alpha = 0.75f),
+                fontSize = 14.sp,
+                lineHeight = 19.sp
+            )
+        }
     }
 }
 
@@ -461,85 +463,44 @@ internal fun AuthChoiceChips(
 }
 
 @Composable
-fun AuthSecurityConsentCard(
+fun AuthPrivacyConsentRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
-    expanded: Boolean,
-    onToggleDetails: () -> Unit,
+    onSeeMore: () -> Unit,
 ) {
     val language = LocalAppUiController.current.settings.language
     val french = language != AppLanguage.English
     val copy = AccountSecurityEngagementCopy
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(Color(0xFFEFF6FF))
-            .border(1.dp, AuthColors.AccentBright.copy(alpha = 0.35f), RoundedCornerShape(18.dp))
-            .padding(12.dp)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text(
-            text = if (french) copy.TitleFr else copy.TitleEn,
-            color = AuthColors.TextPrimary,
-            fontWeight = FontWeight.ExtraBold,
-            fontSize = 14.sp,
+        Checkbox(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = CheckboxDefaults.colors(
+                checkedColor = AuthColors.AccentBright,
+                uncheckedColor = AuthColors.Border,
+            ),
         )
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = if (french) copy.SummaryFr else copy.SummaryEn,
-            color = AuthColors.TextSecondary,
-            fontSize = 12.sp,
-            lineHeight = 16.sp,
-        )
-        Spacer(Modifier.height(8.dp))
-        Row(
-            verticalAlignment = Alignment.Top,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Checkbox(
-                checked = checked,
-                onCheckedChange = onCheckedChange,
-                colors = CheckboxDefaults.colors(
-                    checkedColor = AuthColors.AccentBright,
-                    uncheckedColor = AuthColors.Border,
-                ),
-            )
+        Column(Modifier.weight(1f)) {
             Text(
                 text = if (french) copy.CheckboxFr else copy.CheckboxEn,
                 color = AuthColors.TextPrimary,
                 fontSize = 13.sp,
                 lineHeight = 18.sp,
-                modifier = Modifier
-                    .padding(top = 10.dp)
-                    .clickable { onCheckedChange(!checked) },
+                modifier = Modifier.clickable { onCheckedChange(!checked) },
             )
-        }
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = if (expanded) {
-                if (french) "Masquer les details" else "Hide details"
-            } else {
-                if (french) "Lire l'engagement complet" else "Read the full commitment"
-            },
-            color = AuthColors.AccentBright,
-            fontWeight = FontWeight.Bold,
-            fontSize = 12.sp,
-            modifier = Modifier
-                .clickable(onClick = onToggleDetails)
-                .padding(vertical = 4.dp),
-        )
-        if (expanded) {
-            Spacer(Modifier.height(6.dp))
-            val details = if (french) copy.DetailsFr else copy.DetailsEn
-            details.forEach { line ->
-                Text(
-                    text = "• $line",
-                    color = AuthColors.TextSecondary,
-                    fontSize = 12.sp,
-                    lineHeight = 17.sp,
-                )
-                Spacer(Modifier.height(6.dp))
-            }
+            Text(
+                text = if (french) copy.SeeMoreFr else copy.SeeMoreEn,
+                color = AuthColors.AccentBright,
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp,
+                modifier = Modifier
+                    .clickable(onClick = onSeeMore)
+                    .padding(top = 4.dp, bottom = 2.dp),
+            )
         }
     }
 }

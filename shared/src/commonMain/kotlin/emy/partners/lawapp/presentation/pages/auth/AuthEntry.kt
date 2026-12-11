@@ -19,6 +19,7 @@ enum class AuthDestination {
     Recovery,
     Otp,
     ResetPassword,
+    Privacy,
 }
 
 /**
@@ -74,6 +75,7 @@ fun AuthEntry(
             onBack = { state = state.copy(destination = AuthDestination.Login) },
             onLoginClick = { state = state.copy(destination = AuthDestination.Login) },
             onGoogleClick = onAuthenticated,
+            onOpenPrivacyPolicy = { state = state.copy(destination = AuthDestination.Privacy) },
             onRegisterSuccess = { email ->
                 state = state.copy(
                     destination = AuthDestination.Otp,
@@ -113,6 +115,10 @@ fun AuthEntry(
                     state.copy(destination = AuthDestination.Login)
                 }
             },
+        )
+        AuthDestination.Privacy -> PrivacyPolicyPage(
+            modifier = modifier,
+            onBack = { state = state.copy(destination = AuthDestination.Register) },
         )
         AuthDestination.ResetPassword -> ResetPasswordPage(
             modifier = modifier,
