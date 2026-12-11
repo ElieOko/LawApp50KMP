@@ -1,0 +1,353 @@
+package emy.partners.lawapp.data.remote.document
+
+import emy.partners.lawapp.data.remote.ApiConfig
+import emy.partners.lawapp.data.remote.AppJson
+import emy.partners.lawapp.data.remote.auth.AuthRepository
+import emy.partners.lawapp.data.remote.createHttpClient
+import emy.partners.lawapp.data.remote.extractArray
+import emy.partners.lawapp.data.remote.extractMessage
+import emy.partners.lawapp.data.remote.extractObject
+import emy.partners.lawapp.data.remote.withBearerToken
+import io.ktor.client.HttpClient
+import io.ktor.client.request.forms.formData
+import io.ktor.client.request.forms.submitFormWithBinaryData
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.request.parameter
+import io.ktor.client.statement.bodyAsBytes
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.Headers
+import io.ktor.http.HttpHeaders
+import io.ktor.http.isSuccess
+import io.ktor.http.takeFrom
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.decodeFromJsonElement
+
+class DocumentApiException(message: String) : Exception(message)
+
+class DocumentApi(
+    private val client: HttpClient = createHttpClient(),
+    private val json: Json = AppJson,
+) {
+    suspend fun listTypeDocuments(accessToken: String): Result<List<TypeDocumentDto>> = runCatching {
+        val response = client.get {
+            url.takeFrom("${ApiConfig.BASE_URL}/api/v1/protected/type-document")
+            withBearerToken(accessToken)
+        }
+        val body = response.bodyAsText()
+        if (!response.status.isSuccess()) {
+            throw DocumentApiException(
+                json.extractMessage(body) ?: "Chargement des types de document impossible"
+            )
+        }
+        json.extractArray(body, "typeDocuments", "typeDocument", "types", "data", "content", "items")
+            .mapNotNull { element ->
+                runCatching { json.decodeFromJsonElement(TypeDocumentDto.serializer(), element) }.getOrNull()
+            }
+            .mapNotNull { it.toTypeDocument() }
+    }
+
+    suspend fun listDevises(): Result<List<DeviseDto>> = runCatching {
+        val response = client.get("${ApiConfig.BASE_URL}/api/v1/public/payment/devises")
+        val body = response.bodyAsText()
+        if (!response.status.isSuccess()) {
+            throw DocumentApiException(json.extractMessage(body) ?: "Chargement des devises impossible")
+        }
+        json.extractArray(body, "devises", "devise", "data", "content", "items")
+            .mapNotNull { element ->
+                runCatching { json.decodeFromJsonElement(DeviseDto.serializer(), element) }.getOrNull()
+            }
+            .mapNotNull { it.toDevise() }
+    }
+
+    suspend fun listDocuments(
+        accessToken: String,
+        resourceKind: String? = DOCUMENT_RESOURCE_KIND_EXPLORE,
+    ): Result<List<DocumentEntityDto>> = runCatching {
+        val response = client.get {
+            url.takeFrom("${ApiConfig.BASE_URL}/api/v1/protected/document")
+            withBearerToken(accessToken)
+            if (!resourceKind.isNullOrBlank()) {
+                parameter("resourceKind", resourceKind)
+            }
+        }
+        val body = response.bodyAsText()
+        if (!response.status.isSuccess()) {
+            throw DocumentApiException(
+                json.extractMessage(body) ?: "Chargement des documents impossible"
+            )
+        }
+        decodeDocuments(body)
+    }
+
+    suspend fun getDocument(accessToken: String, id: Long): Result<DocumentEntityDto> = runCatching {
+        val response = client.get {
+            url.takeFrom("${ApiConfig.BASE_URL}/api/v1/private/document/$id")
+            withBearerToken(accessToken)
+        }
+        val body = response.bodyAsText()
+        if (!response.status.isSuccess()) {
+            throw DocumentApiException(
+                json.extractMessage(body) ?: "Chargement du document impossible"
+            )
+        }
+        val obj = json.extractObject(body, "document", "data", "content")
+            ?: throw DocumentApiException("Document introuvable")
+        json.decodeFromJsonElement(DocumentEntityDto.serializer(), obj)
+    }
+
+    suspend fun uploadDocument(
+        accessToken: String,
+        payload: PublishDocumentPayload,
+    ): Result<DocumentEntityDto> = runCatching {
+        val response = client.submitFormWithBinaryData(
+            url = "${ApiConfig.BASE_URL}/api/v1/private/document/upload",
+            formData = formData {
+                append("title", payload.title)
+                append("description", payload.description)
+                append("typeDocument", payload.typeDocumentId.toString())
+                append("resourceKind", payload.resourceKind)
+                append("price", payload.price.toString())
+                payload.deviseId?.let { append("deviseId", it.toString()) }
+                append("commissionPercent", payload.commissionPercent.toString())
+                append(
+                    key = "fileBook",
+                    value = payload.fileBytes,
+                    headers = Headers.build {
+                        append(HttpHeaders.ContentType, payload.fileMimeType)
+                        append(HttpHeaders.ContentDisposition, "filename=\"${payload.fileName}\"")
+                    },
+                )
+                val backgroundBytes = payload.backgroundBytes
+                if (backgroundBytes != null && backgroundBytes.isNotEmpty()) {
+                    append(
+                        key = "backGroundImage",
+                        value = backgroundBytes,
+                        headers = Headers.build {
+                            append(
+                                HttpHeaders.ContentType,
+                                payload.backgroundMimeType?.takeIf { it.isNotBlank() } ?: "image/jpeg",
+                            )
+                            append(
+                                HttpHeaders.ContentDisposition,
+                                "filename=\"${payload.backgroundFileName ?: "cover.jpg"}\"",
+                            )
+                        },
+                    )
+                }
+            },
+        ) {
+            withBearerToken(accessToken)
+        }
+        val body = response.bodyAsText()
+        if (!response.status.isSuccess()) {
+            throw DocumentApiException(
+                json.extractMessage(body) ?: "Publication du document impossible (${response.status.value})"
+            )
+        }
+        val obj = json.extractObject(body, "document", "data", "content")
+        if (obj != null) {
+            json.decodeFromJsonElement(DocumentEntityDto.serializer(), obj)
+        } else {
+            decodeDocuments(body).firstOrNull()
+                ?: DocumentEntityDto(title = payload.title, description = payload.description)
+        }
+    }
+
+    suspend fun downloadBytes(url: String, accessToken: String?): ByteArray {
+        val response = client.get(url) {
+            if (!accessToken.isNullOrBlank()) {
+                withBearerToken(accessToken)
+            }
+            header(HttpHeaders.Accept, "*/*")
+        }
+        if (!response.status.isSuccess()) {
+            throw DocumentApiException("Téléchargement du fichier impossible (${response.status.value})")
+        }
+        val bytes = response.bodyAsBytes()
+        if (bytes.isEmpty()) {
+            throw DocumentApiException("Fichier vide")
+        }
+        return bytes
+    }
+
+    private fun decodeDocuments(body: String): List<DocumentEntityDto> {
+        return json.extractArray(
+            body,
+            "documents",
+            "document",
+            "data",
+            "content",
+            "items",
+        ).mapNotNull { element ->
+            runCatching { json.decodeFromJsonElement(DocumentEntityDto.serializer(), element) }.getOrNull()
+        }
+    }
+}
+
+object DocumentRepository {
+    private val api = DocumentApi()
+
+    private val documentsState = MutableStateFlow<List<LibraryDocument>>(emptyList())
+    private val typesState = MutableStateFlow<List<TypeDocumentDto>>(emptyList())
+    private val devisesState = MutableStateFlow<List<DeviseDto>>(emptyList())
+
+    fun cachedDocuments(): List<LibraryDocument> = documentsState.value
+    fun cachedTypes(): List<TypeDocumentDto> = typesState.value
+    fun cachedDevises(): List<DeviseDto> = devisesState.value
+    fun observeDocuments(): StateFlow<List<LibraryDocument>> = documentsState
+    fun observeTypes(): StateFlow<List<TypeDocumentDto>> = typesState
+    fun observeDevises(): StateFlow<List<DeviseDto>> = devisesState
+
+    fun documentById(id: Long): LibraryDocument? = documentsState.value.firstOrNull { it.id == id }
+
+    suspend fun loadTypes(forceRefresh: Boolean = false): Result<List<TypeDocumentDto>> {
+        if (!forceRefresh) {
+            typesState.value.takeIf { it.isNotEmpty() }?.let { return Result.success(it) }
+        }
+        val token = requireToken() ?: return Result.failure(
+            DocumentApiException("Connectez-vous pour charger les types de document.")
+        )
+        return api.listTypeDocuments(token).onSuccess { typesState.value = it }
+    }
+
+    suspend fun loadDevises(forceRefresh: Boolean = false): Result<List<DeviseDto>> {
+        if (!forceRefresh) {
+            devisesState.value.takeIf { it.isNotEmpty() }?.let { return Result.success(it) }
+        }
+        return api.listDevises().onSuccess { devisesState.value = it }
+    }
+
+    suspend fun loadDocuments(forceRefresh: Boolean = false): Result<List<LibraryDocument>> {
+        if (!forceRefresh) {
+            documentsState.value.takeIf { it.isNotEmpty() }?.let { return Result.success(it) }
+        }
+        val token = requireToken() ?: return Result.failure(
+            DocumentApiException("Connectez-vous pour voir la bibliothèque Explorer.")
+        )
+        val types = typesState.value.ifEmpty { loadTypes().getOrDefault(emptyList()) }
+        val devises = devisesState.value.ifEmpty { loadDevises().getOrDefault(emptyList()) }
+        val filtered = api.listDocuments(token, DOCUMENT_RESOURCE_KIND_EXPLORE)
+        val entities = filtered.fold(
+            onSuccess = { items ->
+                if (items.isNotEmpty()) {
+                    items
+                } else {
+                    api.listDocuments(token, resourceKind = null).getOrDefault(items)
+                }
+            },
+            onFailure = { error ->
+                api.listDocuments(token, resourceKind = null).getOrElse { throw error }
+            },
+        )
+        val mapped = entities.mapNotNull { it.toLibraryDocument(types, devises) }
+            .sortedByDescending { it.publishedAt.orEmpty() }
+        documentsState.value = mapped
+        return Result.success(mapped)
+    }
+
+    suspend fun refreshDocuments(): Result<List<LibraryDocument>> = loadDocuments(forceRefresh = true)
+
+    suspend fun loadDocument(id: Long): Result<LibraryDocument> {
+        documentById(id)?.let { return Result.success(it) }
+        val token = requireToken() ?: return Result.failure(
+            DocumentApiException("Connectez-vous pour ouvrir ce document.")
+        )
+        val types = typesState.value.ifEmpty { loadTypes().getOrDefault(emptyList()) }
+        val devises = devisesState.value.ifEmpty { loadDevises().getOrDefault(emptyList()) }
+        return api.getDocument(token, id).mapCatching { dto ->
+            dto.toLibraryDocument(types, devises)
+                ?: throw DocumentApiException("Document introuvable")
+        }.onSuccess { loaded ->
+            val current = documentsState.value
+            documentsState.value = listOf(loaded) + current.filterNot { it.id == loaded.id }
+        }
+    }
+
+    suspend fun publishDocument(
+        title: String,
+        description: String,
+        typeDocumentId: Long,
+        price: Long,
+        deviseId: Long?,
+        fileName: String,
+        fileMimeType: String?,
+        fileUri: String,
+        backgroundFileName: String? = null,
+        backgroundMimeType: String? = null,
+        backgroundUri: String? = null,
+    ): Result<LibraryDocument> {
+        val token = requireToken() ?: return Result.failure(
+            DocumentApiException("Connectez-vous pour publier un document.")
+        )
+        val originalBytes = emy.partners.lawapp.data.remote.contenu.readUriBytes(fileUri)
+        if (originalBytes == null || originalBytes.isEmpty()) {
+            return Result.failure(DocumentApiException("Impossible de lire le fichier sélectionné."))
+        }
+        val prepared = prepareFileBook(
+            fileName = fileName,
+            fileMimeType = fileMimeType,
+            bytes = originalBytes,
+        ) ?: return Result.failure(
+            DocumentApiException("Le fichier doit être un PDF. Les images sont converties automatiquement.")
+        )
+        val backgroundBytes = backgroundUri?.takeIf { it.isNotBlank() }?.let { uri ->
+            emy.partners.lawapp.data.remote.contenu.readUriBytes(uri)
+        }
+        val payload = PublishDocumentPayload(
+            title = title.trim(),
+            description = description.trim(),
+            typeDocumentId = typeDocumentId,
+            price = price.coerceAtLeast(0L),
+            deviseId = deviseId,
+            commissionPercent = if (price > 0L) DOCUMENT_COMMISSION_PERCENT else 0.0,
+            fileName = prepared.first,
+            fileMimeType = prepared.second,
+            fileBytes = prepared.third,
+            backgroundFileName = backgroundFileName,
+            backgroundMimeType = backgroundMimeType,
+            backgroundBytes = backgroundBytes,
+        )
+        val types = typesState.value.ifEmpty { loadTypes().getOrDefault(emptyList()) }
+        val devises = devisesState.value.ifEmpty { loadDevises().getOrDefault(emptyList()) }
+        return api.uploadDocument(token, payload).mapCatching { dto ->
+            dto.toLibraryDocument(types, devises) ?: LibraryDocument(
+                id = dto.id ?: 0L,
+                userId = dto.userId,
+                title = title.trim(),
+                description = description.trim(),
+                typeDocumentId = typeDocumentId,
+                typeTitle = types.firstOrNull { it.id == typeDocumentId }?.titre.orEmpty().ifBlank { "Document" },
+                backgroundUrl = null,
+                fileUrl = null,
+                price = price,
+                deviseId = deviseId,
+                deviseCode = devises.firstOrNull { it.id == deviseId }?.code,
+                publishedAt = dto.datePublication,
+                resourceKind = DOCUMENT_RESOURCE_KIND_EXPLORE,
+                premium = price > 0L,
+                isPdf = true,
+                isImage = false,
+            )
+        }.onSuccess { created ->
+            val current = documentsState.value
+            documentsState.value = listOf(created) + current.filterNot { it.id == created.id }
+        }
+    }
+
+    suspend fun prepareLocalPdf(url: String): Result<String> = runCatching {
+        val value = url.trim()
+        if (value.startsWith("content:") || value.startsWith("file:") || value.startsWith("/")) {
+            return@runCatching value
+        }
+        val token = AuthRepository.currentSession?.accessToken?.takeIf { it.isNotBlank() }
+        val bytes = api.downloadBytes(resolveDocumentUrl(value), token)
+        writeCacheFile(bytes, "explore-${value.hashCode()}.pdf")
+            ?: throw DocumentApiException("Impossible d’enregistrer le PDF localement.")
+    }
+
+    private fun requireToken(): String? =
+        AuthRepository.currentSession?.accessToken?.takeIf { it.isNotBlank() }
+}

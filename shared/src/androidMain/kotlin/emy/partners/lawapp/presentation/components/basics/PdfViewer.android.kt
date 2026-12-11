@@ -14,7 +14,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.ui.layout.ContentScale
+import java.io.File
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -54,7 +55,7 @@ actual fun PlatformPdfViewer(
 
     DisposableEffect(uri) {
         try {
-            val descriptor = context.contentResolver.openFileDescriptor(Uri.parse(uri), "r")
+            val descriptor = openPdfDescriptor(context, uri)
             if (descriptor == null) {
                 errorMessage = "Impossible d'ouvrir le PDF."
             } else {
@@ -107,22 +108,23 @@ actual fun PlatformPdfViewer(
                 renderPdfPage(pdf.renderer, pageIndex)
             }
             Column(
-                modifier = modifier,
+                modifier = modifier.fillMaxSize(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Box(
                     modifier = Modifier
+                        .weight(1f)
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
                         .background(Color.White)
-                        .padding(6.dp)
                 ) {
                     if (bitmap != null) {
                         Image(
                             bitmap = bitmap.asImageBitmap(),
                             contentDescription = "Apercu PDF",
+                            contentScale = ContentScale.Fit,
                             modifier = Modifier
-                                .fillMaxWidth()
+                                .fillMaxSize()
                                 .graphicsLayer(
                                     scaleX = scale,
                                     scaleY = scale,
@@ -145,9 +147,7 @@ actual fun PlatformPdfViewer(
                         )
                     } else {
                         Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .size(120.dp),
+                            modifier = Modifier.fillMaxSize(),
                             contentAlignment = Alignment.Center
                         ) {
                             Text("Page introuvable", color = Color(0xFF64748B), fontSize = 12.sp)
@@ -214,6 +214,26 @@ actual fun PlatformPdfViewer(
                 }
             }
         }
+    }
+}
+
+private fun openPdfDescriptor(
+    context: android.content.Context,
+    uri: String,
+): ParcelFileDescriptor? {
+    val value = uri.trim()
+    if (value.isEmpty()) return null
+    if (!value.contains("://") && (value.startsWith("/") || File(value).exists())) {
+        return ParcelFileDescriptor.open(File(value), ParcelFileDescriptor.MODE_READ_ONLY)
+    }
+    val parsed = Uri.parse(value)
+    return when (parsed.scheme?.lowercase()) {
+        "content", "android.resource" -> context.contentResolver.openFileDescriptor(parsed, "r")
+        "file" -> {
+            val path = parsed.path ?: return null
+            ParcelFileDescriptor.open(File(path), ParcelFileDescriptor.MODE_READ_ONLY)
+        }
+        else -> context.contentResolver.openFileDescriptor(parsed, "r")
     }
 }
 

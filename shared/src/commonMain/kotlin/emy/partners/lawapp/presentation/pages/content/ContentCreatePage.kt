@@ -5,6 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -20,6 +22,8 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.FilterChip
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -59,6 +63,9 @@ import emy.partners.lawapp.data.remote.auth.AuthRepository
 import emy.partners.lawapp.data.remote.contenu.ContenuRepository
 import emy.partners.lawapp.data.remote.contenu.SCOPE_FREE_ID
 import emy.partners.lawapp.data.remote.contenu.SCOPE_PREMIUM_ID
+import emy.partners.lawapp.data.remote.document.DeviseDto
+import emy.partners.lawapp.data.remote.document.DocumentRepository
+import emy.partners.lawapp.data.remote.document.TypeDocumentDto
 import emy.partners.lawapp.domain.models.ContentAttachment
 import emy.partners.lawapp.domain.models.ContentDestination
 import emy.partners.lawapp.domain.models.UserGeneratedContentDraft
@@ -102,6 +109,18 @@ import lawapp.shared.generated.resources.publish_progress
 import lawapp.shared.generated.resources.publish_success_message
 import lawapp.shared.generated.resources.publish_success_title
 import lawapp.shared.generated.resources.publish_title
+import lawapp.shared.generated.resources.publish_add_background
+import lawapp.shared.generated.resources.publish_add_pdf
+import lawapp.shared.generated.resources.publish_error_devise
+import lawapp.shared.generated.resources.publish_error_file_explore
+import lawapp.shared.generated.resources.publish_error_price
+import lawapp.shared.generated.resources.publish_error_type_document
+import lawapp.shared.generated.resources.publish_explore_hint
+import lawapp.shared.generated.resources.publish_field_background
+import lawapp.shared.generated.resources.publish_field_devise
+import lawapp.shared.generated.resources.publish_field_price
+import lawapp.shared.generated.resources.publish_field_type_document
+import lawapp.shared.generated.resources.publish_success_explore
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -112,7 +131,7 @@ private data class PublishPopup(
     val success: Boolean = false,
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ContentCreatePage(
     modifier: Modifier = Modifier,
@@ -138,6 +157,12 @@ fun ContentCreatePage(
     var title by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
     var selectedFile by remember { mutableStateOf<PickedFile?>(null) }
+    var backgroundFile by remember { mutableStateOf<PickedFile?>(null) }
+    var documentTypes by remember { mutableStateOf(DocumentRepository.cachedTypes()) }
+    var devises by remember { mutableStateOf(DocumentRepository.cachedDevises()) }
+    var selectedTypeId by remember { mutableStateOf<Long?>(documentTypes.firstOrNull()?.id) }
+    var selectedDeviseId by remember { mutableStateOf<Long?>(devises.firstOrNull()?.id) }
+    var priceText by remember { mutableStateOf("") }
     var isPublishing by remember { mutableStateOf(false) }
     var popup by remember { mutableStateOf<PublishPopup?>(null) }
     var submitted by remember { mutableStateOf(false) }
@@ -148,8 +173,15 @@ fun ContentCreatePage(
     val homeLabel = stringResource(Res.string.house)
     val exploreLabel = stringResource(Res.string.discovery)
     val mediaError = stringResource(Res.string.publish_error_media)
+    val exploreFileError = stringResource(Res.string.publish_error_file_explore)
     val titleError = stringResource(Res.string.publish_error_title)
     val descriptionError = stringResource(Res.string.publish_error_description)
+    val typeError = stringResource(Res.string.publish_error_type_document)
+    val priceError = stringResource(Res.string.publish_error_price)
+    val deviseError = stringResource(Res.string.publish_error_devise)
+    val exploreHint = stringResource(Res.string.publish_explore_hint)
+    val isExplore = destination == ContentDestination.Explore
+    val isPremium = scopeLabel == premiumLabel
 
     var freeScopeId by remember { mutableStateOf(SCOPE_FREE_ID) }
     var premiumScopeId by remember { mutableStateOf(SCOPE_PREMIUM_ID) }
@@ -167,17 +199,55 @@ fun ContentCreatePage(
             }?.id?.let { freeScopeId = it }
         }
     }
-    val scopeId = if (scopeLabel == premiumLabel) premiumScopeId else freeScopeId
-    val canPublish = title.isNotBlank() && description.isNotBlank() && selectedFile != null && !isPublishing
+    LaunchedEffect(isExplore) {
+        if (!isExplore) return@LaunchedEffect
+        DocumentRepository.loadTypes().onSuccess { loaded ->
+            documentTypes = loaded
+            if (selectedTypeId == null) selectedTypeId = loaded.firstOrNull()?.id
+        }
+        DocumentRepository.loadDevises().onSuccess { loaded ->
+            devises = loaded
+            if (selectedDeviseId == null) selectedDeviseId = loaded.firstOrNull()?.id
+        }
+    }
+    val scopeId = if (isPremium) premiumScopeId else freeScopeId
+    val parsedPrice = priceText.filter { it.isDigit() }.toLongOrNull() ?: 0L
+    val exploreFileReady = selectedFile != null && (selectedFile?.isPdfLike() == true || selectedFile?.isImageLike() == true)
+    val canPublish = title.isNotBlank() &&
+        description.isNotBlank() &&
+        !isPublishing &&
+        if (isExplore) {
+            exploreFileReady &&
+                selectedTypeId != null &&
+                (!isPremium || (parsedPrice > 0L && selectedDeviseId != null))
+        } else {
+            selectedFile != null
+        }
     val showTitleError = submitted && title.isBlank()
     val showDescriptionError = submitted && description.isBlank()
-    val showMediaError = submitted && selectedFile == null
+    val showMediaError = submitted && if (isExplore) !exploreFileReady else selectedFile == null
+    val showTypeError = submitted && isExplore && selectedTypeId == null
+    val showPriceError = submitted && isExplore && isPremium && parsedPrice <= 0L
+    val showDeviseError = submitted && isExplore && isPremium && selectedDeviseId == null
 
-    val pickMedia = rememberFilePickerLauncher { files ->
-        val media = files.firstOrNull { file ->
-            file.isImageLike() || file.isVideoLike()
+    val pickMedia = rememberFilePickerLauncher(
+        mimeTypes = if (isExplore) {
+            listOf("application/pdf", "image/*")
+        } else {
+            listOf("image/*", "video/*")
+        },
+    ) { files ->
+        val media = if (isExplore) {
+            files.firstOrNull { it.isPdfLike() || it.isImageLike() }
+        } else {
+            files.firstOrNull { it.isImageLike() || it.isVideoLike() }
         } ?: files.firstOrNull()
         selectedFile = media
+    }
+    val pickBackground = rememberFilePickerLauncher(
+        mimeTypes = listOf("image/*"),
+    ) { files ->
+        backgroundFile = files.firstOrNull { it.isImageLike() } ?: files.firstOrNull()
     }
 
     popup?.let { dialog ->
@@ -279,17 +349,45 @@ fun ContentCreatePage(
                         if (!canPublish) return@PrimaryButton
                         isPublishing = true
                         scope.launch {
-                            ContenuRepository.publishContenu(
-                                title = title,
-                                description = description,
-                                scopeId = scopeId,
-                                fileName = media!!.name,
-                                fileMimeType = media.mimeType,
-                                fileUri = media.uri,
-                            ).onSuccess {
+                            val result = if (isExplore) {
+                                val typeId = selectedTypeId
+                                if (typeId == null) {
+                                    Result.failure(IllegalStateException(getString(Res.string.publish_error_type_document)))
+                                } else {
+                                    DocumentRepository.publishDocument(
+                                        title = title,
+                                        description = description,
+                                        typeDocumentId = typeId,
+                                        price = if (isPremium) parsedPrice else 0L,
+                                        deviseId = selectedDeviseId,
+                                        fileName = media!!.name,
+                                        fileMimeType = media.mimeType,
+                                        fileUri = media.uri,
+                                        backgroundFileName = backgroundFile?.name,
+                                        backgroundMimeType = backgroundFile?.mimeType,
+                                        backgroundUri = backgroundFile?.uri,
+                                    ).map { }
+                                }
+                            } else {
+                                ContenuRepository.publishContenu(
+                                    title = title,
+                                    description = description,
+                                    scopeId = scopeId,
+                                    fileName = media!!.name,
+                                    fileMimeType = media.mimeType,
+                                    fileUri = media.uri,
+                                )
+                            }
+                            result.onSuccess {
                                 popup = PublishPopup(
                                     title = getString(Res.string.publish_success_title),
-                                    message = getString(Res.string.publish_success_message),
+                                    message = getString(
+                                        if (isExplore) {
+                                            Res.string.publish_success_explore
+                                        } else {
+                                            Res.string.publish_success_message
+                                        }
+                                    ),
                                     success = true,
                                 )
                             }.onFailure { error ->
@@ -320,10 +418,27 @@ fun ContentCreatePage(
             AppCard {
                 MediaDropzone(
                     file = selectedFile,
-                    error = if (showMediaError) mediaError else null,
+                    hint = if (isExplore) {
+                        stringResource(Res.string.publish_add_pdf)
+                    } else {
+                        stringResource(Res.string.action_add_media)
+                    },
+                    error = if (showMediaError) {
+                        if (isExplore) exploreFileError else mediaError
+                    } else {
+                        null
+                    },
                     onPick = pickMedia,
                     onRemove = { selectedFile = null },
                 )
+                if (isExplore) {
+                    Spacer(Modifier.height(AppDimens.Space8))
+                    Text(
+                        text = exploreHint,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
             Spacer(Modifier.height(AppDimens.Space16))
             AppCard {
@@ -354,6 +469,9 @@ fun ContentCreatePage(
                         } else {
                             ContentDestination.Home
                         }
+                        if (destination == ContentDestination.Explore && selectedFile?.isVideoLike() == true) {
+                            selectedFile = null
+                        }
                     },
                 )
                 Spacer(Modifier.height(AppDimens.Space16))
@@ -363,14 +481,137 @@ fun ContentCreatePage(
                     selected = scopeLabel.ifBlank { freeLabel },
                     onSelected = { scopeLabel = it },
                 )
+                if (isExplore) {
+                    Spacer(Modifier.height(AppDimens.Space16))
+                    ExploreDocumentFields(
+                        types = documentTypes,
+                        selectedTypeId = selectedTypeId,
+                        onTypeSelected = { selectedTypeId = it },
+                        showTypeError = showTypeError,
+                        typeError = typeError,
+                        backgroundFile = backgroundFile,
+                        onPickBackground = pickBackground,
+                        onRemoveBackground = { backgroundFile = null },
+                        isPremium = isPremium,
+                        priceText = priceText,
+                        onPriceChange = { value -> priceText = value.filter { char -> char.isDigit() } },
+                        showPriceError = showPriceError,
+                        priceError = priceError,
+                        devises = devises,
+                        selectedDeviseId = selectedDeviseId,
+                        onDeviseSelected = { selectedDeviseId = it },
+                        showDeviseError = showDeviseError,
+                        deviseError = deviseError,
+                    )
+                }
             }
         }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ExploreDocumentFields(
+    types: List<TypeDocumentDto>,
+    selectedTypeId: Long?,
+    onTypeSelected: (Long) -> Unit,
+    showTypeError: Boolean,
+    typeError: String,
+    backgroundFile: PickedFile?,
+    onPickBackground: () -> Unit,
+    onRemoveBackground: () -> Unit,
+    isPremium: Boolean,
+    priceText: String,
+    onPriceChange: (String) -> Unit,
+    showPriceError: Boolean,
+    priceError: String,
+    devises: List<DeviseDto>,
+    selectedDeviseId: Long?,
+    onDeviseSelected: (Long) -> Unit,
+    showDeviseError: Boolean,
+    deviseError: String,
+) {
+    Text(
+        text = stringResource(Res.string.publish_field_type_document),
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Spacer(Modifier.height(AppDimens.Space8))
+    if (types.isEmpty()) {
+        Text(
+            text = typeError,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    } else {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(AppDimens.Space8),
+            verticalArrangement = Arrangement.spacedBy(AppDimens.Space8),
+        ) {
+            types.forEach { type ->
+                val id = type.id ?: return@forEach
+                FilterChip(
+                    selected = id == selectedTypeId,
+                    onClick = { onTypeSelected(id) },
+                    label = { Text(type.titre.orEmpty()) },
+                )
+            }
+        }
+    }
+    if (showTypeError) FieldError(typeError)
+    Spacer(Modifier.height(AppDimens.Space16))
+    Text(
+        text = stringResource(Res.string.publish_field_background),
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Spacer(Modifier.height(AppDimens.Space8))
+    MediaDropzone(
+        file = backgroundFile,
+        hint = stringResource(Res.string.publish_add_background),
+        error = null,
+        onPick = onPickBackground,
+        onRemove = onRemoveBackground,
+    )
+    if (isPremium) {
+        Spacer(Modifier.height(AppDimens.Space16))
+        AuthTextField(
+            value = priceText,
+            onValueChange = onPriceChange,
+            label = stringResource(Res.string.publish_field_price),
+            keyboardType = KeyboardType.Number,
+        )
+        if (showPriceError) FieldError(priceError)
+        Spacer(Modifier.height(AppDimens.Space16))
+        Text(
+            text = stringResource(Res.string.publish_field_devise),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(AppDimens.Space8))
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(AppDimens.Space8),
+            verticalArrangement = Arrangement.spacedBy(AppDimens.Space8),
+        ) {
+            devises.forEach { devise ->
+                val id = devise.id ?: return@forEach
+                val label = listOfNotNull(devise.code, devise.name?.takeIf { it != devise.code })
+                    .joinToString(" · ")
+                FilterChip(
+                    selected = id == selectedDeviseId,
+                    onClick = { onDeviseSelected(id) },
+                    label = { Text(label) },
+                )
+            }
+        }
+        if (showDeviseError) FieldError(deviseError)
     }
 }
 
 @Composable
 private fun MediaDropzone(
     file: PickedFile?,
+    hint: String = stringResource(Res.string.action_add_media),
     error: String?,
     onPick: () -> Unit,
     onRemove: () -> Unit,
@@ -414,7 +655,7 @@ private fun MediaDropzone(
                     )
                     Spacer(Modifier.height(AppDimens.Space8))
                     Text(
-                        text = stringResource(Res.string.action_add_media),
+                        text = hint,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -521,32 +762,6 @@ private fun MediaPreview(file: PickedFile) {
             )
         }
     }
-}
-
-private fun PickedFile.isImageLike(): Boolean {
-    val mime = mimeType.orEmpty().lowercase()
-    val uriValue = uri.lowercase()
-    val nameValue = name.lowercase()
-    return mime.startsWith("image/") ||
-        uriValue.endsWith(".png") || uriValue.endsWith(".jpg") ||
-        uriValue.endsWith(".jpeg") || uriValue.endsWith(".webp") ||
-        uriValue.endsWith(".gif") ||
-        nameValue.endsWith(".png") || nameValue.endsWith(".jpg") ||
-        nameValue.endsWith(".jpeg") || nameValue.endsWith(".webp") ||
-        nameValue.endsWith(".gif")
-}
-
-private fun PickedFile.isVideoLike(): Boolean {
-    val mime = mimeType.orEmpty().lowercase()
-    val uriValue = uri.lowercase()
-    val nameValue = name.lowercase()
-    return mime.startsWith("video/") ||
-        uriValue.endsWith(".mp4") || uriValue.endsWith(".mov") ||
-        uriValue.endsWith(".webm") || uriValue.endsWith(".mkv") ||
-        uriValue.endsWith(".avi") ||
-        nameValue.endsWith(".mp4") || nameValue.endsWith(".mov") ||
-        nameValue.endsWith(".webm") || nameValue.endsWith(".mkv") ||
-        nameValue.endsWith(".avi")
 }
 
 private fun PickedFile.toAttachment() = ContentAttachment(

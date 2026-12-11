@@ -1,0 +1,126 @@
+package emy.partners.lawapp
+
+import emy.partners.lawapp.data.remote.AppJson
+import emy.partners.lawapp.data.remote.document.DOCUMENT_RESOURCE_KIND_EXPLORE
+import emy.partners.lawapp.data.remote.document.DeviseDto
+import emy.partners.lawapp.data.remote.document.DocumentEntityDto
+import emy.partners.lawapp.data.remote.document.TypeDocumentDto
+import emy.partners.lawapp.data.remote.document.pdfFileNameFrom
+import emy.partners.lawapp.data.remote.document.prepareFileBook
+import emy.partners.lawapp.data.remote.document.toDevise
+import emy.partners.lawapp.data.remote.document.toLibraryDocument
+import emy.partners.lawapp.data.remote.document.toTypeDocument
+import emy.partners.lawapp.data.remote.extractArray
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class DocumentLibraryMappingTest {
+
+    private val json = AppJson
+
+    @Test
+    fun parsesTypesDevisesAndDocumentsFromProdShapes() {
+        val typesBody = """
+            {"typeDocuments":[
+              {"id":3,"titre":"Livre","active":true},
+              {"id":4,"titre":"Masque","active":false}
+            ]}
+        """.trimIndent()
+        val types = json.extractArray(typesBody, "typeDocuments", "types", "data")
+            .map { json.decodeFromJsonElement(TypeDocumentDto.serializer(), it) }
+            .mapNotNull { it.toTypeDocument() }
+        assertEquals(1, types.size)
+        assertEquals(3L, types.first().id)
+        assertEquals("Livre", types.first().titre)
+
+        val devisesBody = """
+            {"devises":[
+              {"id":2,"name":"Dollar Americain","code":"USD","tauxLocal":1.0},
+              {"id":1,"name":"Franc Congolais","code":"CDF","tauxLocal":2250.0}
+            ]}
+        """.trimIndent()
+        val devises = json.extractArray(devisesBody, "devises", "data")
+            .map { json.decodeFromJsonElement(DeviseDto.serializer(), it) }
+            .mapNotNull { it.toDevise() }
+        assertEquals(2, devises.size)
+        assertEquals("USD", devises.first().code)
+
+        val documentsBody = """
+            {"documents":[{
+              "id":12,
+              "userId":8,
+              "title":"Code civil",
+              "description":"Recueil",
+              "typeDocument":3,
+              "backGroundImage":"/files/cover.png",
+              "fileBook":"/files/code-civil.pdf",
+              "price":1500,
+              "deviseId":1,
+              "datePublication":"2026-12-11T10:00:00",
+              "resourceKind":"explore",
+              "active":true,
+              "premium":true
+            }]}
+        """.trimIndent()
+        val documents = json.extractArray(documentsBody, "documents", "document", "data")
+            .map { json.decodeFromJsonElement(DocumentEntityDto.serializer(), it) }
+            .mapNotNull { it.toLibraryDocument(types, devises) }
+        assertEquals(1, documents.size)
+        val document = documents.first()
+        assertEquals(12L, document.id)
+        assertEquals("Livre", document.typeTitle)
+        assertEquals("CDF", document.deviseCode)
+        assertEquals(1500L, document.price)
+        assertTrue(document.premium)
+        assertTrue(document.isPdf)
+        assertTrue(document.fileUrl.orEmpty().endsWith("/files/code-civil.pdf"))
+        assertTrue(document.backgroundUrl.orEmpty().endsWith("/files/cover.png"))
+        assertEquals(DOCUMENT_RESOURCE_KIND_EXPLORE, document.resourceKind)
+    }
+
+    @Test
+    fun prepareFileBookKeepsPdfAndRejectsVideo() {
+        val pdf = prepareFileBook(
+            fileName = "notes.pdf",
+            fileMimeType = "application/pdf",
+            bytes = byteArrayOf(37, 80, 68, 70),
+        )
+        assertNotNull(pdf)
+        assertEquals("notes.pdf", pdf.first)
+        assertEquals("application/pdf", pdf.second)
+
+        val rejected = prepareFileBook(
+            fileName = "clip.mp4",
+            fileMimeType = "video/mp4",
+            bytes = byteArrayOf(1, 2, 3),
+        )
+        assertNull(rejected)
+        assertEquals("cover.pdf", pdfFileNameFrom("cover.png"))
+    }
+
+    @Test
+    fun inactiveOrPlaceholderDocumentsAreIgnored() {
+        val dto = DocumentEntityDto(
+            id = 1,
+            title = "Masque",
+            fileBook = "string",
+            active = false,
+        )
+        assertNull(dto.toLibraryDocument())
+        val placeholder = DocumentEntityDto(
+            id = 2,
+            title = "Sans fichier",
+            fileBook = "string",
+            active = true,
+        )
+        val mapped = placeholder.toLibraryDocument()
+        assertNotNull(mapped)
+        assertFalse(mapped.isPdf)
+        assertEquals(null, mapped.fileUrl)
+    }
+}

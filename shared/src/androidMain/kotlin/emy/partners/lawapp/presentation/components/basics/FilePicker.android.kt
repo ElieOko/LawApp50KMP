@@ -11,6 +11,7 @@ import androidx.compose.ui.platform.LocalContext
 
 @Composable
 actual fun rememberFilePickerLauncher(
+    mimeTypes: List<String>,
     onFilesPicked: (List<PickedFile>) -> Unit
 ): () -> Unit {
     val context = LocalContext.current
@@ -29,17 +30,9 @@ actual fun rememberFilePickerLauncher(
         }
     }
 
-    return remember(launcher) {
+    return remember(launcher, mimeTypes) {
         {
-            launcher.launch(
-                arrayOf(
-                    "image/*",
-                    "video/*",
-                    "application/pdf",
-                    "text/*",
-                    "*/*"
-                )
-            )
+            launcher.launch(mimeTypes.ifEmpty { DefaultFilePickerMimeTypes }.toTypedArray())
         }
     }
 }
