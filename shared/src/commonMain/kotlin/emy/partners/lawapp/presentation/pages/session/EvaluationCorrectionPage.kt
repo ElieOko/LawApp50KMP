@@ -2,36 +2,54 @@ package emy.partners.lawapp.presentation.pages.session
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import emy.partners.lawapp.data.local.AppLanguage
 import emy.partners.lawapp.data.remote.evaluation.EvaluationRepository
 import emy.partners.lawapp.data.remote.evaluation.EvaluationSubmissionSummaryDto
 import emy.partners.lawapp.domain.models.EvaluationSession
-import emy.partners.lawapp.presentation.pages.auth.AuthColors
-import emy.partners.lawapp.presentation.pages.auth.AuthFormPanel
+import emy.partners.lawapp.presentation.settings.LocalAppUiController
+import emy.partners.lawapp.presentation.ui.AppDimens
+import emy.partners.lawapp.presentation.ui.UnspecifiedValue
+import emy.partners.lawapp.presentation.ui.components.AppCard
+import emy.partners.lawapp.presentation.ui.components.BrandHeader
+import emy.partners.lawapp.presentation.ui.components.EmptyState
+import emy.partners.lawapp.presentation.ui.components.StatusBadge
+import emy.partners.lawapp.presentation.ui.components.StatusBadgeTone
+import emy.partners.lawapp.presentation.ui.components.appHorizontalSafeDrawing
+import emy.partners.lawapp.presentation.ui.components.appNavigationBars
+import emy.partners.lawapp.presentation.ui.formatLocalDateWithYear
+import emy.partners.lawapp.presentation.ui.formatSubmissionScore
 import lawapp.shared.generated.resources.Res
+import lawapp.shared.generated.resources.action_back
+import lawapp.shared.generated.resources.badge_not_graded
 import lawapp.shared.generated.resources.eval_copies_empty
 import lawapp.shared.generated.resources.eval_copies_title
+import lawapp.shared.generated.resources.eval_correction_empty
+import lawapp.shared.generated.resources.eval_correction_hint
+import lawapp.shared.generated.resources.eval_correction_key
+import lawapp.shared.generated.resources.eval_correction_title
+import lawapp.shared.generated.resources.eval_history_submitted_at
+import lawapp.shared.generated.resources.eval_students_code
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -41,6 +59,7 @@ fun EvaluationCorrectionPage(
     onBack: () -> Unit = {},
     scrollVertical: ScrollState = rememberScrollState(),
 ) {
+    val english = LocalAppUiController.current.settings.language == AppLanguage.English
     val answerKey = remember(evaluation.id) { EvaluationRepository.correctionAnswerKey(evaluation.id) }
     val questions = remember(evaluation.id) { EvaluationRepository.correctionQuestions(evaluation.id) }
     var copies by remember(evaluation.id) { mutableStateOf<List<EvaluationSubmissionSummaryDto>>(emptyList()) }
@@ -49,7 +68,7 @@ fun EvaluationCorrectionPage(
         EvaluationRepository.loadSubmissions(evaluation.id)
             .onSuccess {
                 copies = it
-                copiesMessage = if (it.isEmpty()) null else null
+                copiesMessage = null
             }
             .onFailure { error ->
                 copiesMessage = error.message
@@ -59,114 +78,160 @@ fun EvaluationCorrectionPage(
     Column(
         modifier
             .fillMaxSize()
-            .background(Color(0xFFE8EEF7))
+            .background(MaterialTheme.colorScheme.background)
+            .appHorizontalSafeDrawing()
             .verticalScroll(scrollVertical)
-            .padding(14.dp)
+            .padding(horizontal = AppDimens.ScreenHorizontal)
+            .padding(top = AppDimens.Space8)
+            .appNavigationBars()
+            .padding(bottom = AppDimens.BottomBarHeight + AppDimens.ListBottomExtra),
     ) {
-        Text(
-            "< Retour",
-            color = AuthColors.AccentBright,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier
-                .clip(RoundedCornerShape(30.dp))
-                .background(Color.White)
-                .clickable(onClick = onBack)
-                .padding(horizontal = 14.dp, vertical = 9.dp),
-        )
-        Spacer(Modifier.height(14.dp))
-        AuthFormPanel {
-            Text("Correction", color = AuthColors.TextPrimary, fontWeight = FontWeight.ExtraBold, fontSize = 22.sp)
-            Spacer(Modifier.height(6.dp))
-            Text(evaluation.title, color = AuthColors.TextPrimary, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(4.dp))
-            Text(
-                "Corrige à partir du barème serveur. Les copies étudiants arrivent depuis l’API des soumissions.",
-                color = AuthColors.TextSecondary,
-                fontSize = 13.sp,
-            )
-            if (!evaluation.accessCode.isNullOrBlank()) {
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    "Code d'acces : ${evaluation.accessCode}",
-                    color = AuthColors.AccentBright,
-                    fontWeight = FontWeight.ExtraBold,
-                )
-            }
+        TextButton(onClick = onBack) {
+            Text(stringResource(Res.string.action_back))
         }
-        Spacer(Modifier.height(14.dp))
-        AuthFormPanel {
-            Text(
-                stringResource(Res.string.eval_copies_title),
-                color = AuthColors.TextPrimary,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 18.sp,
+        BrandHeader(
+            title = stringResource(Res.string.eval_correction_title),
+            stats = evaluation.title,
+        )
+        Spacer(Modifier.height(AppDimens.Space8))
+        Text(
+            text = stringResource(Res.string.eval_correction_hint),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (!evaluation.accessCode.isNullOrBlank()) {
+            Spacer(Modifier.height(AppDimens.Space8))
+            StatusBadge(
+                text = stringResource(Res.string.eval_students_code, evaluation.accessCode),
+                tone = StatusBadgeTone.Info,
             )
-            Spacer(Modifier.height(10.dp))
-            when {
-                copies.isEmpty() -> Text(
-                    copiesMessage ?: stringResource(Res.string.eval_copies_empty),
-                    color = AuthColors.TextSecondary,
-                )
-                else -> copies.forEach { copy ->
-                    val name = listOfNotNull(
-                        copy.studentFirstName?.takeIf { it.isNotBlank() },
-                        copy.studentLastName?.takeIf { it.isNotBlank() },
-                    ).joinToString(" ").ifBlank { copy.studentEmail ?: "Étudiant" }
-                    val score = copy.totalScore ?: copy.scoreQcm
-                    Text(
-                        text = if (score == null) "$name · —" else "$name · ${score.toInt()} %",
-                        color = AuthColors.TextPrimary,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Spacer(Modifier.height(6.dp))
+        }
+        Spacer(Modifier.height(AppDimens.Space16))
+        Text(
+            text = stringResource(Res.string.eval_copies_title),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Spacer(Modifier.height(AppDimens.Space8))
+        when {
+            copies.isEmpty() -> EmptyState(
+                title = stringResource(Res.string.eval_copies_title),
+                message = copiesMessage ?: stringResource(Res.string.eval_copies_empty),
+                actionLabel = null,
+            )
+            else -> Column(verticalArrangement = Arrangement.spacedBy(AppDimens.Space8)) {
+                copies.forEach { copy ->
+                    SubmissionCopyCard(copy = copy, english = english)
                 }
             }
         }
-        Spacer(Modifier.height(14.dp))
-        AuthFormPanel {
-            Text("Barème QCM", color = AuthColors.TextPrimary, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
-            Spacer(Modifier.height(10.dp))
-            if (answerKey.isEmpty() && questions.isEmpty()) {
-                Text(
-                    "Aucune question avec bonne reponse n'est disponible sur ce detail. Ouvrez le passage ou republiez l'evaluation.",
-                    color = AuthColors.TextSecondary,
-                )
-            } else {
+        Spacer(Modifier.height(AppDimens.Space16))
+        Text(
+            text = stringResource(Res.string.eval_correction_key),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Spacer(Modifier.height(AppDimens.Space8))
+        if (answerKey.isEmpty() && questions.isEmpty()) {
+            EmptyState(
+                title = stringResource(Res.string.eval_correction_key),
+                message = stringResource(Res.string.eval_correction_empty),
+                actionLabel = null,
+            )
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(AppDimens.Space8)) {
                 answerKey.forEachIndexed { index, (question, correct) ->
-                    Column(
-                        Modifier
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(Color(0xFFF8FAFC))
-                            .padding(12.dp)
-                    ) {
+                    AppCard {
                         Text(
-                            "${index + 1}. ${question.title}",
-                            fontWeight = FontWeight.ExtraBold,
-                            color = AuthColors.TextPrimary,
+                            text = "${index + 1}. ${question.title}",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
                         )
+                        Spacer(Modifier.height(AppDimens.Space8))
                         question.options.forEach { option ->
                             val isCorrect = correct != null && option.label == correct
                             Text(
-                                (if (isCorrect) "✓ " else "• ") + option.label,
-                                color = if (isCorrect) Color(0xFF059669) else AuthColors.TextSecondary,
-                                fontSize = 13.sp,
+                                text = (if (isCorrect) "✓ " else "• ") + option.label,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (isCorrect) {
+                                    MaterialTheme.colorScheme.tertiary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
                             )
                         }
                     }
-                    Spacer(Modifier.height(8.dp))
                 }
                 if (answerKey.isEmpty()) {
                     questions.forEachIndexed { index, question ->
-                        Text(
-                            "${index + 1}. ${question.title}",
-                            fontWeight = FontWeight.SemiBold,
-                            color = AuthColors.TextPrimary,
-                        )
-                        Spacer(Modifier.height(6.dp))
+                        AppCard {
+                            Text(
+                                text = "${index + 1}. ${question.title}",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
                     }
                 }
             }
         }
-        Spacer(Modifier.height(80.dp))
+    }
+}
+
+@Composable
+private fun SubmissionCopyCard(
+    copy: EvaluationSubmissionSummaryDto,
+    english: Boolean,
+) {
+    val name = listOfNotNull(
+        copy.studentFirstName?.takeIf { it.isNotBlank() },
+        copy.studentLastName?.takeIf { it.isNotBlank() },
+    ).joinToString(" ").ifBlank { copy.studentEmail ?: "Étudiant" }
+    val scoreLabel = formatSubmissionScore(copy.scoreQcm, copy.totalScore)
+    val submittedAt = formatLocalDateWithYear(copy.submittedAt, english)
+    AppCard {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Top,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = name,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                copy.matricule?.takeIf { it.isNotBlank() }?.let { matricule ->
+                    Spacer(Modifier.height(AppDimens.Space4))
+                    Text(
+                        text = matricule,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                submittedAt?.let { date ->
+                    Spacer(Modifier.height(AppDimens.Space4))
+                    Text(
+                        text = stringResource(Res.string.eval_history_submitted_at, date),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    text = scoreLabel ?: UnspecifiedValue,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                if (scoreLabel == null) {
+                    Spacer(Modifier.height(AppDimens.Space4))
+                    StatusBadge(
+                        text = stringResource(Res.string.badge_not_graded),
+                        tone = StatusBadgeTone.Warning,
+                    )
+                }
+            }
+        }
     }
 }

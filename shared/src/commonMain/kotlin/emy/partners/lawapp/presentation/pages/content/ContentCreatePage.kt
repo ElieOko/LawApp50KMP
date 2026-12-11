@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -67,12 +69,14 @@ import emy.partners.lawapp.presentation.pages.auth.AuthMessageDialog
 import emy.partners.lawapp.presentation.pages.auth.AuthTextField
 import emy.partners.lawapp.presentation.ui.AppDimens
 import emy.partners.lawapp.presentation.ui.LawAppPreview
+import emy.partners.lawapp.presentation.ui.components.AppCard
 import emy.partners.lawapp.presentation.ui.components.FieldError
 import emy.partners.lawapp.presentation.ui.components.PrimaryButton
 import emy.partners.lawapp.presentation.ui.components.appHorizontalSafeDrawing
 import kotlinx.coroutines.launch
 import lawapp.shared.generated.resources.Res
 import lawapp.shared.generated.resources.action_add_media
+import lawapp.shared.generated.resources.action_back
 import lawapp.shared.generated.resources.action_change_media
 import lawapp.shared.generated.resources.action_publish
 import lawapp.shared.generated.resources.action_remove_media
@@ -219,10 +223,10 @@ fun ContentCreatePage(
                         onClick = onBack,
                         modifier = Modifier.size(AppDimens.MinTouch),
                     ) {
-                        Text(
-                            text = "‹",
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                            contentDescription = stringResource(Res.string.action_back),
+                            tint = MaterialTheme.colorScheme.onSurface,
                         )
                     }
                 },
@@ -313,47 +317,53 @@ fun ContentCreatePage(
                 .padding(horizontal = AppDimens.ScreenHorizontal)
                 .padding(top = AppDimens.Space8, bottom = AppDimens.Space16),
         ) {
-            MediaDropzone(
-                file = selectedFile,
-                error = if (showMediaError) mediaError else null,
-                onPick = pickMedia,
-                onRemove = { selectedFile = null },
-            )
+            AppCard {
+                MediaDropzone(
+                    file = selectedFile,
+                    error = if (showMediaError) mediaError else null,
+                    onPick = pickMedia,
+                    onRemove = { selectedFile = null },
+                )
+            }
             Spacer(Modifier.height(AppDimens.Space16))
-            AuthTextField(
-                value = title,
-                onValueChange = { title = it },
-                label = stringResource(Res.string.publish_field_title),
-            )
-            if (showTitleError) FieldError(titleError)
-            Spacer(Modifier.height(AppDimens.Space12))
-            PublishMultilineField(
-                value = description,
-                onValueChange = { description = it },
-                label = stringResource(Res.string.publish_field_description),
-                isError = showDescriptionError,
-            )
-            if (showDescriptionError) FieldError(descriptionError)
+            AppCard {
+                AuthTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = stringResource(Res.string.publish_field_title),
+                )
+                if (showTitleError) FieldError(titleError)
+                Spacer(Modifier.height(AppDimens.Space12))
+                PublishMultilineField(
+                    value = description,
+                    onValueChange = { description = it },
+                    label = stringResource(Res.string.publish_field_description),
+                    isError = showDescriptionError,
+                )
+                if (showDescriptionError) FieldError(descriptionError)
+            }
             Spacer(Modifier.height(AppDimens.Space16))
-            AuthChoiceChips(
-                label = stringResource(Res.string.publish_in),
-                options = listOf(homeLabel, exploreLabel),
-                selected = if (destination == ContentDestination.Home) homeLabel else exploreLabel,
-                onSelected = {
-                    destination = if (it == exploreLabel) {
-                        ContentDestination.Explore
-                    } else {
-                        ContentDestination.Home
-                    }
-                },
-            )
-            Spacer(Modifier.height(AppDimens.Space16))
-            AuthChoiceChips(
-                label = stringResource(Res.string.publish_access),
-                options = listOf(freeLabel, premiumLabel),
-                selected = scopeLabel.ifBlank { freeLabel },
-                onSelected = { scopeLabel = it },
-            )
+            AppCard {
+                AuthChoiceChips(
+                    label = stringResource(Res.string.publish_in),
+                    options = listOf(homeLabel, exploreLabel),
+                    selected = if (destination == ContentDestination.Home) homeLabel else exploreLabel,
+                    onSelected = {
+                        destination = if (it == exploreLabel) {
+                            ContentDestination.Explore
+                        } else {
+                            ContentDestination.Home
+                        }
+                    },
+                )
+                Spacer(Modifier.height(AppDimens.Space16))
+                AuthChoiceChips(
+                    label = stringResource(Res.string.publish_access),
+                    options = listOf(freeLabel, premiumLabel),
+                    selected = scopeLabel.ifBlank { freeLabel },
+                    onSelected = { scopeLabel = it },
+                )
+            }
         }
     }
 }

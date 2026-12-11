@@ -56,7 +56,22 @@ import emy.partners.lawapp.data.remote.quiz.QuizRepository
 import emy.partners.lawapp.domain.models.QuizQuestion
 import emy.partners.lawapp.presentation.ui.AppDimens
 import emy.partners.lawapp.presentation.ui.LawAppPreview
+import emy.partners.lawapp.presentation.ui.components.PrimaryButton
+import emy.partners.lawapp.presentation.ui.components.ScoreBlock
+import emy.partners.lawapp.presentation.ui.components.StatusBadge
+import emy.partners.lawapp.presentation.ui.components.StatusBadgeTone
+import emy.partners.lawapp.presentation.ui.quizScorePercent
 import kotlinx.coroutines.launch
+import lawapp.shared.generated.resources.Res
+import lawapp.shared.generated.resources.action_back
+import lawapp.shared.generated.resources.quiz_finish
+import lawapp.shared.generated.resources.quiz_finished_answers
+import lawapp.shared.generated.resources.quiz_finished_message
+import lawapp.shared.generated.resources.quiz_finished_title
+import lawapp.shared.generated.resources.quiz_next_level
+import lawapp.shared.generated.resources.quiz_next_question
+import lawapp.shared.generated.resources.quiz_status_done
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun QuizPlayPage(
@@ -74,6 +89,8 @@ fun QuizPlayPage(
     val currentLevelIndex = remember { mutableIntStateOf(0) }
     val currentQuestionIndex = remember { mutableIntStateOf(0) }
     val answers = remember { mutableStateMapOf<Long, Int>() }
+    var finished by remember { mutableStateOf<QuizFinishResult?>(null) }
+    var isSubmitting by remember { mutableStateOf(false) }
 
     LaunchedEffect(quizId) {
         isLoading = true
@@ -116,6 +133,12 @@ fun QuizPlayPage(
                     onBack = onBack,
                 )
             }
+            finished != null -> {
+                QuizFinishedPanel(
+                    result = finished!!,
+                    onBack = onBack,
+                )
+            }
             else -> {
                 val level = loaded.levels[currentLevelIndex.intValue.coerceIn(0, loaded.levels.lastIndex)]
                 val questionIndex = currentQuestionIndex.intValue.coerceIn(0, level.questions.lastIndex)
@@ -144,11 +167,11 @@ fun QuizPlayPage(
                     },
                     isFirst = questionIndex == 0,
                     primaryLabel = when {
-                        !isLastQuestion -> "Question suivante"
-                        !isLastLevel -> "Niveau suivant"
-                        else -> "Terminer le quiz"
+                        !isLastQuestion -> stringResource(Res.string.quiz_next_question)
+                        !isLastLevel -> stringResource(Res.string.quiz_next_level)
+                        else -> stringResource(Res.string.quiz_finish)
                     },
-                    primaryEnabled = selectedIndex != null,
+                    primaryEnabled = selectedIndex != null && !isSubmitting,
                     onBack = onBack,
                     onSelect = { answers[question.id] = it },
                     onPrevious = { currentQuestionIndex.intValue = questionIndex - 1 },
@@ -159,21 +182,36 @@ fun QuizPlayPage(
                         if (!isLastQuestion) {
                             currentQuestionIndex.intValue = questionIndex + 1
                         } else {
-                            val levelScore = score.toDouble()
+                            val levelPercent = quizScorePercent(score, level.questions.size)
+                            val totalQuestions = loaded.levels.sumOf { it.questions.size }
+                            val totalCorrect = loaded.levels.sumOf { item ->
+                                item.questions.count { answers[it.id] == it.correctIndex }
+                            }
+                            val quizPercent = quizScorePercent(totalCorrect, totalQuestions)
+                            isSubmitting = true
                             scope.launch {
                                 QuizRepository.recordLevelProgress(
                                     quizId = loaded.id,
                                     levelOrder = level.levelOrder,
-                                    score = levelScore,
-                                ).onSuccess {
-                                    statusMessage = "Niveau ${level.levelOrder} enregistré"
-                                }.onFailure {
-                                    statusMessage = it.message ?: "Progression non enregistrée"
+                                    score = if (isLastLevel) quizPercent.toDouble() else levelPercent.toDouble(),
+                                    completed = isLastLevel,
+                                ).onFailure {
+                                    if (!isLastLevel) {
+                                        statusMessage = it.message
+                                    }
                                 }
-                                if (!isLastLevel) {
+                                if (isLastLevel) {
+                                    finished = QuizFinishResult(
+                                        title = loaded.title,
+                                        correct = totalCorrect,
+                                        total = totalQuestions,
+                                        percent = quizPercent,
+                                    )
+                                } else {
                                     currentLevelIndex.intValue += 1
                                     currentQuestionIndex.intValue = 0
                                 }
+                                isSubmitting = false
                             }
                         }
                     },
@@ -181,6 +219,90 @@ fun QuizPlayPage(
                 )
             }
         }
+    }
+}
+
+private data class QuizFinishResult(
+    val title: String,
+    val correct: Int,
+    val total: Int,
+    val percent: Int,
+)
+
+@Composable
+private fun QuizFinishedPanel(
+    result: QuizFinishResult,
+    onBack: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Column(
+        Modifier
+            .fillMaxSize()
+            .padding(horizontal = AppDimens.ScreenHorizontal)
+            .navigationBarsPadding(),
+    ) {
+        FilledTonalIconButton(
+            onClick = onBack,
+            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                containerColor = scheme.primaryContainer,
+                contentColor = scheme.onPrimaryContainer,
+            ),
+        ) {
+            Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(Res.string.action_back))
+        }
+        Spacer(Modifier.height(AppDimens.Space16))
+        Text(
+            text = stringResource(Res.string.quiz_finished_title),
+            style = MaterialTheme.typography.headlineSmall,
+            color = scheme.onSurface,
+        )
+        Spacer(Modifier.height(AppDimens.Space4))
+        Text(
+            text = result.title,
+            style = MaterialTheme.typography.titleMedium,
+            color = scheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(AppDimens.Space16))
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(AppDimens.Radius16),
+            color = scheme.surface,
+            tonalElevation = AppDimens.Space4,
+        ) {
+            Column(
+                Modifier.padding(AppDimens.Space16),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                StatusBadge(
+                    text = stringResource(Res.string.quiz_status_done),
+                    tone = StatusBadgeTone.Success,
+                )
+                Spacer(Modifier.height(AppDimens.Space12))
+                ScoreBlock(score = result.percent)
+                Spacer(Modifier.height(AppDimens.Space12))
+                Text(
+                    text = stringResource(
+                        Res.string.quiz_finished_answers,
+                        result.correct,
+                        result.total,
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = scheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(AppDimens.Space8))
+                Text(
+                    text = stringResource(Res.string.quiz_finished_message),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = scheme.onSurfaceVariant,
+                )
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        PrimaryButton(
+            text = stringResource(Res.string.action_back),
+            onClick = onBack,
+        )
+        Spacer(Modifier.height(AppDimens.Space16))
     }
 }
 

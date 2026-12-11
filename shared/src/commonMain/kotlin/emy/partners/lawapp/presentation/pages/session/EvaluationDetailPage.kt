@@ -40,7 +40,10 @@ import emy.partners.lawapp.presentation.ui.components.StatusBadgeTone
 import emy.partners.lawapp.presentation.ui.components.TonalButton
 import emy.partners.lawapp.presentation.ui.components.appHorizontalSafeDrawing
 import emy.partners.lawapp.presentation.ui.components.appNavigationBars
+import emy.partners.lawapp.data.local.AppLanguage
+import emy.partners.lawapp.presentation.settings.LocalAppUiController
 import emy.partners.lawapp.presentation.ui.formatDateRange
+import emy.partners.lawapp.presentation.ui.formatLocalDateWithYear
 import emy.partners.lawapp.presentation.ui.formatQuestionProgress
 import emy.partners.lawapp.presentation.ui.formatSubmissionScore
 import emy.partners.lawapp.presentation.ui.joinMeta
@@ -66,8 +69,11 @@ import lawapp.shared.generated.resources.eval_status_available
 import lawapp.shared.generated.resources.eval_status_done
 import lawapp.shared.generated.resources.eval_status_in_progress
 import lawapp.shared.generated.resources.eval_students_code
+import lawapp.shared.generated.resources.eval_submission_correct
 import lawapp.shared.generated.resources.eval_submission_empty
+import lawapp.shared.generated.resources.eval_submission_incorrect
 import lawapp.shared.generated.resources.eval_submission_score
+import lawapp.shared.generated.resources.eval_submission_submitted_at
 import lawapp.shared.generated.resources.eval_submission_title
 import org.jetbrains.compose.resources.stringResource
 
@@ -288,7 +294,9 @@ fun EvaluationDetailBuild(
 
 @Composable
 private fun SubmissionCard(submission: EvaluationSubmissionDetailDto) {
+    val english = LocalAppUiController.current.settings.language == AppLanguage.English
     val scoreLabel = formatSubmissionScore(submission.scoreQcm, submission.totalScore)
+    val submittedAt = formatLocalDateWithYear(submission.submittedAt, english)
     AppCard {
         Text(
             text = stringResource(Res.string.eval_submission_title),
@@ -307,6 +315,13 @@ private fun SubmissionCard(submission: EvaluationSubmissionDetailDto) {
                 tone = StatusBadgeTone.Warning,
             )
         }
+        submittedAt?.let { date ->
+            Spacer(Modifier.height(AppDimens.Space8))
+            DetailInfo(
+                label = stringResource(Res.string.eval_submission_submitted_at, date),
+                value = date,
+            )
+        }
         submission.answers.forEach { answer ->
             val title = answer.questionTitle?.takeIf { it.isNotBlank() } ?: return@forEach
             val response = answer.selectedOptionText?.takeIf { it.isNotBlank() }
@@ -323,6 +338,17 @@ private fun SubmissionCard(submission: EvaluationSubmissionDetailDto) {
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            answer.optionCorrect?.let { correct ->
+                Spacer(Modifier.height(AppDimens.Space4))
+                StatusBadge(
+                    text = if (correct) {
+                        stringResource(Res.string.eval_submission_correct)
+                    } else {
+                        stringResource(Res.string.eval_submission_incorrect)
+                    },
+                    tone = if (correct) StatusBadgeTone.Success else StatusBadgeTone.Warning,
+                )
+            }
         }
     }
 }

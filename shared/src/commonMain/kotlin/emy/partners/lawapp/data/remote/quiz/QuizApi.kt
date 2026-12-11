@@ -279,27 +279,50 @@ object QuizRepository {
 
     fun history(): List<QuizSummary> = cachedQuizzes().filter { it.highestCompletedLevelOrder > 0 || it.completed }
 
-    suspend fun recordLevelProgress(quizId: Long, levelOrder: Int, score: Double): Result<Unit> {
+    suspend fun recordLevelProgress(
+        quizId: Long,
+        levelOrder: Int,
+        score: Double,
+        completed: Boolean = false,
+    ): Result<Unit> {
         val token = requireToken()
             ?: return Result.failure(QuizApiException("Connectez-vous pour enregistrer la progression."))
-        return api.recordLevelProgress(token, quizId, levelOrder, score).onSuccess {
-            val current = cachedQuizzes().toMutableList()
-            val index = current.indexOfFirst { it.id == quizId }
-            if (index >= 0) {
-                val item = current[index]
-                val nextCompleted = (item.highestCompletedLevelOrder).coerceAtLeast(levelOrder)
-                val total = item.totalLevels.coerceAtLeast(nextCompleted)
-                current[index] = item.copy(
-                    highestCompletedLevelOrder = nextCompleted,
-                    totalLevels = total,
-                    progressPercent = if (total > 0) (nextCompleted.toFloat() / total).coerceIn(0f, 1f) else item.progressPercent,
-                    completed = total > 0 && nextCompleted >= total,
-                    score = score,
-                )
-                memoryCache = current
-                persistCache(current)
-            }
-        }
+        applyLocalProgress(
+            quizId = quizId,
+            levelOrder = levelOrder,
+            score = score,
+            completed = completed,
+        )
+        return api.recordLevelProgress(token, quizId, levelOrder, score)
+    }
+
+    fun applyLocalProgress(
+        quizId: Long,
+        levelOrder: Int,
+        score: Double,
+        completed: Boolean = false,
+    ) {
+        val current = cachedQuizzes().toMutableList()
+        val index = current.indexOfFirst { it.id == quizId }
+        if (index < 0) return
+        val item = current[index]
+        val nextCompleted = item.highestCompletedLevelOrder.coerceAtLeast(levelOrder)
+        val total = item.totalLevels.coerceAtLeast(nextCompleted)
+        current[index] = item.copy(
+            highestCompletedLevelOrder = nextCompleted,
+            totalLevels = total,
+            progressPercent = if (completed || (total > 0 && nextCompleted >= total)) {
+                1f
+            } else if (total > 0) {
+                (nextCompleted.toFloat() / total).coerceIn(0f, 1f)
+            } else {
+                item.progressPercent
+            },
+            completed = completed || (total > 0 && nextCompleted >= total),
+            score = score,
+        )
+        memoryCache = current
+        persistCache(current)
     }
 
     private fun requireToken(): String? =
