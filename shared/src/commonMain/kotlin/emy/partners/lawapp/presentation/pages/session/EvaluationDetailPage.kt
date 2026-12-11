@@ -13,6 +13,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,6 +31,7 @@ import emy.partners.lawapp.data.remote.evaluation.EvaluationSubmissionDetailDto
 import emy.partners.lawapp.presentation.ui.components.AppCard
 import emy.partners.lawapp.presentation.ui.components.BrandHeader
 import emy.partners.lawapp.presentation.ui.components.HiddenProgressBar
+import emy.partners.lawapp.presentation.ui.components.SkeletonList
 import kotlinx.coroutines.launch
 import emy.partners.lawapp.presentation.ui.components.PrimaryButton
 import emy.partners.lawapp.presentation.ui.components.ScoreBlock
@@ -40,6 +42,7 @@ import emy.partners.lawapp.presentation.ui.components.appHorizontalSafeDrawing
 import emy.partners.lawapp.presentation.ui.components.appNavigationBars
 import emy.partners.lawapp.presentation.ui.formatDateRange
 import emy.partners.lawapp.presentation.ui.formatQuestionProgress
+import emy.partners.lawapp.presentation.ui.formatSubmissionScore
 import emy.partners.lawapp.presentation.ui.joinMeta
 import lawapp.shared.generated.resources.Res
 import lawapp.shared.generated.resources.action_back
@@ -115,10 +118,36 @@ fun EvaluationDetailBuild(
     val duration = evaluation.compteurMinutes?.takeIf { it > 0 }?.let { "$it min" }
         ?: evaluation.duration.takeIf { it.isNotBlank() && !it.contains("null", ignoreCase = true) }
     val scope = rememberCoroutineScope()
-    var submission by remember(evaluation.id) { mutableStateOf<EvaluationSubmissionDetailDto?>(null) }
-    var submissionLoading by remember(evaluation.id) { mutableStateOf(false) }
+    var submission by remember(evaluation.id) {
+        mutableStateOf(EvaluationRepository.cachedMySubmission(evaluation.id))
+    }
+    var submissionLoading by remember(evaluation.id) {
+        mutableStateOf(completed && EvaluationRepository.cachedMySubmission(evaluation.id) == null)
+    }
     var submissionMessage by remember(evaluation.id) { mutableStateOf<String?>(null) }
     val emptySubmission = stringResource(Res.string.eval_submission_empty)
+
+    fun applySubmission(loaded: EvaluationSubmissionDetailDto) {
+        submission = loaded
+        val hasContent = loaded.totalScore != null ||
+            loaded.scoreQcm != null ||
+            loaded.answers.isNotEmpty()
+        submissionMessage = if (hasContent) null else emptySubmission
+    }
+
+    LaunchedEffect(evaluation.id, completed) {
+        if (!completed) return@LaunchedEffect
+        EvaluationRepository.cachedMySubmission(evaluation.id)?.let(::applySubmission)
+        submissionLoading = submission == null
+        EvaluationRepository.loadMySubmission(evaluation.id)
+            .onSuccess { loaded -> applySubmission(loaded) }
+            .onFailure { error ->
+                if (submission == null) {
+                    submissionMessage = error.message ?: emptySubmission
+                }
+            }
+        submissionLoading = false
+    }
 
     Column(
         modifier
@@ -202,30 +231,29 @@ fun EvaluationDetailBuild(
             }
             Spacer(Modifier.height(AppDimens.Space16))
             if (completed) {
-                PrimaryButton(
-                    text = stringResource(Res.string.action_see_submission),
-                    loading = submissionLoading,
-                    onClick = {
-                        submissionLoading = true
-                        submissionMessage = null
-                        scope.launch {
-                            EvaluationRepository.loadMySubmission(evaluation.id)
-                                .onSuccess { loaded ->
-                                    submission = loaded
-                                    val hasContent = loaded.totalScore != null ||
-                                        loaded.scoreQcm != null ||
-                                        loaded.answers.isNotEmpty()
-                                    submissionMessage = if (hasContent) null else emptySubmission
+                if (submission == null) {
+                    if (submissionLoading) {
+                        SkeletonList(count = 1)
+                    } else {
+                        PrimaryButton(
+                            text = stringResource(Res.string.action_see_submission),
+                            loading = false,
+                            onClick = {
+                                submissionLoading = true
+                                submissionMessage = null
+                                scope.launch {
+                                    EvaluationRepository.loadMySubmission(evaluation.id)
+                                        .onSuccess { loaded -> applySubmission(loaded) }
+                                        .onFailure { error ->
+                                            submissionMessage = error.message ?: emptySubmission
+                                        }
+                                    submissionLoading = false
                                 }
-                                .onFailure { error ->
-                                    submission = null
-                                    submissionMessage = error.message ?: emptySubmission
-                                }
-                            submissionLoading = false
-                        }
-                    },
-                )
-                Spacer(Modifier.height(AppDimens.Space8))
+                            },
+                        )
+                    }
+                    Spacer(Modifier.height(AppDimens.Space8))
+                }
                 TonalButton(
                     text = stringResource(Res.string.action_revise_quiz),
                     onClick = onReviseWithQuiz,
@@ -260,7 +288,7 @@ fun EvaluationDetailBuild(
 
 @Composable
 private fun SubmissionCard(submission: EvaluationSubmissionDetailDto) {
-    val score = submission.totalScore ?: submission.scoreQcm
+    val scoreLabel = formatSubmissionScore(submission.scoreQcm, submission.totalScore)
     AppCard {
         Text(
             text = stringResource(Res.string.eval_submission_title),
@@ -270,9 +298,9 @@ private fun SubmissionCard(submission: EvaluationSubmissionDetailDto) {
         Spacer(Modifier.height(AppDimens.Space8))
         DetailInfo(
             label = stringResource(Res.string.eval_submission_score),
-            value = if (score == null) "—" else "${score.toInt()} %",
+            value = scoreLabel ?: "—",
         )
-        if (score == null) {
+        if (scoreLabel == null) {
             Spacer(Modifier.height(AppDimens.Space8))
             StatusBadge(
                 text = stringResource(Res.string.badge_not_graded),

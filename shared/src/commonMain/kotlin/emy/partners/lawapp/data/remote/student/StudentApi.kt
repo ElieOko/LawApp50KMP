@@ -129,6 +129,25 @@ object StudentRepository {
 
     private val api = StudentApi()
     private val store: LocalStore by lazy { createLocalStore() }
+    private var memoryPath: AcademicPathDto? = null
+    private var memoryPathUserId: Long? = null
+    private var memoryPromotions: List<NamedOption> = emptyList()
+    private var memoryEtablissements: List<NamedOption> = emptyList()
+
+    fun cachedAcademicPath(): AcademicPathDto? {
+        val userId = AuthRepository.currentSession?.profile?.userId
+        return memoryPath.takeIf { memoryPathUserId == userId }
+    }
+
+    fun cachedPromotions(): List<NamedOption> = memoryPromotions
+    fun cachedEtablissements(): List<NamedOption> = memoryEtablissements
+
+    fun clearCache() {
+        memoryPath = null
+        memoryPathUserId = null
+        memoryPromotions = emptyList()
+        memoryEtablissements = emptyList()
+    }
 
     fun isStudentProfileCompleted(userId: Long?): Boolean {
         if (userId == null) return false
@@ -139,14 +158,23 @@ object StudentRepository {
         store.putString(KEY_STUDENT_DONE_PREFIX + userId, "1")
     }
 
-    suspend fun loadPromotions(): Result<List<NamedOption>> = api.getPromotions()
+    suspend fun loadPromotions(): Result<List<NamedOption>> =
+        api.getPromotions().onSuccess { memoryPromotions = it }
 
-    suspend fun loadEtablissements(): Result<List<NamedOption>> = api.getEtablissements()
+    suspend fun loadEtablissements(): Result<List<NamedOption>> =
+        api.getEtablissements().onSuccess { memoryEtablissements = it }
 
-    suspend fun loadMyAcademicPath(): Result<AcademicPathDto> {
-        val token = AuthRepository.currentSession?.accessToken?.takeIf { it.isNotBlank() }
+    suspend fun loadMyAcademicPath(forceRefresh: Boolean = false): Result<AcademicPathDto> {
+        val session = AuthRepository.currentSession
+        val token = session?.accessToken?.takeIf { it.isNotBlank() }
             ?: return Result.failure(StudentApiException("Connectez-vous pour voir votre parcours."))
-        return api.getMyAcademicPath(token)
+        if (!forceRefresh) {
+            cachedAcademicPath()?.let { return Result.success(it) }
+        }
+        return api.getMyAcademicPath(token).onSuccess { path ->
+            memoryPath = path
+            memoryPathUserId = session.profile?.userId
+        }
     }
 
     suspend fun saveAcademicPath(

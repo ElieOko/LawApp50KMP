@@ -725,6 +725,11 @@ data class EvaluationSubmissionDetailDto(
     val answers: List<EvaluationSubmissionAnswerDto> = emptyList(),
 )
 
+data class SubmissionHistoryItem(
+    val session: emy.partners.lawapp.domain.models.EvaluationSession,
+    val submission: EvaluationSubmissionDetailDto? = null,
+)
+
 @Serializable
 data class EvaluationSubmissionSummaryDto(
     val submissionId: Long? = null,

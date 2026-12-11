@@ -46,9 +46,29 @@ class PaymentApiException(message: String) : Exception(message)
 
 object PaymentRepository {
     private val api = PaymentApi()
+    private var memoryPremium: Boolean? = null
+    private var memoryUserId: Long? = null
 
-    suspend fun isPremium(): Boolean? {
-        val token = AuthRepository.currentSession?.accessToken?.takeIf { it.isNotBlank() } ?: return null
-        return api.subscriptionStatus(token).getOrNull()?.premium
+    fun cachedPremium(): Boolean? {
+        val userId = AuthRepository.currentSession?.profile?.userId
+        return memoryPremium.takeIf { memoryUserId == userId }
+    }
+
+    fun clearCache() {
+        memoryPremium = null
+        memoryUserId = null
+    }
+
+    suspend fun isPremium(forceRefresh: Boolean = false): Boolean? {
+        val session = AuthRepository.currentSession ?: return null
+        val token = session.accessToken.takeIf { it.isNotBlank() } ?: return null
+        val userId = session.profile?.userId
+        if (!forceRefresh && userId != null && memoryUserId == userId && memoryPremium != null) {
+            return memoryPremium
+        }
+        val premium = api.subscriptionStatus(token).getOrNull()?.premium
+        memoryUserId = userId
+        memoryPremium = premium
+        return premium
     }
 }

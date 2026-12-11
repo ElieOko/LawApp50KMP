@@ -4,6 +4,7 @@ import emy.partners.lawapp.data.remote.sanitizeServerText
 import emy.partners.lawapp.presentation.ui.formatLocalDateShort
 import emy.partners.lawapp.presentation.ui.formatQuestionProgress
 import emy.partners.lawapp.presentation.ui.formatScoreValue
+import emy.partners.lawapp.presentation.ui.formatSubmissionScore
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -33,6 +34,13 @@ class ServerTextTest {
     fun formatsScoreWithoutNullPercent() {
         assertEquals("—", formatScoreValue(null))
         assertEquals("86\u00A0%", formatScoreValue(86))
+    }
+
+    @Test
+    fun formatsSubmissionScoreFromTotalOrQcm() {
+        assertEquals("86\u00A0%", formatSubmissionScore(80.0, 86.4))
+        assertEquals("80\u00A0%", formatSubmissionScore(80.0, null))
+        assertNull(formatSubmissionScore(null, null))
     }
 
     @Test

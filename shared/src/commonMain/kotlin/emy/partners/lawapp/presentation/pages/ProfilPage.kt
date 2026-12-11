@@ -64,6 +64,7 @@ import emy.partners.lawapp.presentation.ui.components.Chevron
 import emy.partners.lawapp.presentation.ui.components.DestructiveOutlinedButton
 import emy.partners.lawapp.presentation.ui.components.ListRow
 import emy.partners.lawapp.presentation.ui.components.PrimaryButton
+import emy.partners.lawapp.presentation.ui.components.SkeletonList
 import emy.partners.lawapp.presentation.ui.components.appHorizontalSafeDrawing
 import emy.partners.lawapp.presentation.ui.components.appNavigationBars
 import emy.partners.lawapp.presentation.ui.joinMeta
@@ -191,8 +192,20 @@ fun ProfilBuild(
     val isLoggedIn = !currentSession?.accessToken.isNullOrBlank()
     val profile = currentSession?.profile.takeIf { isLoggedIn }
 
-    var selectableAccounts by remember { mutableStateOf<List<SelectableAccountDto>>(emptyList()) }
-    var selectedAccountName by remember { mutableStateOf("") }
+    var selectableAccounts by remember(profile?.userId) {
+        mutableStateOf(
+            AuthRepository.cachedSelectableAccounts().filter { account ->
+                account.name.equals("student", ignoreCase = true) ||
+                    account.name.equals("teacher", ignoreCase = true)
+            },
+        )
+    }
+    var selectedAccountName by remember(profile?.userId) {
+        mutableStateOf(selectableAccounts.firstOrNull()?.displayLabel.orEmpty())
+    }
+    var loadingAccounts by remember(profile?.userId) {
+        mutableStateOf(profile?.hasAccountType != true && selectableAccounts.isEmpty())
+    }
     var isSaving by remember { mutableStateOf(false) }
     var isRefreshing by remember { mutableStateOf(false) }
     var isEditing by remember { mutableStateOf(false) }
@@ -200,8 +213,19 @@ fun ProfilBuild(
     var confirmLogout by remember { mutableStateOf(false) }
     var confirmAccountType by remember { mutableStateOf(false) }
 
-    var promotions by remember { mutableStateOf<List<NamedOption>>(emptyList()) }
-    var etablissements by remember { mutableStateOf<List<NamedOption>>(emptyList()) }
+    var promotions by remember(profile?.userId) {
+        mutableStateOf(StudentRepository.cachedPromotions())
+    }
+    var etablissements by remember(profile?.userId) {
+        mutableStateOf(StudentRepository.cachedEtablissements())
+    }
+    var loadingStudentCatalog by remember(profile?.userId) {
+        mutableStateOf(
+            profile?.isStudent == true &&
+                !StudentRepository.isStudentProfileCompleted(profile.userId) &&
+                StudentRepository.cachedPromotions().isEmpty(),
+        )
+    }
     var selectedPromotionName by remember { mutableStateOf("") }
     var selectedEtablissementName by remember { mutableStateOf("") }
     var matricule by remember { mutableStateOf("") }
@@ -211,14 +235,30 @@ fun ProfilBuild(
     var studentProfileDone by remember(profile?.userId) {
         mutableStateOf(StudentRepository.isStudentProfileCompleted(profile?.userId))
     }
-    var teacherTypes by remember { mutableStateOf<List<NamedOption>>(emptyList()) }
+    var teacherTypes by remember(profile?.userId) {
+        mutableStateOf(TeacherRepository.cachedTeacherTypes())
+    }
+    var loadingTeacherCatalog by remember(profile?.userId) {
+        mutableStateOf(
+            profile?.isTeacher == true &&
+                !TeacherRepository.isTeacherProfileCompleted(profile.userId) &&
+                TeacherRepository.cachedTeacherTypes().isEmpty(),
+        )
+    }
     var selectedTeacherTypeName by remember { mutableStateOf("") }
     var teacherDepartement by remember { mutableStateOf("") }
     var teacherJustificatif by remember { mutableStateOf("") }
     var teacherGender by remember { mutableStateOf(genderMale) }
     var teacherEtablissementName by remember { mutableStateOf("") }
-    var subscriptionPremium by remember { mutableStateOf<Boolean?>(null) }
-    var academicPath by remember { mutableStateOf<AcademicPathDto?>(null) }
+    var subscriptionPremium by remember(profile?.userId) {
+        mutableStateOf(PaymentRepository.cachedPremium() ?: profile?.premium)
+    }
+    var academicPath by remember(profile?.userId) {
+        mutableStateOf(StudentRepository.cachedAcademicPath())
+    }
+    var loadingAcademicPath by remember(profile?.userId) {
+        mutableStateOf(profile?.isStudent == true && StudentRepository.cachedAcademicPath() == null)
+    }
     var teacherProfileDone by remember(profile?.userId) {
         mutableStateOf(TeacherRepository.isTeacherProfileCompleted(profile?.userId))
     }
@@ -253,19 +293,40 @@ fun ProfilBuild(
 
     LaunchedEffect(isLoggedIn, profile?.userId, profile?.isStudent) {
         if (!isLoggedIn) return@LaunchedEffect
-        subscriptionPremium = PaymentRepository.isPremium()
+        PaymentRepository.cachedPremium()?.let { subscriptionPremium = it }
+        subscriptionPremium = PaymentRepository.isPremium(forceRefresh = true) ?: subscriptionPremium
         if (profile?.isStudent == true) {
-            StudentRepository.loadMyAcademicPath().onSuccess { path ->
-                academicPath = path
-                if (path.promotionId != null) {
-                    studentProfileDone = true
+            StudentRepository.cachedAcademicPath()?.let { academicPath = it }
+            loadingAcademicPath = academicPath == null
+            StudentRepository.loadMyAcademicPath(forceRefresh = academicPath != null)
+                .onSuccess { path ->
+                    academicPath = path
+                    if (path.promotionId != null) {
+                        studentProfileDone = true
+                    }
                 }
-            }
+            loadingAcademicPath = false
+        } else {
+            loadingAcademicPath = false
         }
     }
 
     LaunchedEffect(isLoggedIn, profile?.userId, profile?.hasAccountType) {
-        if (!isLoggedIn || profile?.hasAccountType == true) return@LaunchedEffect
+        if (!isLoggedIn || profile?.hasAccountType == true) {
+            loadingAccounts = false
+            return@LaunchedEffect
+        }
+        val cached = AuthRepository.cachedSelectableAccounts().filter {
+            it.name.equals("student", ignoreCase = true) ||
+                it.name.equals("teacher", ignoreCase = true)
+        }
+        if (cached.isNotEmpty()) {
+            selectableAccounts = cached
+            if (selectedAccountName.isBlank()) {
+                selectedAccountName = cached.first().displayLabel
+            }
+        }
+        loadingAccounts = selectableAccounts.isEmpty()
         AuthRepository.getSelectableAccounts().onSuccess { accounts ->
             selectableAccounts = accounts.filter {
                 it.name.equals("student", ignoreCase = true) ||
@@ -275,10 +336,21 @@ fun ProfilBuild(
                 selectedAccountName = selectableAccounts.firstOrNull()?.displayLabel.orEmpty()
             }
         }
+        loadingAccounts = false
     }
 
     LaunchedEffect(isLoggedIn, profile?.isStudent, studentProfileDone) {
-        if (!isLoggedIn || profile?.isStudent != true || studentProfileDone) return@LaunchedEffect
+        if (!isLoggedIn || profile?.isStudent != true || studentProfileDone) {
+            loadingStudentCatalog = false
+            return@LaunchedEffect
+        }
+        if (promotions.isEmpty()) {
+            promotions = StudentRepository.cachedPromotions()
+        }
+        if (etablissements.isEmpty()) {
+            etablissements = StudentRepository.cachedEtablissements()
+        }
+        loadingStudentCatalog = promotions.isEmpty()
         val promoResult = StudentRepository.loadPromotions()
         val schoolResult = StudentRepository.loadEtablissements()
         promoResult.onSuccess { list ->
@@ -293,10 +365,18 @@ fun ProfilBuild(
                 selectedEtablissementName = list.firstOrNull()?.name.orEmpty()
             }
         }
+        loadingStudentCatalog = false
     }
 
     LaunchedEffect(isLoggedIn, profile?.isTeacher, teacherProfileDone) {
-        if (!isLoggedIn || profile?.isTeacher != true || teacherProfileDone) return@LaunchedEffect
+        if (!isLoggedIn || profile?.isTeacher != true || teacherProfileDone) {
+            loadingTeacherCatalog = false
+            return@LaunchedEffect
+        }
+        if (teacherTypes.isEmpty()) {
+            teacherTypes = TeacherRepository.cachedTeacherTypes()
+        }
+        loadingTeacherCatalog = teacherTypes.isEmpty()
         TeacherRepository.loadTeacherTypes().onSuccess { list ->
             teacherTypes = list
             if (selectedTeacherTypeName.isBlank()) {
@@ -313,6 +393,7 @@ fun ProfilBuild(
         } else if (teacherEtablissementName.isBlank()) {
             teacherEtablissementName = etablissements.firstOrNull()?.name.orEmpty()
         }
+        loadingTeacherCatalog = false
     }
 
     AuthLoadingDialog(
@@ -339,6 +420,11 @@ fun ProfilBuild(
                 currentSession = null
                 selectableAccounts = emptyList()
                 selectedAccountName = ""
+                academicPath = null
+                subscriptionPremium = null
+                promotions = emptyList()
+                etablissements = emptyList()
+                teacherTypes = emptyList()
                 isEditing = false
             },
             onDismiss = { confirmLogout = false },
@@ -393,6 +479,13 @@ fun ProfilBuild(
                     city = updated.profile?.city.orEmpty()
                     firstName = updated.profile?.firstName.orEmpty()
                     lastName = updated.profile?.lastName.orEmpty()
+                    subscriptionPremium = PaymentRepository.isPremium(forceRefresh = true)
+                        ?: updated.profile?.premium
+                    if (updated.profile?.isStudent == true) {
+                        StudentRepository.loadMyAcademicPath(forceRefresh = true).onSuccess { path ->
+                            academicPath = path
+                        }
+                    }
                 }
                 .onFailure { error ->
                     popup = ProfilePopup(
@@ -481,25 +574,31 @@ fun ProfilBuild(
                     Spacer(Modifier.height(AppDimens.Space16))
                 }
 
-                academicPath?.let { path ->
+                if (profile?.isStudent == true && (academicPath != null || loadingAcademicPath)) {
                     AppCard {
                         Text(
                             text = stringResource(Res.string.profile_academic_path),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
-                        ProfileInfoRow(
-                            stringResource(Res.string.profile_faculty),
-                            path.facultyName.orUnspecified(notSpecified),
-                        )
-                        ProfileInfoRow(
-                            stringResource(Res.string.profile_school),
-                            path.etablissementName.orUnspecified(notSpecified),
-                        )
-                        ProfileInfoRow(
-                            stringResource(Res.string.profile_matricule),
-                            path.matricule.orUnspecified(notSpecified),
-                        )
+                        val path = academicPath
+                        if (path == null) {
+                            Spacer(Modifier.height(AppDimens.Space12))
+                            SkeletonList(count = 1)
+                        } else {
+                            ProfileInfoRow(
+                                stringResource(Res.string.profile_faculty),
+                                path.facultyName.orUnspecified(notSpecified),
+                            )
+                            ProfileInfoRow(
+                                stringResource(Res.string.profile_school),
+                                path.etablissementName.orUnspecified(notSpecified),
+                            )
+                            ProfileInfoRow(
+                                stringResource(Res.string.profile_matricule),
+                                path.matricule.orUnspecified(notSpecified),
+                            )
+                        }
                     }
                     Spacer(Modifier.height(AppDimens.Space16))
                 }
@@ -617,7 +716,10 @@ fun ProfilBuild(
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        if (selectableAccounts.isNotEmpty()) {
+                        if (loadingAccounts && selectableAccounts.isEmpty()) {
+                            Spacer(Modifier.height(AppDimens.Space12))
+                            SkeletonList(count = 1)
+                        } else if (selectableAccounts.isNotEmpty()) {
                             Spacer(Modifier.height(AppDimens.Space12))
                             AuthChoiceChips(
                                 label = stringResource(Res.string.profile_account_type),
@@ -649,6 +751,10 @@ fun ProfilBuild(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Spacer(Modifier.height(AppDimens.Space12))
+                        if (loadingStudentCatalog && promotions.isEmpty()) {
+                            SkeletonList(count = 2)
+                            Spacer(Modifier.height(AppDimens.Space12))
+                        }
                         if (promotions.isNotEmpty()) {
                             Text(stringResource(Res.string.profile_promotion), style = MaterialTheme.typography.labelLarge)
                             Spacer(Modifier.height(AppDimens.Space8))
@@ -747,6 +853,10 @@ fun ProfilBuild(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Spacer(Modifier.height(AppDimens.Space12))
+                        if (loadingTeacherCatalog && teacherTypes.isEmpty()) {
+                            SkeletonList(count = 2)
+                            Spacer(Modifier.height(AppDimens.Space12))
+                        }
                         if (teacherTypes.isNotEmpty()) {
                             Text(stringResource(Res.string.profile_teacher_type), style = MaterialTheme.typography.labelLarge)
                             Spacer(Modifier.height(AppDimens.Space8))

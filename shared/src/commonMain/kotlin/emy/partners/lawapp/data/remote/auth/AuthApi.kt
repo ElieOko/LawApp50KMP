@@ -517,8 +517,15 @@ object AuthRepository {
         confirmPassword: String,
     ): Result<Unit> = api.resetPassword(identifier, code, newPassword, confirmPassword)
 
+    private var memorySelectableAccounts: List<SelectableAccountDto> = emptyList()
+
+    fun cachedSelectableAccounts(): List<SelectableAccountDto> = memorySelectableAccounts
+
     suspend fun getSelectableAccounts(): Result<List<SelectableAccountDto>> {
-        return api.getSelectableAccounts()
+        if (memorySelectableAccounts.isNotEmpty()) {
+            return Result.success(memorySelectableAccounts)
+        }
+        return api.getSelectableAccounts().onSuccess { memorySelectableAccounts = it }
     }
 
     suspend fun refreshProfile(): Result<AuthSession> {
@@ -624,9 +631,13 @@ object AuthRepository {
 
     fun clearSession() {
         currentSession = null
+        memorySelectableAccounts = emptyList()
         store.remove(KEY_SESSION)
         store.remove(KEY_PROFILE)
         emy.partners.lawapp.data.remote.contenu.ContenuRepository.onAuthUserChanged()
+        emy.partners.lawapp.data.remote.student.StudentRepository.clearCache()
+        emy.partners.lawapp.data.remote.payment.PaymentRepository.clearCache()
+        emy.partners.lawapp.data.remote.teacher.TeacherRepository.clearCache()
     }
 
     private fun applySelectedAccount(
