@@ -3,7 +3,6 @@ package emy.partners.lawapp.presentation.pages.explore
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,7 +17,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,10 +35,20 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import emy.partners.lawapp.data.Constants
 import emy.partners.lawapp.domain.models.Blog
-import emy.partners.lawapp.presentation.themes.BlueDark
+import emy.partners.lawapp.presentation.ui.LawAppPreview
 import io.github.fletchmckee.liquid.liquefiable
 import io.github.fletchmckee.liquid.rememberLiquidState
+import lawapp.shared.generated.resources.Res
+import lawapp.shared.generated.resources.explore_about
+import lawapp.shared.generated.resources.explore_back
+import lawapp.shared.generated.resources.explore_level_clear
+import lawapp.shared.generated.resources.explore_metric_level
+import lawapp.shared.generated.resources.explore_metric_reading
+import lawapp.shared.generated.resources.explore_metric_theme
+import lawapp.shared.generated.resources.explore_reading_time
+import lawapp.shared.generated.resources.explore_start_reading
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun ExploreDetailPage(
@@ -65,6 +76,7 @@ fun ExploreDetailBuild(
     Column(
         Modifier
             .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
             .verticalScroll(scrollVertical)
     ) {
         Column(
@@ -72,16 +84,9 @@ fun ExploreDetailBuild(
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 20.dp)
         ) {
-            Text(
-                text = "< Retour a Explore",
-                color = Color.White,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(30.dp))
-                    .background(Color.White.copy(alpha = 0.14f))
-                    .clickable(onClick = onBack)
-                    .padding(horizontal = 14.dp, vertical = 9.dp)
-            )
+            TextButton(onClick = onBack) {
+                Text(stringResource(Res.string.explore_back))
+            }
             Spacer(Modifier.height(14.dp))
             Box(
                 Modifier
@@ -148,28 +153,40 @@ fun ExploreDetailBuild(
                 Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(28.dp))
-                    .background(Color.White.copy(alpha = 0.9f))
+                    .background(MaterialTheme.colorScheme.surface)
                     .padding(18.dp)
             ) {
                 Text(
-                    "A propos",
-                    color = Color.Black.copy(alpha = 0.88f),
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 22.sp
+                    stringResource(Res.string.explore_about),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
                 Spacer(Modifier.height(10.dp))
                 Text(
                     text = blog.description.ifBlank {
                         "Un contenu selectionne pour apprendre le droit avec une approche simple, pratique et orientee cas concrets."
                     },
-                    color = Color.Black.copy(alpha = 0.58f),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     lineHeight = 20.sp
                 )
                 Spacer(Modifier.height(18.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ExploreDetailMetric("Lecture", "6 min", Modifier.weight(1f))
-                    ExploreDetailMetric("Niveau", "Clair", Modifier.weight(1f))
-                    ExploreDetailMetric("Theme", blog.type, Modifier.weight(1f))
+                    ExploreDetailMetric(
+                        stringResource(Res.string.explore_metric_reading),
+                        stringResource(Res.string.explore_reading_time),
+                        Modifier.weight(1f),
+                    )
+                    ExploreDetailMetric(
+                        stringResource(Res.string.explore_metric_level),
+                        stringResource(Res.string.explore_level_clear),
+                        Modifier.weight(1f),
+                    )
+                    ExploreDetailMetric(
+                        stringResource(Res.string.explore_metric_theme),
+                        blog.type,
+                        Modifier.weight(1f),
+                    )
                 }
             }
             Spacer(Modifier.height(16.dp))
@@ -177,9 +194,12 @@ fun ExploreDetailBuild(
                 onClick = {},
                 modifier = Modifier.fillMaxWidth().height(54.dp),
                 shape = RoundedCornerShape(18.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = BlueDark)
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                )
             ) {
-                Text("Commencer la lecture", fontWeight = FontWeight.Bold)
+                Text(stringResource(Res.string.explore_start_reading), fontWeight = FontWeight.Bold)
             }
             Spacer(Modifier.height(90.dp))
         }
@@ -191,17 +211,26 @@ private fun ExploreDetailMetric(label: String, value: String, modifier: Modifier
     Column(
         modifier
             .clip(RoundedCornerShape(18.dp))
-            .background(BlueDark.copy(alpha = 0.08f))
+            .background(MaterialTheme.colorScheme.primaryContainer)
             .padding(10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(value, color = BlueDark, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
-        Text(label, color = Color.Black.copy(alpha = 0.46f), fontSize = 11.sp)
+        Text(
+            value,
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            fontWeight = FontWeight.ExtraBold,
+            fontSize = 15.sp,
+        )
+        Text(
+            label,
+            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f),
+            fontSize = 11.sp,
+        )
     }
 }
 
 @Composable
 @Preview(showBackground = true)
 fun ExploreDetailPreview() {
-    ExploreDetailBuild(Constants.blog.first())
+    LawAppPreview { ExploreDetailBuild(Constants.blog.first()) }
 }

@@ -3,7 +3,6 @@ package emy.partners.lawapp.presentation.pages.explore
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -22,38 +21,62 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import emy.partners.lawapp.data.Constants.blog
+import emy.partners.lawapp.data.remote.contenu.ContenuFeedItem
+import emy.partners.lawapp.data.remote.contenu.ContenuRepository
 import emy.partners.lawapp.domain.models.Blog
 import emy.partners.lawapp.domain.models.ContentDestination
 import emy.partners.lawapp.domain.models.UserGeneratedContent
 import emy.partners.lawapp.domain.models.buildExploreCatalog
 import emy.partners.lawapp.domain.models.defaultExploreTopics
-import emy.partners.lawapp.presentation.pages.auth.AuthColors
-import emy.partners.lawapp.presentation.pages.auth.AuthFormPanel
-import emy.partners.lawapp.presentation.pages.auth.AuthPrimaryButton
-import emy.partners.lawapp.presentation.settings.LocalAppUiController
-import emy.partners.lawapp.presentation.themes.BlueDark
+import emy.partners.lawapp.presentation.ui.AppDimens
+import emy.partners.lawapp.presentation.ui.LawAppPreview
+import emy.partners.lawapp.presentation.ui.components.AppCard
+import emy.partners.lawapp.presentation.ui.components.BrandHeader
+import emy.partners.lawapp.presentation.ui.components.EmptyState
+import emy.partners.lawapp.presentation.ui.components.StatusBadge
+import emy.partners.lawapp.presentation.ui.components.StatusBadgeTone
+import emy.partners.lawapp.presentation.ui.components.appHorizontalSafeDrawing
+import emy.partners.lawapp.presentation.ui.components.appNavigationBars
+import kotlinx.coroutines.launch
+import lawapp.shared.generated.resources.Res
+import lawapp.shared.generated.resources.explore_by_author
+import lawapp.shared.generated.resources.explore_empty_message
+import lawapp.shared.generated.resources.explore_empty_title
+import lawapp.shared.generated.resources.explore_featured
+import lawapp.shared.generated.resources.explore_featured_count
+import lawapp.shared.generated.resources.explore_new
+import lawapp.shared.generated.resources.explore_reading
+import lawapp.shared.generated.resources.explore_reading_count
+import lawapp.shared.generated.resources.explore_search
+import lawapp.shared.generated.resources.explore_see_more_count
+import lawapp.shared.generated.resources.explore_subtitle
+import lawapp.shared.generated.resources.explore_title
+import lawapp.shared.generated.resources.explore_your_posts
 import org.jetbrains.compose.resources.painterResource
-
-private val PageBgLight = Color(0xFFE8EEF7)
-private val PageBgDark = Color(0xFF0B1220)
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun ExplorePage(
@@ -65,6 +88,7 @@ fun ExplorePage(
     ExploreBuild(modifier, scrollVertical, createdContents, onBlogClick)
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ExploreBuild(
     modifier: Modifier = Modifier,
@@ -72,11 +96,13 @@ fun ExploreBuild(
     createdContents: List<UserGeneratedContent> = emptyList(),
     onBlogClick: (Blog) -> Unit = {},
 ) {
-    val ui = LocalAppUiController.current
-    val pageBg = if (ui.settings.darkMode) PageBgDark else PageBgLight
     val exploreContents = remember(createdContents) {
         createdContents.filter { it.destination == ContentDestination.Explore }
     }
+    var feed by remember { mutableStateOf(ContenuRepository.cachedFeed()) }
+    var refreshing by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val pullState = rememberPullToRefreshState()
     val topics = remember { defaultExploreTopics() }
     var selectedTopicId by remember { mutableStateOf(0) }
     var query by remember { mutableStateOf("") }
@@ -90,173 +116,175 @@ fun ExploreBuild(
             expanded = expanded,
         )
     }
+    val publications = remember(exploreContents, feed, query) {
+        val needle = query.trim().lowercase()
+        val remote = feed.filter { item ->
+            needle.isEmpty() ||
+                item.title.lowercase().contains(needle) ||
+                item.description.lowercase().contains(needle) ||
+                item.authorName.lowercase().contains(needle)
+        }
+        exploreContents to remote
+    }
 
-    Column(
-        modifier
+    LaunchedEffect(Unit) {
+        if (feed.isEmpty()) {
+            ContenuRepository.loadHomeFeed().onSuccess { feed = it }
+        }
+    }
+
+    PullToRefreshBox(
+        isRefreshing = refreshing,
+        onRefresh = {
+            if (refreshing) return@PullToRefreshBox
+            refreshing = true
+            scope.launch {
+                ContenuRepository.refreshHomeFeed()
+                    .onSuccess { feed = it }
+                refreshing = false
+            }
+        },
+        state = pullState,
+        modifier = modifier
             .fillMaxSize()
-            .background(pageBg)
-            .verticalScroll(scrollVertical)
-            .padding(horizontal = 14.dp)
-            .padding(top = 8.dp, bottom = 96.dp)
+            .background(MaterialTheme.colorScheme.background)
+            .appHorizontalSafeDrawing(),
     ) {
-        ExploreHeader()
-        Spacer(Modifier.height(14.dp))
-        androidx.compose.material3.OutlinedTextField(
-            value = query,
-            onValueChange = {
-                query = it
-                expanded = false
-            },
-            label = { Text("Rechercher un contenu") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(12.dp))
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        Column(
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(scrollVertical)
+                .padding(horizontal = AppDimens.ScreenHorizontal)
+                .padding(top = AppDimens.Space8)
+                .appNavigationBars()
+                .padding(bottom = AppDimens.BottomBarHeight + AppDimens.ListBottomExtra),
         ) {
-            topics.forEach { topic ->
-                val selected = topic.id == selectedTopicId
-                Text(
-                    text = topic.name,
-                    color = if (selected) Color.White else AuthColors.TextPrimary,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 13.sp,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(if (selected) AuthColors.AccentBright else Color.White)
-                        .clickable {
+            BrandHeader(
+                title = stringResource(Res.string.explore_title),
+                stats = stringResource(Res.string.explore_subtitle),
+            )
+            Spacer(Modifier.height(AppDimens.Space16))
+            OutlinedTextField(
+                value = query,
+                onValueChange = {
+                    query = it
+                    expanded = false
+                },
+                label = { Text(stringResource(Res.string.explore_search)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(AppDimens.Radius12),
+            )
+            Spacer(Modifier.height(AppDimens.Space12))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(AppDimens.Space8),
+            ) {
+                topics.forEach { topic ->
+                    FilterChip(
+                        selected = topic.id == selectedTopicId,
+                        onClick = {
                             selectedTopicId = topic.id
                             expanded = false
-                        }
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                )
-            }
-        }
-
-        Spacer(Modifier.height(16.dp))
-
-        if (exploreContents.isNotEmpty()) {
-            SectionTitle("Vos publications Explore")
-            Spacer(Modifier.height(10.dp))
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                contentPadding = PaddingValues(end = 4.dp),
-            ) {
-                items(exploreContents, key = { it.id }) { content ->
-                    UserExploreCard(content = content)
+                        },
+                        label = { Text(topic.name, style = MaterialTheme.typography.labelLarge) },
+                        shape = RoundedCornerShape(AppDimens.Radius12),
+                        colors = FilterChipDefaults.filterChipColors(),
+                    )
                 }
             }
-            Spacer(Modifier.height(18.dp))
-        }
 
-        AuthFormPanel {
-            SectionTitle(
-                title = if (selectedTopicId == 0) "A la une" else selectedTopic.name,
-                dark = true,
+            val (localPosts, remotePosts) = publications
+            if (localPosts.isNotEmpty() || remotePosts.isNotEmpty()) {
+                Spacer(Modifier.height(AppDimens.Space16))
+                Text(
+                    text = stringResource(Res.string.explore_your_posts),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(Modifier.height(AppDimens.Space8))
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(AppDimens.Space8),
+                    contentPadding = PaddingValues(end = AppDimens.Space4),
+                ) {
+                    items(localPosts, key = { "local-${it.id}" }) { content ->
+                        UserExploreCard(content = content)
+                    }
+                    items(remotePosts.take(8), key = { "remote-${it.id}" }) { item ->
+                        RemoteExploreCard(item = item)
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(AppDimens.Space16))
+            Text(
+                text = if (selectedTopicId == 0) {
+                    stringResource(Res.string.explore_featured)
+                } else {
+                    selectedTopic.name
+                },
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(AppDimens.Space4))
             Text(
                 text = if (catalog.total == 0) {
-                    "Aucun contenu dans cette thematique. Changez de filtre pour continuer a explorer."
+                    stringResource(Res.string.explore_empty_message)
                 } else {
-                    "${catalog.featured.size} contenu(s) mis en avant dans ${selectedTopic.name}"
+                    stringResource(Res.string.explore_featured_count, catalog.featured.size)
                 },
-                color = AuthColors.TextSecondary,
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(AppDimens.Space12))
             if (catalog.featured.isNotEmpty()) {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(AppDimens.Space12)) {
                     items(catalog.featured, key = { it.id }) { item ->
                         ExploreStoryCard(blog = item, onClick = { onBlogClick(item) })
                     }
                 }
+            } else if (catalog.total == 0) {
+                EmptyState(
+                    title = stringResource(Res.string.explore_empty_title),
+                    message = stringResource(Res.string.explore_empty_message),
+                    actionLabel = null,
+                )
             }
-        }
 
-        Spacer(Modifier.height(16.dp))
-
-        AuthFormPanel {
-            SectionTitle("Lecture de cette thematique", dark = true)
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(AppDimens.Space16))
             Text(
-                text = when {
-                    catalog.list.isEmpty() && catalog.featured.isEmpty() -> "Rien a afficher ici pour le moment."
-                    catalog.hiddenCount > 0 -> "${catalog.list.size} lecture(s) · ${catalog.hiddenCount} de plus"
-                    catalog.list.isEmpty() -> "Les lectures de cette thematique sont deja dans A la une."
-                    else -> "${catalog.list.size} lecture(s) isolee(s)"
-                },
-                color = AuthColors.TextSecondary,
-                fontSize = 13.sp,
+                text = stringResource(Res.string.explore_reading),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
             )
-            Spacer(Modifier.height(12.dp))
-            catalog.list.forEachIndexed { index, item ->
+            Spacer(Modifier.height(AppDimens.Space4))
+            Text(
+                text = stringResource(Res.string.explore_reading_count, catalog.list.size),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(AppDimens.Space12))
+            catalog.list.forEach { item ->
                 ExploreListRow(blog = item, onClick = { onBlogClick(item) })
-                if (index != catalog.list.lastIndex) {
-                    Spacer(Modifier.height(10.dp))
-                }
+                Spacer(Modifier.height(AppDimens.Space8))
             }
             if (catalog.hiddenCount > 0) {
-                Spacer(Modifier.height(12.dp))
-                AuthPrimaryButton(
-                    text = "Voir ${catalog.hiddenCount} de plus",
-                    onClick = { expanded = true },
-                )
+                TextButton(onClick = { expanded = true }) {
+                    Text(stringResource(Res.string.explore_see_more_count, catalog.hiddenCount))
+                }
             }
         }
     }
-}
-
-@Composable
-private fun ExploreHeader() {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(28.dp))
-            .background(
-                Brush.linearGradient(
-                    listOf(
-                        BlueDark.copy(alpha = 0.96f),
-                        Color(0xFF08092B).copy(alpha = 0.94f),
-                    )
-                )
-            )
-            .padding(18.dp)
-    ) {
-        Text("Explorer", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 26.sp)
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = "Explorez une thematique a la fois, sans tout charger d'un coup, pour une lecture plus fluide.",
-            color = Color.White.copy(alpha = 0.75f),
-            fontSize = 14.sp,
-            lineHeight = 19.sp,
-        )
-    }
-}
-
-@Composable
-private fun SectionTitle(title: String, dark: Boolean = false) {
-    Text(
-        text = title,
-        color = if (dark) AuthColors.TextPrimary else Color.White,
-        fontWeight = FontWeight.ExtraBold,
-        fontSize = 18.sp,
-    )
 }
 
 @Composable
 private fun ExploreStoryCard(blog: Blog, onClick: () -> Unit) {
-    Column(
-        modifier = Modifier
-            .width(220.dp)
-            .clip(RoundedCornerShape(22.dp))
-            .background(Color.White)
-            .clickable(onClick = onClick)
+    AppCard(
+        onClick = onClick,
+        modifier = Modifier.width(AppDimens.DropzoneHeight + AppDimens.Space32),
+        contentPadding = PaddingValues(0.dp),
     ) {
         Image(
             painter = painterResource(blog.background),
@@ -264,32 +292,25 @@ private fun ExploreStoryCard(blog: Blog, onClick: () -> Unit) {
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(128.dp),
+                .height(AppDimens.MediaPreviewHeight / 2 + AppDimens.Space16),
         )
-        Column(Modifier.padding(12.dp)) {
-            Text(
-                text = blog.type,
-                color = AuthColors.AccentBright,
-                fontWeight = FontWeight.Bold,
-                fontSize = 11.sp,
-            )
-            Spacer(Modifier.height(4.dp))
+        Column(Modifier.padding(AppDimens.Space12)) {
+            StatusBadge(text = blog.type, tone = StatusBadgeTone.Info)
+            Spacer(Modifier.height(AppDimens.Space8))
             Text(
                 text = blog.title,
-                color = AuthColors.TextPrimary,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 15.sp,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(AppDimens.Space4))
             Text(
                 text = blog.description,
-                color = AuthColors.TextSecondary,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                lineHeight = 16.sp,
             )
         }
     }
@@ -297,86 +318,97 @@ private fun ExploreStoryCard(blog: Blog, onClick: () -> Unit) {
 
 @Composable
 private fun ExploreListRow(blog: Blog, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(Color(0xFFF8FAFC))
-            .clickable(onClick = onClick)
-            .padding(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Image(
-            painter = painterResource(blog.background),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .size(64.dp)
-                .clip(RoundedCornerShape(14.dp)),
-        )
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                blog.title,
-                color = AuthColors.TextPrimary,
-                fontWeight = FontWeight.Bold,
-                fontSize = 15.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+    AppCard(onClick = onClick) {
+        Row(horizontalArrangement = Arrangement.spacedBy(AppDimens.Space12)) {
+            Image(
+                painter = painterResource(blog.background),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(AppDimens.AvatarSize)
+                    .clip(RoundedCornerShape(AppDimens.Radius12)),
             )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                blog.description,
-                color = AuthColors.TextSecondary,
-                fontSize = 12.sp,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                lineHeight = 16.sp,
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                "Par ${blog.author.username}",
-                color = AuthColors.AccentBright,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
+            Column(Modifier.weight(1f)) {
+                Text(
+                    blog.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(AppDimens.Space4))
+                Text(
+                    blog.description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(AppDimens.Space4))
+                Text(
+                    stringResource(Res.string.explore_by_author, blog.author.username),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
         }
     }
 }
 
 @Composable
 private fun UserExploreCard(content: UserGeneratedContent) {
-    Column(
-        modifier = Modifier
-            .width(240.dp)
-            .clip(RoundedCornerShape(22.dp))
-            .background(Color.White)
-            .padding(12.dp)
-    ) {
-        Text("Nouveau", color = AuthColors.AccentBright, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp)
+    AppCard(modifier = Modifier.width(AppDimens.DropzoneHeight + AppDimens.Space32)) {
+        StatusBadge(text = stringResource(Res.string.explore_new), tone = StatusBadgeTone.Info)
+        Spacer(Modifier.height(AppDimens.Space8))
         Text(
             content.title,
-            color = AuthColors.TextPrimary,
-            fontWeight = FontWeight.ExtraBold,
-            fontSize = 16.sp,
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(AppDimens.Space4))
         Text(
             content.description,
-            color = AuthColors.TextSecondary,
-            fontSize = 12.sp,
-            lineHeight = 16.sp,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 3,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.heightIn(max = 56.dp),
+            modifier = Modifier.heightIn(max = AppDimens.AvatarSize),
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(AppDimens.Space8))
         Text(
-            "Par ${content.author} · ${content.createdAt}",
-            color = Color(0xFF64748B),
-            fontSize = 11.sp,
+            stringResource(Res.string.explore_by_author, content.author),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun RemoteExploreCard(item: ContenuFeedItem) {
+    AppCard(modifier = Modifier.width(AppDimens.DropzoneHeight + AppDimens.Space32)) {
+        Text(
+            item.title,
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height(AppDimens.Space4))
+        Text(
+            item.description,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.heightIn(max = AppDimens.AvatarSize),
+        )
+        Spacer(Modifier.height(AppDimens.Space8))
+        Text(
+            stringResource(Res.string.explore_by_author, item.authorName),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
@@ -384,5 +416,11 @@ private fun UserExploreCard(content: UserGeneratedContent) {
 @Composable
 @Preview(showBackground = true)
 fun ExplorePreview() {
-    ExploreBuild()
+    LawAppPreview { ExploreBuild() }
+}
+
+@Composable
+@Preview(showBackground = true)
+fun ExplorePreviewDark() {
+    LawAppPreview(dark = true) { ExploreBuild() }
 }

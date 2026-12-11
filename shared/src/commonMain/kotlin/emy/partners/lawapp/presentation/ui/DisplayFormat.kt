@@ -10,6 +10,11 @@ fun formatSubmissionScore(scoreQcm: Double?, totalScore: Double?): String? {
     return "${score.toInt()}\u00A0%"
 }
 
+fun quizScorePercent(correct: Int, total: Int): Int {
+    if (total <= 0) return 0
+    return ((correct * 100) / total).coerceIn(0, 100)
+}
+
 fun formatQuestionProgress(completed: Int, total: Int): String? {
     if (total <= 0) return null
     return "$completed/$total"

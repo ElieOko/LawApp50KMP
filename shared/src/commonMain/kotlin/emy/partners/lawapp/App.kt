@@ -830,16 +830,20 @@ fun App() {
                     (screen as? LawAppScreen)?.locksAppNavigation != true
                 },
             ) { navigator ->
+                val lastScreen = navigator.lastItem as? LawAppScreen
+                val selectedTopLevel = lastScreen?.topLevelDestinationKind ?: TopLevelDestinationKind.Home
+                val showingTabRoot = appState.isTabRoot(navigator.lastItem)
+                val isFullScreenOverlay = lastScreen != null &&
+                    (!lastScreen.showsAppChrome || lastScreen.locksAppNavigation)
                 val topBarScrollState = appState.currentPageState?.scrollState ?: defaultTopBarScrollState
-                val selectedTopLevel = (navigator.lastItem as? LawAppScreen)
-                    ?.topLevelDestinationKind
-                    ?: TopLevelDestinationKind.Home
-                val showsAppChrome = (navigator.lastItem as? LawAppScreen)?.let { screen ->
-                    screen.showsAppChrome && !screen.locksAppNavigation
-                } != false
                 val isHomeChrome = selectedTopLevel == TopLevelDestinationKind.Home
+                var scaffoldPadding by remember { mutableStateOf(PaddingValues()) }
+                val goToTab: (TopLevelDestinationKind) -> Unit = { kind ->
+                    appState.visit(kind)
+                    navigator.goToKeptTab(appState.screenFor(kind))
+                }
                 val openCreate = {
-                    if ((navigator.lastItem as? LawAppScreen)?.locksAppNavigation != true) {
+                    if (lastScreen?.locksAppNavigation != true) {
                         val loggedIn = !AuthRepository.currentSession?.accessToken.isNullOrBlank()
                         if (!loggedIn) {
                             navigator.push(LoginScreen())
@@ -852,167 +856,161 @@ fun App() {
                         }
                     }
                 }
-                Scaffold(
-                    bottomBar = {
-                        if (showsAppChrome) {
-                            LawAppBottomBar(
-                                items = topLevelDestinations.map { destination ->
-                                    LawAppBottomBarItem(
-                                        id = destination.kind.name,
-                                        label = destination.name,
-                                        icon = destination.icon,
-                                    )
-                                },
-                                selectedId = selectedTopLevel.name,
-                                onItemClick = { item ->
-                                    if ((navigator.lastItem as? LawAppScreen)?.locksAppNavigation != true) {
-                                        topLevelDestinations
-                                            .firstOrNull { it.kind.name == item.id }
-                                            ?.let { destination ->
-                                                appState.visit(destination.kind)
-                                                val root = appState.screenFor(destination.kind)
-                                                if (navigator.lastItem !== root) {
-                                                    navigator.replaceAll(root)
-                                                }
-                                            }
-                                    }
-                                },
-                            )
-                        }
-                    },
-                    topBar = {
-                        if (showsAppChrome) {
-                            if (isHomeChrome) {
-                                TopBarCustom(
-                                    scrollState = topBarScrollState,
-                                    frosted = false,
-                                    onActionClick = openCreate
+                val navigationContext = LawAppNavigationContext(
+                    contentPadding = scaffoldPadding,
+                    state = appState,
+                    returnToTab = goToTab,
+                )
+                val authActions = remember(navigator) {
+                    AuthActions(
+                        openLogin = { navigator.push(LoginScreen()) },
+                        openRegister = { navigator.push(RegisterScreen()) },
+                    )
+                }
+                CompositionLocalProvider(
+                    LocalLawAppNavigationContext provides navigationContext,
+                    LocalAuthActions provides authActions,
+                ) {
+                    RedirectIfEvaluationLocked(navigator)
+                    Box(Modifier.fillMaxSize()) {
+                        Scaffold(
+                            bottomBar = {
+                                LawAppBottomBar(
+                                    items = topLevelDestinations.map { destination ->
+                                        LawAppBottomBarItem(
+                                            id = destination.kind.name,
+                                            label = destination.name,
+                                            icon = destination.icon,
+                                        )
+                                    },
+                                    selectedId = selectedTopLevel.name,
+                                    onItemClick = { item ->
+                                        if (lastScreen?.locksAppNavigation != true) {
+                                            topLevelDestinations
+                                                .firstOrNull { it.kind.name == item.id }
+                                                ?.let { destination -> goToTab(destination.kind) }
+                                        }
+                                    },
                                 )
-                            } else {
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp))
-                                        .liquid(liquidState)
-                                        .background(Color.Transparent)
-                                ) {
+                            },
+                            topBar = {
+                                if (isHomeChrome) {
                                     TopBarCustom(
                                         scrollState = topBarScrollState,
-                                        frosted = true,
+                                        frosted = false,
                                         onActionClick = openCreate
                                     )
+                                } else {
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp))
+                                            .liquid(liquidState)
+                                            .background(Color.Transparent)
+                                    ) {
+                                        TopBarCustom(
+                                            scrollState = topBarScrollState,
+                                            frosted = true,
+                                            onActionClick = openCreate
+                                        )
+                                    }
                                 }
                             }
-                        }
-                    }
-                    //            contentWindowInsets = WindowInsets(0, 0, 0, 0) // Désactive les insets par défaut
-                ) {
-
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .liquefiable(liquidState)
-                    ) {
-                        val hideJusticeBackground =
-                            !showsAppChrome ||
-                                selectedTopLevel == TopLevelDestinationKind.Profile ||
-                                selectedTopLevel == TopLevelDestinationKind.Explore ||
-                                selectedTopLevel == TopLevelDestinationKind.Quiz ||
-                                selectedTopLevel == TopLevelDestinationKind.Evaluation
-                        if (!hideJusticeBackground) {
-                            Image(
-                                painter = painterResource(Res.drawable.justice),
-                                contentDescription = null,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.matchParentSize(),
-                                colorFilter = ColorFilter.colorMatrix(
-                                    ColorMatrix().apply {
-                                        setToSaturation(0.7f) // 1 = normal, 0 = noir et blanc
-                                    }
-                                )
-                            )
-                        } else {
+                        ) { padding ->
+                            SideEffect { scaffoldPadding = padding }
                             Box(
                                 modifier = Modifier
-                                    .matchParentSize()
-                                    .background(
-                                        if (uiSettings.darkMode) Color(0xFF0B1220) else Color(0xFFE8EEF7)
-                                    )
-                            )
-                        }
-
-                        Box(
-                            modifier = Modifier
-                                .matchParentSize()
-                                .liquid(liquidState)
-                                .background(
-                                    if (hideJusticeBackground) {
-                                        Color.Transparent
-                                    } else {
-                                        Color.White.copy(alpha = 0.15f)
-                                    }
-                                )
-                        )
-                        val navigationContext = LawAppNavigationContext(
-                            contentPadding = it,
-                            state = appState,
-                            returnToTab = { kind ->
-                                appState.visit(kind)
-                                val root = appState.screenFor(kind)
-                                if (navigator.lastItem !== root) {
-                                    navigator.replaceAll(root)
-                                }
-                            },
-                        )
-                        val authActions = remember(navigator) {
-                            AuthActions(
-                                openLogin = { navigator.push(LoginScreen()) },
-                                openRegister = { navigator.push(RegisterScreen()) },
-                            )
-                        }
-                        Box(Modifier.fillMaxSize()) {
-                            CompositionLocalProvider(
-                                LocalLawAppNavigationContext provides navigationContext,
-                                LocalAuthActions provides authActions,
+                                    .fillMaxSize()
+                                    .liquefiable(liquidState)
                             ) {
-                                RedirectIfEvaluationLocked(navigator)
-                                val last = navigator.lastItem
-                                val showingTabRoot = appState.isTabRoot(last)
-                                val selectedKind = (last as? LawAppScreen)?.topLevelDestinationKind
-                                    ?: TopLevelDestinationKind.Home
-                                appState.visitedTabs.forEach { kind ->
-                                    val visible = showingTabRoot && selectedKind == kind
-                                    key(kind) {
+                                val hideJusticeBackground =
+                                    selectedTopLevel == TopLevelDestinationKind.Profile ||
+                                        selectedTopLevel == TopLevelDestinationKind.Explore ||
+                                        selectedTopLevel == TopLevelDestinationKind.Quiz ||
+                                        selectedTopLevel == TopLevelDestinationKind.Evaluation
+                                if (!hideJusticeBackground) {
+                                    Image(
+                                        painter = painterResource(Res.drawable.justice),
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.matchParentSize(),
+                                        colorFilter = ColorFilter.colorMatrix(
+                                            ColorMatrix().apply {
+                                                setToSaturation(0.7f)
+                                            }
+                                        )
+                                    )
+                                } else {
+                                    Box(
+                                        modifier = Modifier
+                                            .matchParentSize()
+                                            .background(
+                                                if (uiSettings.darkMode) Color(0xFF0B1220) else Color(0xFFE8EEF7)
+                                            )
+                                    )
+                                }
+
+                                Box(
+                                    modifier = Modifier
+                                        .matchParentSize()
+                                        .liquid(liquidState)
+                                        .background(
+                                            if (hideJusticeBackground) {
+                                                Color.Transparent
+                                            } else {
+                                                Color.White.copy(alpha = 0.15f)
+                                            }
+                                        )
+                                )
+                                Box(Modifier.fillMaxSize()) {
+                                    appState.visitedTabs.forEach { kind ->
+                                        val isSelected = kind == selectedTopLevel
+                                        key(kind) {
+                                            Box(
+                                                Modifier
+                                                    .fillMaxSize()
+                                                    .zIndex(if (isSelected) 1f else 0f)
+                                                    .graphicsLayer {
+                                                        alpha = if (isSelected) 1f else 0f
+                                                    }
+                                            ) {
+                                                appState.screenFor(kind).Content()
+                                            }
+                                        }
+                                    }
+                                    if (!showingTabRoot && !isFullScreenOverlay) {
                                         Box(
                                             Modifier
                                                 .fillMaxSize()
-                                                .zIndex(if (visible) 1f else 0f)
-                                                .graphicsLayer {
-                                                    alpha = if (visible) 1f else 0f
-                                                    translationX = if (visible) 0f else 10_000f
-                                                }
+                                                .zIndex(2f)
                                         ) {
-                                            appState.screenFor(kind).Content()
+                                            CurrentScreen()
                                         }
-                                    }
-                                }
-                                if (!showingTabRoot) {
-                                    Box(
-                                        Modifier
-                                            .fillMaxSize()
-                                            .zIndex(2f)
-                                    ) {
-                                        CurrentScreen()
                                     }
                                 }
                             }
                         }
+                        if (isFullScreenOverlay) {
+                            Box(
+                                Modifier
+                                    .fillMaxSize()
+                                    .zIndex(10f)
+                            ) {
+                                CurrentScreen()
+                            }
+                        }
                     }
-
-
-
                 }
             }
         }
+    }
+}
+
+private fun Navigator.goToKeptTab(root: Screen) {
+    if (lastItem === root) return
+    if (items.any { it === root }) {
+        popUntil { it === root }
+    } else {
+        replaceAll(root)
     }
 }
 

@@ -66,6 +66,7 @@ import lawapp.shared.generated.resources.eval_history_submitted_at
 import lawapp.shared.generated.resources.eval_history_subtitle
 import lawapp.shared.generated.resources.eval_history_title
 import lawapp.shared.generated.resources.quiz_history_progress
+import lawapp.shared.generated.resources.quiz_status_done
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -327,6 +328,13 @@ private fun HistoryQuizCard(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (quiz.completed) {
+                    Spacer(Modifier.height(AppDimens.Space8))
+                    StatusBadge(
+                        text = stringResource(Res.string.quiz_status_done),
+                        tone = StatusBadgeTone.Success,
+                    )
+                }
             }
             if (scoreLabel != null) {
                 Text(
