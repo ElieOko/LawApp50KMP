@@ -17,6 +17,7 @@ actual fun createHttpClient(): HttpClient = HttpClient(OkHttp) {
                 ignoreUnknownKeys = true
                 isLenient = true
                 explicitNulls = false
+                coerceInputValues = true
             }
         )
     }

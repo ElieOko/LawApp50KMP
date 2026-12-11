@@ -1,7 +1,9 @@
 package emy.partners.lawapp
 
 import emy.partners.lawapp.data.remote.AppJson
+import emy.partners.lawapp.data.remote.evaluation.EvaluationQuestionKind
 import emy.partners.lawapp.data.remote.evaluation.EvaluationSessionDto
+import emy.partners.lawapp.data.remote.evaluation.decodeEvaluationPassage
 import emy.partners.lawapp.data.remote.evaluation.formatCountdown
 import emy.partners.lawapp.data.remote.evaluation.remainingSeconds
 import emy.partners.lawapp.data.remote.evaluation.resolveCompteurMinutes
@@ -234,6 +236,81 @@ class QuizEvaluationApiMappingTest {
         assertEquals(1, detail.levels.size)
         assertEquals("Le consentement", detail.levels.first().questions.first().options.first())
         assertEquals(0, detail.levels.first().questions.first().correctIndex)
+    }
+
+    @Test
+    fun parsesLivePassagePayloadWithNullOpenOptions() {
+        val body = """
+            {
+              "evaluation": {
+                "id": 14,
+                "title": "E2E Evaluation",
+                "description": "Test enseignant",
+                "startDate": "2026-10-07",
+                "endDate": "2026-12-06",
+                "durationMinutes": 30,
+                "allowDocumentUpload": false,
+                "sessionStartedAt": "2026-12-11T10:00:00",
+                "anticheat": {"id": 5, "shuffleQuestions": false},
+                "questions": [
+                  {
+                    "id": 1,
+                    "title": "La force obligatoire du contrat ?",
+                    "point": 1.0,
+                    "kind": "OPTION",
+                    "options": [
+                      {"id": 11, "option": "Article 1103"},
+                      {"id": 12, "option": "Article 1240"}
+                    ],
+                    "promptTitle": null,
+                    "promptFileContent": null
+                  },
+                  {
+                    "id": 2,
+                    "title": "Qualifiez la nullite",
+                    "point": 2.0,
+                    "kind": "OUVERTE",
+                    "options": null,
+                    "promptTitle": "Repondez en quelques lignes.",
+                    "promptFileContent": null
+                  }
+                ]
+              }
+            }
+        """.trimIndent()
+        val dto = decodeEvaluationPassage(json, body)
+        val sheet = dto.toTakeSheet()
+        assertNotNull(sheet)
+        assertEquals(14L, sheet.id)
+        assertEquals(2, sheet.questions.size)
+        assertEquals(EvaluationQuestionKind.Option, sheet.questions[0].kind)
+        assertEquals(2, sheet.questions[0].options.size)
+        assertEquals(11L, sheet.questions[0].options.first().id)
+        assertEquals(EvaluationQuestionKind.Open, sheet.questions[1].kind)
+        assertEquals("Repondez en quelques lignes.", sheet.questions[1].prompt)
+        assertEquals(30L, sheet.compteurMinutes)
+    }
+
+    @Test
+    fun mapsMineListEvaluationIdAsId() {
+        val body = """
+            {
+              "evaluations": [
+                {
+                  "evaluationId": 21,
+                  "title": "Devoir prive",
+                  "status": "ACTIVE",
+                  "publicationScope": "PRIVATE",
+                  "audienceMode": "CODE"
+                }
+              ]
+            }
+        """.trimIndent()
+        val items = json.extractArray(body, "evaluations", "session")
+            .map { json.decodeFromJsonElement(EvaluationSessionDto.serializer(), it) }
+        assertEquals(1, items.size)
+        assertEquals(21L, items.first().id)
+        assertEquals("Devoir prive", items.first().title)
     }
 
     @Test

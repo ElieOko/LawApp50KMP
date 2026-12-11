@@ -25,7 +25,10 @@ import io.ktor.http.isSuccess
 import io.ktor.http.takeFrom
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.jsonPrimitive
 
 class EvaluationApi(
     private val client: HttpClient = createHttpClient(),
@@ -144,9 +147,22 @@ class EvaluationApi(
                 json.extractMessage(body) ?: "Feuille d'evaluation indisponible"
             )
         }
-        val obj = json.extractObject(body, "passage", "evaluation", "data", "session", "content")
-            ?: throw EvaluationApiException("Reponse passage invalide")
-        json.decodeFromJsonElement(EvaluationPassageDto.serializer(), obj)
+        decodeEvaluationPassage(json, body)
+    }
+
+    suspend fun getCreatorDetail(accessToken: String, id: Long): Result<EvaluationSessionDto> = runCatching {
+        val response = client.get {
+            url.takeFrom("${ApiConfig.BASE_URL}/api/v1/private/evaluations/$id")
+            withBearerToken(accessToken)
+        }
+        val body = response.bodyAsText()
+        if (!response.status.isSuccess()) {
+            throw EvaluationApiException(
+                json.extractMessage(body) ?: "Detail createur indisponible"
+            )
+        }
+        decodeSessionList(body).firstOrNull()
+            ?: throw EvaluationApiException("Detail createur illisible")
     }
 
     suspend fun submitAnswers(
@@ -283,6 +299,78 @@ class EvaluationApi(
             }.getOrNull()
         }
 }
+
+internal fun decodeEvaluationPassage(json: Json, body: String): EvaluationPassageDto {
+    val obj = json.extractObject(body, "evaluation", "passage", "data", "session", "content")
+        ?: throw EvaluationApiException("Reponse passage invalide")
+    val direct = runCatching {
+        json.decodeFromJsonElement(EvaluationPassageDto.serializer(), obj)
+    }.getOrNull()
+    if (direct != null && direct.questions.isNotEmpty()) return direct
+
+    val salvagedQuestions = passageQuestions(json, obj)
+    if (salvagedQuestions.isNotEmpty()) {
+        return (direct ?: EvaluationPassageDto(
+            id = obj.longOrNull("id"),
+            title = obj.stringOrNull("title"),
+            description = obj.stringOrNull("description"),
+            startDate = obj.stringOrNull("startDate"),
+            endDate = obj.stringOrNull("endDate"),
+            compteur = obj.longOrNull("compteur"),
+            durationMinutes = obj.longOrNull("durationMinutes"),
+            sessionStartedAt = obj.stringOrNull("sessionStartedAt"),
+        )).copy(questions = salvagedQuestions)
+    }
+
+    val sessionQuestions = runCatching {
+        json.decodeFromJsonElement(EvaluationSessionDto.serializer(), obj).toTakeSheet()?.questions.orEmpty()
+    }.getOrDefault(emptyList())
+    if (sessionQuestions.isNotEmpty()) {
+        return EvaluationPassageDto(
+            id = obj.longOrNull("id") ?: direct?.id,
+            title = obj.stringOrNull("title") ?: direct?.title,
+            description = obj.stringOrNull("description") ?: direct?.description,
+            startDate = obj.stringOrNull("startDate") ?: direct?.startDate,
+            endDate = obj.stringOrNull("endDate") ?: direct?.endDate,
+            compteur = obj.longOrNull("compteur") ?: direct?.compteur,
+            durationMinutes = obj.longOrNull("durationMinutes") ?: direct?.durationMinutes,
+            questions = sessionQuestions.map { question ->
+                EvaluationQuestionPassageDto(
+                    id = question.id,
+                    title = question.title,
+                    point = question.point,
+                    kind = when (question.kind) {
+                        EvaluationQuestionKind.Option -> "OPTION"
+                        EvaluationQuestionKind.Open -> "OUVERTE"
+                        EvaluationQuestionKind.CaseStudy -> "CASE_STUDY"
+                    },
+                    options = question.options.map { EvaluationOptionPassageDto(it.id, it.label) },
+                    promptTitle = question.prompt,
+                )
+            },
+        )
+    }
+
+    if (direct != null) return direct
+    throw EvaluationApiException("Reponse passage invalide")
+}
+
+private fun passageQuestions(json: Json, obj: JsonObject): List<EvaluationQuestionPassageDto> {
+    val array = obj["questions"] as? JsonArray
+        ?: obj["question"] as? JsonArray
+        ?: return emptyList()
+    return array.mapNotNull { element ->
+        runCatching {
+            json.decodeFromJsonElement(EvaluationQuestionPassageDto.serializer(), element)
+        }.getOrNull()
+    }.filter { it.id != null }
+}
+
+private fun JsonObject.longOrNull(key: String): Long? =
+    runCatching { this[key]?.jsonPrimitive?.content?.toLong() }.getOrNull()
+
+private fun JsonObject.stringOrNull(key: String): String? =
+    runCatching { this[key]?.jsonPrimitive?.content }.getOrNull()?.takeIf { it.isNotBlank() }
 
 class EvaluationApiException(message: String) : Exception(message)
 
@@ -452,6 +540,15 @@ object EvaluationRepository {
             val passage = api.getPassage(token, id)
             if (passage.isSuccess) {
                 val sheet = passage.getOrNull()?.toTakeSheet()
+                    ?.withFallbackMinutes(fallbackCompteurMinutes(id))
+                if (sheet != null && sheet.questions.isNotEmpty()) {
+                    return Result.success(sheet)
+                }
+            }
+            val creator = api.getCreatorDetail(token, id).getOrNull()
+            if (creator != null) {
+                creator.id?.let { memoryDetails = memoryDetails + (it to creator) }
+                val sheet = creator.toTakeSheet()
                     ?.withFallbackMinutes(fallbackCompteurMinutes(id))
                 if (sheet != null && sheet.questions.isNotEmpty()) {
                     return Result.success(sheet)

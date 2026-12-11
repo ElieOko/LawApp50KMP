@@ -17,6 +17,7 @@ actual fun createHttpClient(): HttpClient = HttpClient(Darwin) {
                 ignoreUnknownKeys = true
                 isLenient = true
                 explicitNulls = false
+                coerceInputValues = true
             }
         )
     }
