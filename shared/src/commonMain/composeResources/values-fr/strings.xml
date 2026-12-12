@@ -275,4 +275,21 @@
     <string name="profile_academic_path">Parcours académique</string>
     <string name="profile_faculty">Faculté</string>
     <string name="profile_matricule">Matricule</string>
+    <string name="profile_details">Détails du profil</string>
+    <string name="profile_theme_dark">Mode sombre</string>
+    <string name="profile_theme_light">Mode clair</string>
+    <string name="profile_language_french">Français</string>
+    <string name="profile_language_english">English</string>
+    <string name="home_empty">Aucun contenu disponible</string>
+    <string name="comment_placeholder">Ajouter un commentaire…</string>
+    <string name="comment_send">Envoyer</string>
+    <string name="comment_login">Connectez-vous pour commenter</string>
+    <string name="comment_empty">Aucun commentaire pour le moment.</string>
+    <string name="action_previous">Précédente</string>
+    <string name="eval_answer_placeholder">Votre réponse</string>
+    <string name="pdf_loading">Chargement du PDF…</string>
+    <string name="pdf_page_missing">Page introuvable</string>
+    <string name="pdf_zoom_out">Zoom −</string>
+    <string name="pdf_zoom_reset">Reset</string>
+    <string name="pdf_zoom_in">Zoom +</string>
 </resources>

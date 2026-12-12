@@ -65,10 +65,17 @@ import emy.partners.lawapp.data.remote.evaluation.resolveCompteurMinutes
 import kotlinx.coroutines.delay
 import emy.partners.lawapp.presentation.pages.auth.AuthLoadingDialog
 import emy.partners.lawapp.presentation.pages.auth.AuthMessageDialog
+import emy.partners.lawapp.presentation.settings.LocalAppUiController
+import emy.partners.lawapp.presentation.settings.t
 import emy.partners.lawapp.presentation.ui.AppDimens
 import emy.partners.lawapp.presentation.ui.LawAppPreview
 import emy.partners.lawapp.presentation.ui.components.AppProgressBar
 import kotlinx.coroutines.launch
+import lawapp.shared.generated.resources.Res
+import lawapp.shared.generated.resources.action_previous
+import lawapp.shared.generated.resources.eval_answer_placeholder
+import lawapp.shared.generated.resources.quiz_next_question
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun EvaluationTakePage(
@@ -79,6 +86,7 @@ fun EvaluationTakePage(
     scrollVertical: ScrollState = rememberScrollState(),
 ) {
     val scheme = MaterialTheme.colorScheme
+    val loc = LocalAppUiController.current.settings
     val scope = rememberCoroutineScope()
     var sheet by remember { mutableStateOf<EvaluationTakeSheet?>(null) }
     var isLoading by remember { mutableStateOf(true) }
@@ -148,8 +156,11 @@ fun EvaluationTakePage(
         if (timedOut && answers.isEmpty()) {
             EvaluationRepository.clearAttempt(currentSheet.id)
             allowExitAfterResult = true
-            resultTitle = "Temps écoulé"
-            resultMessage = "Le chrono est terminé. Aucune réponse n’a pu être envoyée."
+            resultTitle = loc.t("Temps écoulé", "Time's up")
+            resultMessage = loc.t(
+                "Le chrono est terminé. Aucune réponse n’a pu être envoyée.",
+                "Time is up. No answers could be submitted.",
+            )
             return
         }
         isSubmitting = true
@@ -157,9 +168,12 @@ fun EvaluationTakePage(
             EvaluationRepository.submitAnswers(currentSheet.id, answers)
                 .onSuccess { result ->
                     allowExitAfterResult = true
-                    resultTitle = if (timedOut) "Temps écoulé" else "Évaluation soumise"
+                    resultTitle = if (timedOut) loc.t("Temps écoulé", "Time's up") else loc.t("Évaluation soumise", "Evaluation submitted")
                     resultMessage = if (timedOut) {
-                        "Le chrono est terminé. Tes réponses ont été envoyées."
+                        loc.t(
+                            "Le chrono est terminé. Tes réponses ont été envoyées.",
+                            "Time is up. Your answers have been submitted.",
+                        )
                     } else {
                         result.message
                     }
@@ -176,9 +190,9 @@ fun EvaluationTakePage(
                         EvaluationRepository.clearAttempt(currentSheet.id)
                         allowExitAfterResult = true
                     }
-                    resultTitle = if (timedOut) "Temps écoulé" else "Soumission impossible"
+                    resultTitle = if (timedOut) loc.t("Temps écoulé", "Time's up") else loc.t("Soumission impossible", "Unable to submit")
                     resultMessage = message.ifBlank {
-                        if (timedOut) "Le chrono est terminé." else "La soumission a échoué"
+                        if (timedOut) loc.t("Le chrono est terminé.", "Time is up.") else loc.t("La soumission a échoué", "Submission failed")
                     }
                 }
             isSubmitting = false
@@ -217,7 +231,10 @@ fun EvaluationTakePage(
                 }
             }
             .onFailure {
-                errorMessage = it.message ?: "Impossible d’ouvrir cette évaluation"
+                errorMessage = it.message ?: loc.t(
+                    "Impossible d’ouvrir cette évaluation",
+                    "Unable to open this evaluation",
+                )
             }
         isLoading = false
     }
@@ -263,14 +280,17 @@ fun EvaluationTakePage(
             errorMessage != null -> {
                 TakeMessage(
                     message = errorMessage.orEmpty(),
-                    action = "Quitter",
+                    action = loc.t("Quitter", "Leave"),
                     onAction = onExitAllowed,
                 )
             }
             loaded == null || loaded.questions.isEmpty() -> {
                 TakeMessage(
-                    message = "Cette évaluation n’a pas encore de questions.",
-                    action = "Quitter",
+                    message = loc.t(
+                        "Cette évaluation n’a pas encore de questions.",
+                        "This evaluation does not have any questions yet.",
+                    ),
+                    action = loc.t("Quitter", "Leave"),
                     onAction = onExitAllowed,
                 )
             }
@@ -307,7 +327,11 @@ fun EvaluationTakePage(
                     },
                     locked = isSubmitting || timeExpired,
                     primaryEnabled = canAdvance && !isSubmitting && !timeExpired,
-                    primaryLabel = if (isLast) "Soumettre l’évaluation" else "Question suivante",
+                    primaryLabel = if (isLast) {
+                        loc.t("Soumettre l’évaluation", "Submit evaluation")
+                    } else {
+                        stringResource(Res.string.quiz_next_question)
+                    },
                     onSelectOption = { optionId ->
                         if (!timeExpired) {
                             selectedOptions[question.id] = optionId
@@ -344,7 +368,10 @@ fun EvaluationTakePage(
         }
     }
 
-    AuthLoadingDialog(visible = isSubmitting, message = "Soumission en cours...")
+    AuthLoadingDialog(
+        visible = isSubmitting,
+        message = loc.t("Soumission en cours...", "Submitting..."),
+    )
     if (resultTitle != null && resultMessage != null) {
         AuthMessageDialog(
             title = resultTitle.orEmpty(),
@@ -383,6 +410,7 @@ private fun EvaluationTakeSession(
     scrollVertical: ScrollState,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val loc = LocalAppUiController.current.settings
     Column(Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier
@@ -399,7 +427,10 @@ private fun EvaluationTakeSession(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = "$answeredCount/${sheet.questions.size} réponses",
+                    text = loc.t(
+                        "$answeredCount/${sheet.questions.size} réponses",
+                        "$answeredCount/${sheet.questions.size} answers",
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = scheme.onSurfaceVariant,
                 )
@@ -412,7 +443,10 @@ private fun EvaluationTakeSession(
         }
         if (sheet.compteurMinutes > 0L) {
             Text(
-                text = "Le temps continue même si vous quittez cet écran.",
+                text = loc.t(
+                    "Le temps continue même si vous quittez cet écran.",
+                    "The timer keeps running even if you leave this screen.",
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = scheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = AppDimens.ScreenHorizontal),
@@ -502,7 +536,7 @@ private fun EvaluationTakeSession(
                     modifier = Modifier.weight(1f).height(AppDimens.FieldHeight),
                     shape = RoundedCornerShape(AppDimens.Radius12),
                 ) {
-                    Text("Précédente", style = MaterialTheme.typography.labelLarge)
+                    Text(stringResource(Res.string.action_previous), style = MaterialTheme.typography.labelLarge)
                 }
             }
             Button(
@@ -530,9 +564,10 @@ private fun ChronoBadge(
     expired: Boolean,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val loc = LocalAppUiController.current.settings
     val urgent = expired || (secondsLeft in 0L..59L)
     val label = when {
-        compteurMinutes <= 0L -> "Sans limite"
+        compteurMinutes <= 0L -> loc.t("Sans limite", "No time limit")
         expired || secondsLeft == 0L -> "00:00"
         secondsLeft < 0L -> formatCountdown(compteurMinutes * 60L)
         else -> formatCountdown(secondsLeft)
@@ -548,7 +583,7 @@ private fun ChronoBadge(
         horizontalAlignment = Alignment.End,
     ) {
         Text(
-            text = "Chrono",
+            text = loc.t("Chrono", "Timer"),
             style = MaterialTheme.typography.labelSmall,
             color = if (urgent && timed) scheme.onErrorContainer else scheme.onPrimaryContainer,
         )
@@ -572,6 +607,7 @@ private fun TakeQuestionCard(
     onTextChange: (String) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val loc = LocalAppUiController.current.settings
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(AppDimens.Radius16),
@@ -586,9 +622,9 @@ private fun TakeQuestionCard(
             ) {
                 Text(
                     text = when (question.kind) {
-                        EvaluationQuestionKind.Option -> "QCM"
-                        EvaluationQuestionKind.Open -> "Question ouverte"
-                        EvaluationQuestionKind.CaseStudy -> "Cas pratique"
+                        EvaluationQuestionKind.Option -> loc.t("QCM", "MCQ")
+                        EvaluationQuestionKind.Open -> loc.t("Question ouverte", "Open question")
+                        EvaluationQuestionKind.CaseStudy -> loc.t("Cas pratique", "Case study")
                     },
                     style = MaterialTheme.typography.labelLarge,
                     color = scheme.primary,
@@ -661,7 +697,7 @@ private fun TakeQuestionCard(
                         value = textValue,
                         onValueChange = onTextChange,
                         enabled = enabled,
-                        placeholder = { Text("Votre réponse") },
+                        placeholder = { Text(stringResource(Res.string.eval_answer_placeholder)) },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 140.dp),
                         shape = RoundedCornerShape(AppDimens.Radius12),
                         textStyle = MaterialTheme.typography.bodyLarge,

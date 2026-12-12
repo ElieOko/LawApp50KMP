@@ -40,6 +40,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.io.File
+import lawapp.shared.generated.resources.Res
+import lawapp.shared.generated.resources.pdf_loading
+import lawapp.shared.generated.resources.pdf_page_missing
+import lawapp.shared.generated.resources.pdf_zoom_in
+import lawapp.shared.generated.resources.pdf_zoom_out
+import lawapp.shared.generated.resources.pdf_zoom_reset
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 actual fun PlatformPdfViewer(
@@ -99,7 +106,7 @@ actual fun PlatformPdfViewer(
 
         pdf == null -> {
             Text(
-                text = "Chargement du PDF...",
+                text = stringResource(Res.string.pdf_loading),
                 color = Color(0xFF334155),
                 fontSize = 12.sp,
                 modifier = modifier.padding(AppPdfPadding),
@@ -172,7 +179,7 @@ actual fun PlatformPdfViewer(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             TextButton(onClick = { scale = (scale - 0.25f).coerceAtLeast(1f) }) {
-                                Text("Zoom -", fontSize = 12.sp)
+                                Text(stringResource(Res.string.pdf_zoom_out), fontSize = 12.sp)
                             }
                             TextButton(
                                 onClick = {
@@ -181,10 +188,10 @@ actual fun PlatformPdfViewer(
                                     offsetY = 0f
                                 },
                             ) {
-                                Text("Reset", fontSize = 12.sp)
+                                Text(stringResource(Res.string.pdf_zoom_reset), fontSize = 12.sp)
                             }
                             TextButton(onClick = { scale = (scale + 0.25f).coerceAtMost(5f) }) {
-                                Text("Zoom +", fontSize = 12.sp)
+                                Text(stringResource(Res.string.pdf_zoom_in), fontSize = 12.sp)
                             }
                         }
                     }
@@ -224,7 +231,7 @@ private fun PdfPageImage(
                 .padding(24.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Text("Page introuvable", color = Color(0xFF64748B), fontSize = 12.sp)
+            Text(stringResource(Res.string.pdf_page_missing), color = Color(0xFF64748B), fontSize = 12.sp)
         }
     }
 }

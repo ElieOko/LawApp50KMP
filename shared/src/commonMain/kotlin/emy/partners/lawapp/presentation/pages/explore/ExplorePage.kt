@@ -23,7 +23,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -64,6 +63,8 @@ import emy.partners.lawapp.presentation.ui.components.BrandHeader
 import emy.partners.lawapp.presentation.ui.components.EmptyState
 import emy.partners.lawapp.presentation.ui.components.StatusBadge
 import emy.partners.lawapp.presentation.ui.components.StatusBadgeTone
+import emy.partners.lawapp.presentation.ui.components.appFilterChipBorder
+import emy.partners.lawapp.presentation.ui.components.appFilterChipColors
 import emy.partners.lawapp.presentation.ui.components.appHorizontalSafeDrawing
 import emy.partners.lawapp.presentation.ui.components.appNavigationBars
 import kotlinx.coroutines.launch
@@ -215,16 +216,19 @@ fun ExploreBuild(
                     onClick = { selectedTypeId = 0L },
                     label = { Text(stringResource(Res.string.explore_all_types), style = MaterialTheme.typography.labelLarge) },
                     shape = RoundedCornerShape(AppDimens.Radius12),
-                    colors = FilterChipDefaults.filterChipColors(),
+                    border = appFilterChipBorder(selectedTypeId == 0L),
+                    colors = appFilterChipColors(),
                 )
                 documentTypes.forEach { type ->
                     val typeId = type.id ?: return@forEach
+                    val selected = selectedTypeId == typeId
                     FilterChip(
-                        selected = selectedTypeId == typeId,
+                        selected = selected,
                         onClick = { selectedTypeId = typeId },
                         label = { Text(type.titre.orEmpty(), style = MaterialTheme.typography.labelLarge) },
                         shape = RoundedCornerShape(AppDimens.Radius12),
-                        colors = FilterChipDefaults.filterChipColors(),
+                        border = appFilterChipBorder(selected),
+                        colors = appFilterChipColors(),
                     )
                 }
             }

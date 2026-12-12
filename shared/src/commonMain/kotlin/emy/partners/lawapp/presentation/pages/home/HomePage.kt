@@ -61,8 +61,10 @@ import io.github.fletchmckee.liquid.liquefiable
 import io.github.fletchmckee.liquid.rememberLiquidState
 import kotlinx.coroutines.launch
 import lawapp.shared.generated.resources.Res
+import lawapp.shared.generated.resources.home_empty
 import lawapp.shared.generated.resources.justice
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun HomePage(
@@ -196,7 +198,7 @@ fun HomeBuild(
             }
             displayFeed.isEmpty() -> {
                 Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-                    Text("Aucun contenu disponible", color = Color.White, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(Res.string.home_empty), color = Color.White, fontWeight = FontWeight.SemiBold)
                 }
             }
             else -> {

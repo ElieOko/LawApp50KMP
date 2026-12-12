@@ -377,6 +377,29 @@ fun PageHeader(
 }
 
 @Composable
+fun appFilterChipColors() = FilterChipDefaults.filterChipColors(
+    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+    labelColor = MaterialTheme.colorScheme.onSurface,
+    iconColor = MaterialTheme.colorScheme.onSurface,
+    selectedContainerColor = MaterialTheme.colorScheme.primary,
+    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+    selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
+    selectedTrailingIconColor = MaterialTheme.colorScheme.onPrimary,
+)
+
+@Composable
+fun appFilterChipBorder(selected: Boolean) = FilterChipDefaults.filterChipBorder(
+    enabled = true,
+    selected = selected,
+    borderColor = MaterialTheme.colorScheme.outline,
+    selectedBorderColor = MaterialTheme.colorScheme.primary,
+    disabledBorderColor = MaterialTheme.colorScheme.outline,
+    disabledSelectedBorderColor = MaterialTheme.colorScheme.primary,
+    borderWidth = AppDimens.StrokeWidth,
+    selectedBorderWidth = AppDimens.StrokeWidth,
+)
+
+@Composable
 fun AppFilterChip(
     label: String,
     selected: Boolean,
@@ -393,7 +416,8 @@ fun AppFilterChip(
             Text(text = text, style = MaterialTheme.typography.labelLarge)
         },
         shape = RoundedCornerShape(AppDimens.Radius12),
-        colors = FilterChipDefaults.filterChipColors(),
+        border = appFilterChipBorder(selected),
+        colors = appFilterChipColors(),
     )
 }
 

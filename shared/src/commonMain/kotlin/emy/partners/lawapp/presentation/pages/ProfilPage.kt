@@ -1,13 +1,16 @@
 package emy.partners.lawapp.presentation.pages
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -40,6 +43,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
+import emy.partners.lawapp.data.local.AppLanguage
 import emy.partners.lawapp.data.remote.auth.AuthRepository
 import emy.partners.lawapp.data.remote.auth.AuthSession
 import emy.partners.lawapp.data.remote.auth.AuthUserProfile
@@ -56,6 +60,7 @@ import emy.partners.lawapp.presentation.pages.auth.AuthChoiceChips
 import emy.partners.lawapp.presentation.pages.auth.AuthLoadingDialog
 import emy.partners.lawapp.presentation.pages.auth.AuthMessageDialog
 import emy.partners.lawapp.presentation.pages.auth.AuthTextField
+import emy.partners.lawapp.presentation.settings.LocalAppUiController
 import emy.partners.lawapp.presentation.ui.AppDimens
 import emy.partners.lawapp.presentation.ui.LawAppPreview
 import emy.partners.lawapp.presentation.ui.components.AppCard
@@ -107,7 +112,11 @@ import lawapp.shared.generated.resources.profile_gender_female
 import lawapp.shared.generated.resources.profile_gender_male
 import lawapp.shared.generated.resources.profile_guest_message
 import lawapp.shared.generated.resources.profile_guest_title
-import lawapp.shared.generated.resources.profile_info
+import lawapp.shared.generated.resources.profile_details
+import lawapp.shared.generated.resources.profile_language_english
+import lawapp.shared.generated.resources.profile_language_french
+import lawapp.shared.generated.resources.profile_theme_dark
+import lawapp.shared.generated.resources.profile_theme_light
 import lawapp.shared.generated.resources.profile_justificatif
 import lawapp.shared.generated.resources.profile_language
 import lawapp.shared.generated.resources.profile_last_name
@@ -162,8 +171,6 @@ fun ProfilPage(
     scrollVertical: ScrollState = rememberScrollState(),
     session: AuthSession? = AuthRepository.currentSession,
     onConnectClick: () -> Unit = {},
-    onOpenThemeSettings: () -> Unit = {},
-    onOpenLanguageSettings: () -> Unit = {},
     onOpenSecurityEngagement: () -> Unit = {},
 ) {
     ProfilBuild(
@@ -171,8 +178,6 @@ fun ProfilPage(
         scrollVertical = scrollVertical,
         session = session,
         onConnectClick = onConnectClick,
-        onOpenThemeSettings = onOpenThemeSettings,
-        onOpenLanguageSettings = onOpenLanguageSettings,
         onOpenSecurityEngagement = onOpenSecurityEngagement,
     )
 }
@@ -184,8 +189,6 @@ fun ProfilBuild(
     scrollVertical: ScrollState = rememberScrollState(),
     session: AuthSession? = AuthRepository.currentSession,
     onConnectClick: () -> Unit = {},
-    onOpenThemeSettings: () -> Unit = {},
-    onOpenLanguageSettings: () -> Unit = {},
     onOpenSecurityEngagement: () -> Unit = {},
 ) {
     var currentSession by remember(session) { mutableStateOf(session) }
@@ -209,6 +212,10 @@ fun ProfilBuild(
     var isSaving by remember { mutableStateOf(false) }
     var isRefreshing by remember { mutableStateOf(false) }
     var isEditing by remember { mutableStateOf(false) }
+    var detailsOpen by remember { mutableStateOf(false) }
+    var accountTypeOpen by remember { mutableStateOf(false) }
+    var themeOpen by remember { mutableStateOf(false) }
+    var languageOpen by remember { mutableStateOf(false) }
     var popup by remember { mutableStateOf<ProfilePopup?>(null) }
     var confirmLogout by remember { mutableStateOf(false) }
     var confirmAccountType by remember { mutableStateOf(false) }
@@ -568,46 +575,18 @@ fun ProfilBuild(
                     Spacer(Modifier.height(AppDimens.Space16))
                 }
 
-                if (profile?.isStudent == true && (academicPath != null || loadingAcademicPath)) {
-                    AppCard {
-                        Text(
-                            text = stringResource(Res.string.profile_academic_path),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        val path = academicPath
-                        if (path == null) {
-                            Spacer(Modifier.height(AppDimens.Space12))
-                            SkeletonList(count = 1)
-                        } else {
-                            ProfileInfoRow(
-                                stringResource(Res.string.profile_faculty),
-                                path.facultyName.orUnspecified(notSpecified),
-                            )
-                            ProfileInfoRow(
-                                stringResource(Res.string.profile_school),
-                                path.etablissementName.orUnspecified(notSpecified),
-                            )
-                            ProfileInfoRow(
-                                stringResource(Res.string.profile_matricule),
-                                path.matricule.orUnspecified(notSpecified),
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(AppDimens.Space16))
-                }
-
-                AppCard {
+                AppCard(contentPadding = PaddingValues(AppDimens.Space8)) {
+                    ExpandableProfileRow(
+                        title = stringResource(Res.string.profile_details),
+                        subtitle = profile?.email.orUnspecified(notSpecified),
+                        expanded = detailsOpen,
+                        onToggle = { detailsOpen = !detailsOpen },
+                    ) {
                     Row(
                         Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.End,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            text = stringResource(Res.string.profile_info),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
                         TextButton(onClick = {
                             if (isEditing) {
                                 email = profile?.email.orEmpty()
@@ -625,7 +604,31 @@ fun ProfilBuild(
                             )
                         }
                     }
-                    Spacer(Modifier.height(AppDimens.Space8))
+                    if (profile?.isStudent == true && (academicPath != null || loadingAcademicPath)) {
+                        Text(
+                            text = stringResource(Res.string.profile_academic_path),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(horizontal = AppDimens.Space4),
+                        )
+                        val path = academicPath
+                        if (path == null) {
+                            SkeletonList(count = 1)
+                        } else {
+                            ProfileInfoRow(
+                                stringResource(Res.string.profile_faculty),
+                                path.facultyName.orUnspecified(notSpecified),
+                            )
+                            ProfileInfoRow(
+                                stringResource(Res.string.profile_school),
+                                path.etablissementName.orUnspecified(notSpecified),
+                            )
+                            ProfileInfoRow(
+                                stringResource(Res.string.profile_matricule),
+                                path.matricule.orUnspecified(notSpecified),
+                            )
+                        }
+                    }
                     if (isEditing) {
                         AuthTextField(value = email, onValueChange = { email = it }, label = stringResource(Res.string.profile_email), keyboardType = KeyboardType.Email)
                         Spacer(Modifier.height(AppDimens.Space8))
@@ -694,27 +697,21 @@ fun ProfilBuild(
                             )
                         }
                     }
+                    }
                 }
 
                 if (profile?.hasAccountType != true) {
-                    Spacer(Modifier.height(AppDimens.Space16))
-                    AppCard {
-                        Text(
-                            text = stringResource(Res.string.profile_account_type),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Spacer(Modifier.height(AppDimens.Space8))
-                        Text(
-                            text = stringResource(Res.string.profile_account_type_hint),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                    Spacer(Modifier.height(AppDimens.Space12))
+                    AppCard(contentPadding = PaddingValues(AppDimens.Space8)) {
+                        ExpandableProfileRow(
+                            title = stringResource(Res.string.profile_account_type),
+                            subtitle = stringResource(Res.string.profile_account_type_hint),
+                            expanded = accountTypeOpen,
+                            onToggle = { accountTypeOpen = !accountTypeOpen },
+                        ) {
                         if (loadingAccounts && selectableAccounts.isEmpty()) {
-                            Spacer(Modifier.height(AppDimens.Space12))
                             SkeletonList(count = 1)
                         } else if (selectableAccounts.isNotEmpty()) {
-                            Spacer(Modifier.height(AppDimens.Space12))
                             AuthChoiceChips(
                                 label = stringResource(Res.string.profile_account_type),
                                 options = selectableAccounts.map { it.displayLabel },
@@ -727,6 +724,7 @@ fun ProfilBuild(
                                 enabled = !isSaving && selectedAccountName.isNotBlank(),
                                 onClick = { confirmAccountType = true },
                             )
+                        }
                         }
                     }
                 }
@@ -936,32 +934,20 @@ fun ProfilBuild(
                     }
                 }
 
-                Spacer(Modifier.height(AppDimens.Space16))
-                AppCard(contentPadding = androidx.compose.foundation.layout.PaddingValues(AppDimens.Space8)) {
-                    Text(
-                        text = stringResource(Res.string.profile_settings),
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(horizontal = AppDimens.Space12, vertical = AppDimens.Space8),
-                    )
-                    ListRow(
-                        title = stringResource(Res.string.profile_theme),
-                        leading = { SettingsGlyph("A") },
-                        trailing = { Chevron() },
-                        onClick = onOpenThemeSettings,
-                    )
-                    ListRow(
-                        title = stringResource(Res.string.profile_language),
-                        leading = { SettingsGlyph("L") },
-                        trailing = { Chevron() },
-                        onClick = onOpenLanguageSettings,
-                    )
-                    ListRow(
-                        title = stringResource(Res.string.profile_security),
-                        leading = { SettingsGlyph("S") },
-                        trailing = { Chevron() },
-                        onClick = onOpenSecurityEngagement,
-                    )
-                }
+                Spacer(Modifier.height(AppDimens.Space12))
+                ProfileSettingsCard(
+                    themeOpen = themeOpen,
+                    languageOpen = languageOpen,
+                    onThemeOpenChange = { open ->
+                        themeOpen = open
+                        if (open) languageOpen = false
+                    },
+                    onLanguageOpenChange = { open ->
+                        languageOpen = open
+                        if (open) themeOpen = false
+                    },
+                    onOpenSecurityEngagement = onOpenSecurityEngagement,
+                )
 
                 Spacer(Modifier.height(AppDimens.Space16))
                 DestructiveOutlinedButton(
@@ -986,32 +972,20 @@ fun ProfilBuild(
                         onClick = onConnectClick,
                     )
                 }
-                Spacer(Modifier.height(AppDimens.Space16))
-                AppCard(contentPadding = androidx.compose.foundation.layout.PaddingValues(AppDimens.Space8)) {
-                    Text(
-                        text = stringResource(Res.string.profile_settings),
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(horizontal = AppDimens.Space12, vertical = AppDimens.Space8),
-                    )
-                    ListRow(
-                        title = stringResource(Res.string.profile_theme),
-                        leading = { SettingsGlyph("A") },
-                        trailing = { Chevron() },
-                        onClick = onOpenThemeSettings,
-                    )
-                    ListRow(
-                        title = stringResource(Res.string.profile_language),
-                        leading = { SettingsGlyph("L") },
-                        trailing = { Chevron() },
-                        onClick = onOpenLanguageSettings,
-                    )
-                    ListRow(
-                        title = stringResource(Res.string.profile_security),
-                        leading = { SettingsGlyph("S") },
-                        trailing = { Chevron() },
-                        onClick = onOpenSecurityEngagement,
-                    )
-                }
+                Spacer(Modifier.height(AppDimens.Space12))
+                ProfileSettingsCard(
+                    themeOpen = themeOpen,
+                    languageOpen = languageOpen,
+                    onThemeOpenChange = { open ->
+                        themeOpen = open
+                        if (open) languageOpen = false
+                    },
+                    onLanguageOpenChange = { open ->
+                        languageOpen = open
+                        if (open) themeOpen = false
+                    },
+                    onOpenSecurityEngagement = onOpenSecurityEngagement,
+                )
             }
         }
     }
@@ -1084,6 +1058,117 @@ private fun ProfileHeader(
                     modifier = Modifier.clickable(onClick = onChangePhoto),
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun ProfileSettingsCard(
+    themeOpen: Boolean,
+    languageOpen: Boolean,
+    onThemeOpenChange: (Boolean) -> Unit,
+    onLanguageOpenChange: (Boolean) -> Unit,
+    onOpenSecurityEngagement: () -> Unit,
+) {
+    val ui = LocalAppUiController.current
+    val darkLabel = stringResource(Res.string.profile_theme_dark)
+    val lightLabel = stringResource(Res.string.profile_theme_light)
+    val frenchLabel = stringResource(Res.string.profile_language_french)
+    val englishLabel = stringResource(Res.string.profile_language_english)
+    AppCard(contentPadding = PaddingValues(AppDimens.Space8)) {
+        Text(
+            text = stringResource(Res.string.profile_settings),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(horizontal = AppDimens.Space12, vertical = AppDimens.Space8),
+        )
+        ExpandableProfileRow(
+            title = stringResource(Res.string.profile_theme),
+            subtitle = if (ui.settings.darkMode) darkLabel else lightLabel,
+            expanded = themeOpen,
+            onToggle = { onThemeOpenChange(!themeOpen) },
+        ) {
+            OptionChipGrid(
+                options = listOf(lightLabel, darkLabel),
+                selected = if (ui.settings.darkMode) darkLabel else lightLabel,
+                onSelected = { choice ->
+                    ui.updateSettings(ui.settings.copy(darkMode = choice == darkLabel))
+                },
+            )
+        }
+        ExpandableProfileRow(
+            title = stringResource(Res.string.profile_language),
+            subtitle = if (ui.settings.language == AppLanguage.English) englishLabel else frenchLabel,
+            expanded = languageOpen,
+            onToggle = { onLanguageOpenChange(!languageOpen) },
+        ) {
+            OptionChipGrid(
+                options = listOf(frenchLabel, englishLabel),
+                selected = if (ui.settings.language == AppLanguage.English) englishLabel else frenchLabel,
+                onSelected = { choice ->
+                    ui.updateSettings(
+                        ui.settings.copy(
+                            language = if (choice == englishLabel) AppLanguage.English else AppLanguage.French,
+                        ),
+                    )
+                },
+            )
+        }
+        ListRow(
+            title = stringResource(Res.string.profile_security),
+            leading = { SettingsGlyph("S") },
+            trailing = { Chevron() },
+            onClick = onOpenSecurityEngagement,
+        )
+    }
+}
+
+@Composable
+private fun ExpandableProfileRow(
+    title: String,
+    subtitle: String,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(AppDimens.Radius12))
+                .clickable(onClick = onToggle)
+                .padding(horizontal = AppDimens.Space12, vertical = AppDimens.Space8),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(AppDimens.Space12),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                if (subtitle.isNotBlank()) {
+                    Spacer(Modifier.height(AppDimens.Space4))
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                    )
+                }
+            }
+            Text(
+                text = if (expanded) "⌄" else "›",
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        AnimatedVisibility(visible = expanded) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = AppDimens.Space8, vertical = AppDimens.Space4),
+                content = content,
+            )
         }
     }
 }
