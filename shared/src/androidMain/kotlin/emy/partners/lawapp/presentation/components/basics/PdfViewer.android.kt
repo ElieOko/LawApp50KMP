@@ -4,41 +4,42 @@ import android.graphics.Bitmap
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.ParcelFileDescriptor
-import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.rememberTransformableState
+import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.ui.layout.ContentScale
-import java.io.File
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.io.File
 
 @Composable
 actual fun PlatformPdfViewer(
@@ -48,10 +49,21 @@ actual fun PlatformPdfViewer(
     val context = LocalContext.current
     var holder by remember(uri) { mutableStateOf<PdfHolder?>(null) }
     var errorMessage by remember(uri) { mutableStateOf<String?>(null) }
-    var pageIndex by remember(uri) { mutableIntStateOf(0) }
     var scale by remember(uri) { mutableFloatStateOf(1f) }
     var offsetX by remember(uri) { mutableFloatStateOf(0f) }
     var offsetY by remember(uri) { mutableFloatStateOf(0f) }
+    val listState = rememberLazyListState()
+    val transformableState = rememberTransformableState { zoomChange, offsetChange, _ ->
+        val newScale = (scale * zoomChange).coerceIn(1f, 5f)
+        if (newScale <= 1f) {
+            offsetX = 0f
+            offsetY = 0f
+        } else {
+            offsetX += offsetChange.x
+            offsetY += offsetChange.y
+        }
+        scale = newScale
+    }
 
     DisposableEffect(uri) {
         try {
@@ -81,7 +93,7 @@ actual fun PlatformPdfViewer(
                 text = errorMessage ?: "",
                 color = Color(0xFFB91C1C),
                 fontSize = 12.sp,
-                modifier = modifier
+                modifier = modifier.padding(AppPdfPadding),
             )
         }
 
@@ -90,132 +102,135 @@ actual fun PlatformPdfViewer(
                 text = "Chargement du PDF...",
                 color = Color(0xFF334155),
                 fontSize = 12.sp,
-                modifier = modifier
+                modifier = modifier.padding(AppPdfPadding),
             )
         }
 
         else -> {
             val pageCount = pdf.renderer.pageCount.coerceAtLeast(1)
-            if (pageIndex >= pageCount) {
-                pageIndex = pageCount - 1
-            }
-            LaunchedEffect(pageIndex) {
-                scale = 1f
-                offsetX = 0f
-                offsetY = 0f
-            }
-            val bitmap = remember(pdf.renderer, pageIndex) {
-                renderPdfPage(pdf.renderer, pageIndex)
-            }
-            Column(
-                modifier = modifier.fillMaxSize(),
-                horizontalAlignment = Alignment.CenterHorizontally
+            val maxWidth = context.resources.displayMetrics.widthPixels.coerceAtLeast(1)
+            val visiblePage = (listState.firstVisibleItemIndex + 1).coerceIn(1, pageCount)
+            Box(
+                modifier = modifier
+                    .fillMaxSize()
+                    .background(Color(0xFFE2E8F0)),
             ) {
-                Box(
+                LazyColumn(
+                    state = listState,
                     modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Color.White)
-                ) {
-                    if (bitmap != null) {
-                        Image(
-                            bitmap = bitmap.asImageBitmap(),
-                            contentDescription = "Apercu PDF",
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .graphicsLayer(
-                                    scaleX = scale,
-                                    scaleY = scale,
-                                    translationX = offsetX,
-                                    translationY = offsetY
-                                )
-                                .pointerInput(pageIndex) {
-                                    detectTransformGestures { _, pan, zoom, _ ->
-                                        val newScale = (scale * zoom).coerceIn(1f, 5f)
-                                        if (newScale <= 1f) {
-                                            offsetX = 0f
-                                            offsetY = 0f
-                                        } else {
-                                            offsetX += pan.x
-                                            offsetY += pan.y
-                                        }
-                                        scale = newScale
-                                    }
-                                }
+                        .fillMaxSize()
+                        .graphicsLayer(
+                            scaleX = scale,
+                            scaleY = scale,
+                            translationX = offsetX,
+                            translationY = offsetY,
                         )
-                    } else {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text("Page introuvable", color = Color(0xFF64748B), fontSize = 12.sp)
-                        }
-                    }
-                }
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                        .transformable(state = transformableState),
+                    contentPadding = PaddingValues(
+                        start = AppPdfPadding,
+                        end = AppPdfPadding,
+                        top = 52.dp,
+                        bottom = 28.dp,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    OutlinedButton(
-                        onClick = { pageIndex = (pageIndex - 1).coerceAtLeast(0) },
-                        enabled = pageIndex > 0
-                    ) {
-                        Text("Page -")
-                    }
-                    Text(
-                        text = "Page ${pageIndex + 1}/$pageCount",
-                        color = Color(0xFF334155),
-                        fontWeight = FontWeight.Bold
-                    )
-                    OutlinedButton(
-                        onClick = { pageIndex = (pageIndex + 1).coerceAtMost(pageCount - 1) },
-                        enabled = pageIndex < pageCount - 1
-                    ) {
-                        Text("Page +")
+                    items(pageCount, key = { it }) { index ->
+                        PdfPageImage(
+                            renderer = pdf.renderer,
+                            index = index,
+                            maxWidth = maxWidth,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(Color.White),
+                        )
                     }
                 }
                 Row(
                     modifier = Modifier
+                        .align(Alignment.TopCenter)
                         .fillMaxWidth()
-                        .padding(top = 8.dp),
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    OutlinedButton(
-                        onClick = { scale = (scale - 0.25f).coerceAtLeast(1f) }
+                    Surface(
+                        color = Color.White.copy(alpha = 0.92f),
+                        shape = RoundedCornerShape(20.dp),
                     ) {
-                        Text("Zoom -")
+                        Text(
+                            text = "$visiblePage / $pageCount",
+                            color = Color(0xFF334155),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        )
                     }
-                    Text(
-                        text = "Zoom ${(scale * 100).toInt()}%",
-                        color = Color(0xFF334155),
-                        fontWeight = FontWeight.Bold
-                    )
-                    OutlinedButton(
-                        onClick = {
-                            scale = 1f
-                            offsetX = 0f
-                            offsetY = 0f
+                    Surface(
+                        color = Color.White.copy(alpha = 0.92f),
+                        shape = RoundedCornerShape(20.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(onClick = { scale = (scale - 0.25f).coerceAtLeast(1f) }) {
+                                Text("Zoom -", fontSize = 12.sp)
+                            }
+                            TextButton(
+                                onClick = {
+                                    scale = 1f
+                                    offsetX = 0f
+                                    offsetY = 0f
+                                },
+                            ) {
+                                Text("Reset", fontSize = 12.sp)
+                            }
+                            TextButton(onClick = { scale = (scale + 0.25f).coerceAtMost(5f) }) {
+                                Text("Zoom +", fontSize = 12.sp)
+                            }
                         }
-                    ) {
-                        Text("Reset")
-                    }
-                    OutlinedButton(
-                        onClick = { scale = (scale + 0.25f).coerceAtMost(5f) }
-                    ) {
-                        Text("Zoom +")
                     }
                 }
             }
         }
     }
 }
+
+@Composable
+private fun PdfPageImage(
+    renderer: PdfRenderer,
+    index: Int,
+    maxWidth: Int,
+    modifier: Modifier = Modifier,
+) {
+    var bitmap by remember(renderer, index, maxWidth) { mutableStateOf<Bitmap?>(null) }
+    DisposableEffect(renderer, index, maxWidth) {
+        bitmap = renderPdfPage(renderer, index, maxWidth)
+        onDispose {
+            bitmap?.recycle()
+            bitmap = null
+        }
+    }
+    val page = bitmap
+    if (page != null) {
+        Image(
+            bitmap = page.asImageBitmap(),
+            contentDescription = "Page ${index + 1}",
+            contentScale = ContentScale.FillWidth,
+            modifier = modifier.fillMaxWidth(),
+        )
+    } else {
+        Box(
+            modifier = modifier
+                .fillMaxWidth()
+                .padding(24.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("Page introuvable", color = Color(0xFF64748B), fontSize = 12.sp)
+        }
+    }
+}
+
+private val AppPdfPadding = 8.dp
+private val pdfRenderLock = Any()
 
 private fun openPdfDescriptor(
     context: android.content.Context,
@@ -242,20 +257,20 @@ private data class PdfHolder(
     val descriptor: ParcelFileDescriptor
 )
 
-private fun renderPdfPage(renderer: PdfRenderer, index: Int): Bitmap? {
-    if (index !in 0 until renderer.pageCount) {
-        return null
-    }
-    val page = renderer.openPage(index)
-    try {
-        val width = (page.width * 2).coerceAtLeast(1)
-        val height = (page.height * 2).coerceAtLeast(1)
-        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        bitmap.eraseColor(android.graphics.Color.WHITE)
-        page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-        return bitmap
-    } finally {
-        page.close()
+private fun renderPdfPage(renderer: PdfRenderer, index: Int, maxWidth: Int): Bitmap? {
+    if (index !in 0 until renderer.pageCount) return null
+    return synchronized(pdfRenderLock) {
+        val page = renderer.openPage(index)
+        try {
+            val scale = (maxWidth.toFloat() / page.width.toFloat()).coerceIn(1f, 2.5f)
+            val width = (page.width * scale).toInt().coerceAtLeast(1)
+            val height = (page.height * scale).toInt().coerceAtLeast(1)
+            val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            bitmap.eraseColor(android.graphics.Color.WHITE)
+            page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+            bitmap
+        } finally {
+            page.close()
+        }
     }
 }
-

@@ -27,7 +27,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -68,6 +67,7 @@ import emy.partners.lawapp.presentation.pages.auth.AuthLoadingDialog
 import emy.partners.lawapp.presentation.pages.auth.AuthMessageDialog
 import emy.partners.lawapp.presentation.ui.AppDimens
 import emy.partners.lawapp.presentation.ui.LawAppPreview
+import emy.partners.lawapp.presentation.ui.components.AppProgressBar
 import kotlinx.coroutines.launch
 
 @Composable
@@ -418,13 +418,9 @@ private fun EvaluationTakeSession(
                 modifier = Modifier.padding(horizontal = AppDimens.ScreenHorizontal),
             )
         }
-        LinearProgressIndicator(
-            progress = { progress },
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = AppDimens.ScreenHorizontal, vertical = AppDimens.Space8)
-                .height(AppDimens.ProgressHeight)
-                .clip(RoundedCornerShape(AppDimens.Radius12)),
+        AppProgressBar(
+            progress = progress,
+            modifier = Modifier.padding(horizontal = AppDimens.ScreenHorizontal, vertical = AppDimens.Space8),
             color = scheme.primary,
             trackColor = scheme.surfaceVariant,
         )

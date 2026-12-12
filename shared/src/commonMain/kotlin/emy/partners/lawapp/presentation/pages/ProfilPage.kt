@@ -20,7 +20,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.LinearProgressIndicator
+import emy.partners.lawapp.presentation.ui.components.AppProgressBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -553,18 +553,12 @@ fun ProfilBuild(
                 if (completion < 100) {
                     AppCard {
                         Text(
-                            text = stringResource(Res.string.profile_completion, completion),
+                            text = stringResource(Res.string.profile_completion),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         Spacer(Modifier.height(AppDimens.Space12))
-                        LinearProgressIndicator(
-                            progress = { (completion / 100f).coerceIn(0f, 1f) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(AppDimens.ProgressHeight)
-                                .clip(RoundedCornerShape(AppDimens.Radius12)),
-                        )
+                        AppProgressBar(progress = (completion / 100f).coerceIn(0f, 1f))
                         Spacer(Modifier.height(AppDimens.Space12))
                         PrimaryButton(
                             text = stringResource(Res.string.action_complete_profile),
