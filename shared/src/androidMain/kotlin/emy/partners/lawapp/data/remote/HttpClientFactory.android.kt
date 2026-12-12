@@ -26,3 +26,8 @@ actual fun createHttpClient(): HttpClient = HttpClient(OkHttp) {
         contentType(ContentType.Application.Json)
     }
 }
+
+actual fun createFileHttpClient(): HttpClient = HttpClient(OkHttp) {
+    expectSuccess = false
+    followRedirects = true
+}

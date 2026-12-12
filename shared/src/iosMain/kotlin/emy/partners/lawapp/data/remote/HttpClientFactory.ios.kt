@@ -26,3 +26,8 @@ actual fun createHttpClient(): HttpClient = HttpClient(Darwin) {
         contentType(ContentType.Application.Json)
     }
 }
+
+actual fun createFileHttpClient(): HttpClient = HttpClient(Darwin) {
+    expectSuccess = false
+    followRedirects = true
+}

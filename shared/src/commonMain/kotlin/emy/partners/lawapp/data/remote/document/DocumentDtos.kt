@@ -1,10 +1,16 @@
 package emy.partners.lawapp.data.remote.document
 
 import emy.partners.lawapp.data.remote.ApiConfig
+import emy.partners.lawapp.data.remote.AppJson
 import emy.partners.lawapp.data.remote.contenu.isUsableMediaUrl
 import emy.partners.lawapp.data.remote.contenu.resolveMediaUrl
 import emy.partners.lawapp.data.remote.sanitizeServerTextOrEmpty
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNames
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 const val DOCUMENT_RESOURCE_KIND_EXPLORE = "explore"
 const val DOCUMENT_COMMISSION_PERCENT = 0.1
@@ -24,6 +30,7 @@ data class DeviseDto(
     val tauxLocal: Double? = null,
 )
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class DocumentEntityDto(
     val id: Long? = null,
@@ -33,11 +40,15 @@ data class DocumentEntityDto(
     val typeDocument: Long? = null,
     val backGroundImage: String? = null,
     val fileBook: String? = null,
+    @JsonNames("publicUrl", "fileUrl", "url", "link")
+    val publicLink: String? = null,
     val price: Long? = null,
     val deviseId: Long? = null,
     val datePublication: String? = null,
     val resourceKind: String? = null,
+    @JsonNames("isActive")
     val active: Boolean? = null,
+    @JsonNames("isPremium")
     val premium: Boolean? = null,
 )
 
@@ -97,7 +108,7 @@ fun DocumentEntityDto.toLibraryDocument(
 ): LibraryDocument? {
     val id = id ?: return null
     if (active == false) return null
-    val fileRaw = fileBook?.trim()?.takeIf { it.isUsableDocumentUrl() }
+    val fileRaw = resolvedFileReference()
     val backgroundRaw = backGroundImage?.trim()?.takeIf { it.isUsableDocumentUrl() }
     val type = types.firstOrNull { it.id == typeDocument }
     val devise = devises.firstOrNull { it.id == deviseId }
@@ -118,9 +129,16 @@ fun DocumentEntityDto.toLibraryDocument(
         publishedAt = datePublication,
         resourceKind = resourceKind,
         premium = premium == true || (price ?: 0L) > 0L,
-        isPdf = fileUrl.isPdfUrl() || titleValue.isPdfName(),
-        isImage = fileUrl.isImageUrl(),
+        isPdf = fileUrl.isPdfUrl() || titleValue.isPdfName() || fileRaw.isPdfUrl(),
+        isImage = fileUrl.isImageUrl() || fileRaw.isImageUrl(),
     )
+}
+
+fun DocumentEntityDto.resolvedFileReference(): String? {
+    val candidates = listOf(publicLink, fileBook)
+        .mapNotNull { it?.trim()?.takeIf { value -> value.isUsableDocumentUrl() } }
+    return candidates.firstOrNull { it.startsWith("http://") || it.startsWith("https://") }
+        ?: candidates.firstOrNull()
 }
 
 fun String.isUsableDocumentUrl(): Boolean {
@@ -136,12 +154,77 @@ fun String.isUsableDocumentUrl(): Boolean {
 }
 
 fun resolveDocumentUrl(raw: String): String {
-    val value = raw.trim()
+    val value = raw.trim().trim('"').replace(" ", "%20")
     return when {
         value.startsWith("http://") || value.startsWith("https://") -> value
         value.startsWith("/") -> "${ApiConfig.BASE_URL}$value"
         else -> resolveMediaUrl(value)
     }
+}
+
+internal fun extractPublicFileUrl(bodyText: String): String? {
+    val trimmed = bodyText.trim()
+    if (trimmed.isBlank()) return null
+    val firstLine = trimmed.lineSequence().first().trim().trim('"')
+    if (firstLine.startsWith("http://") || firstLine.startsWith("https://")) {
+        return resolveDocumentUrl(firstLine)
+    }
+    val root = runCatching { AppJson.parseToJsonElement(trimmed) }.getOrNull() ?: return null
+    val objects = mutableListOf<JsonObject>()
+    when (root) {
+        is JsonObject -> objects.add(root)
+        is JsonArray -> (root.firstOrNull() as? JsonObject)?.let(objects::add)
+        else -> Unit
+    }
+    (objects.firstOrNull()?.get("data") as? JsonObject)?.let(objects::add)
+    val keys = listOf(
+        "publicLink",
+        "publicUrl",
+        "public_link",
+        "fileUrl",
+        "url",
+        "link",
+        "fileBook",
+        "location",
+        "href",
+    )
+    for (obj in objects) {
+        for (key in keys) {
+            val value = runCatching { obj[key]?.jsonPrimitive?.content }.getOrNull()
+                ?.trim()
+                ?.takeIf { it.isUsableDocumentUrl() }
+            if (value != null) return resolveDocumentUrl(value)
+        }
+    }
+    return null
+}
+
+internal fun ByteArray.looksLikeJson(): Boolean {
+    val first = firstOrNull { byte ->
+        val char = byte.toInt().toChar()
+        char != ' ' && char != '\n' && char != '\r' && char != '\t'
+    } ?: return false
+    val char = first.toInt().toChar()
+    return char == '{' || char == '['
+}
+
+internal fun ByteArray.looksLikePdf(): Boolean {
+    if (size < 4) return false
+    return this[0] == '%'.code.toByte() &&
+        this[1] == 'P'.code.toByte() &&
+        this[2] == 'D'.code.toByte() &&
+        this[3] == 'F'.code.toByte()
+}
+
+internal fun looksLikePlainUrl(text: String): Boolean {
+    val trimmed = text.trim().trim('"')
+    return trimmed.startsWith("http://") || trimmed.startsWith("https://")
+}
+
+internal fun shouldRetryFileWithAuth(url: String): Boolean {
+    val host = ApiConfig.BASE_URL.removePrefix("https://").removePrefix("http://").lowercase()
+    val value = url.lowercase()
+    return value.contains(host) && value.contains("/api/")
 }
 
 fun String?.isPdfUrl(): Boolean {
