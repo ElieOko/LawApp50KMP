@@ -79,10 +79,9 @@ import emy.partners.lawapp.presentation.pages.session.QuizCreatePage
 import emy.partners.lawapp.presentation.pages.session.QuizPage
 import emy.partners.lawapp.presentation.pages.session.QuizPlayPage
 import emy.partners.lawapp.presentation.pages.session.SessionHistoryPage
-import emy.partners.lawapp.presentation.pages.settings.LanguageSettingsPage
-import emy.partners.lawapp.presentation.pages.settings.ThemeSettingsPage
 import emy.partners.lawapp.presentation.settings.AppUiController
 import emy.partners.lawapp.presentation.settings.LocalAppUiController
+import emy.partners.lawapp.presentation.settings.ProvideAppLocale
 import emy.partners.lawapp.presentation.themes.lawAppColorScheme
 import emy.partners.lawapp.presentation.themes.tekoTypography
 import io.github.fletchmckee.liquid.liquefiable
@@ -532,36 +531,8 @@ private class ProfileScreen : UniqueLawAppScreen() {
             scrollVertical = scrollVertical,
             session = AuthRepository.currentSession,
             onConnectClick = authActions.openLogin,
-            onOpenThemeSettings = { navigator.push(ThemeSettingsScreen()) },
-            onOpenLanguageSettings = { navigator.push(LanguageSettingsScreen()) },
             onOpenSecurityEngagement = { navigator.push(SecurityEngagementScreen()) },
         )
-    }
-}
-
-private class ThemeSettingsScreen : UniqueLawAppScreen() {
-    override val topLevelDestinationKind: TopLevelDestinationKind = TopLevelDestinationKind.Profile
-    override val pageStateKey: String = "settings/theme"
-    override val showsAppChrome: Boolean = false
-
-    @Composable
-    override fun Content() {
-        val navigator = LocalNavigator.currentOrThrow
-        rememberPageScrollState(pageStateKey, topLevelDestinationKind)
-        ThemeSettingsPage(onBack = { navigator.pop() })
-    }
-}
-
-private class LanguageSettingsScreen : UniqueLawAppScreen() {
-    override val topLevelDestinationKind: TopLevelDestinationKind = TopLevelDestinationKind.Profile
-    override val pageStateKey: String = "settings/language"
-    override val showsAppChrome: Boolean = false
-
-    @Composable
-    override fun Content() {
-        val navigator = LocalNavigator.currentOrThrow
-        rememberPageScrollState(pageStateKey, topLevelDestinationKind)
-        LanguageSettingsPage(onBack = { navigator.pop() })
     }
 }
 
@@ -840,14 +811,15 @@ fun App() {
     }
     val colorScheme = lawAppColorScheme(uiSettings.darkMode)
     val defaultTopBarScrollState = rememberScrollState()
-    val topLevelDestinations = listOf(
-        TopLevelDestination(TopLevelDestinationKind.Home, stringResource(Res.string.house), Icons.Outlined.Home),
-        TopLevelDestination(TopLevelDestinationKind.Explore, stringResource(Res.string.discovery), Icons.Outlined.Explore),
-        TopLevelDestination(TopLevelDestinationKind.Evaluation, stringResource(Res.string.session), Icons.Outlined.FactCheck),
-        TopLevelDestination(TopLevelDestinationKind.Quiz, stringResource(Res.string.quiz), Icons.Outlined.Quiz),
-        TopLevelDestination(TopLevelDestinationKind.Profile, stringResource(Res.string.profil), Icons.Outlined.Person),
-    )
     CompositionLocalProvider(LocalAppUiController provides uiController) {
+        ProvideAppLocale(uiSettings.language) {
+        val topLevelDestinations = listOf(
+            TopLevelDestination(TopLevelDestinationKind.Home, stringResource(Res.string.house), Icons.Outlined.Home),
+            TopLevelDestination(TopLevelDestinationKind.Explore, stringResource(Res.string.discovery), Icons.Outlined.Explore),
+            TopLevelDestination(TopLevelDestinationKind.Evaluation, stringResource(Res.string.session), Icons.Outlined.FactCheck),
+            TopLevelDestination(TopLevelDestinationKind.Quiz, stringResource(Res.string.quiz), Icons.Outlined.Quiz),
+            TopLevelDestination(TopLevelDestinationKind.Profile, stringResource(Res.string.profil), Icons.Outlined.Person),
+        )
         MaterialTheme(
             colorScheme = colorScheme,
             typography = tekoTypography()
@@ -1033,6 +1005,7 @@ fun App() {
                     }
                 }
             }
+        }
         }
     }
 }

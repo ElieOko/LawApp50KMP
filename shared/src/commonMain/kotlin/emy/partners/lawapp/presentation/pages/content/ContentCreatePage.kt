@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -24,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Check
@@ -65,6 +67,7 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import emy.partners.lawapp.PlatformVideoPlayer
+import emy.partners.lawapp.data.local.AppLanguage
 import emy.partners.lawapp.data.remote.auth.AuthRepository
 import emy.partners.lawapp.data.remote.contenu.ContenuRepository
 import emy.partners.lawapp.data.remote.contenu.SCOPE_FREE_ID
@@ -81,11 +84,14 @@ import emy.partners.lawapp.presentation.components.basics.rememberFilePickerLaun
 import emy.partners.lawapp.presentation.pages.auth.AuthChoiceChips
 import emy.partners.lawapp.presentation.pages.auth.AuthMessageDialog
 import emy.partners.lawapp.presentation.pages.auth.AuthTextField
+import emy.partners.lawapp.presentation.settings.LocalAppUiController
 import emy.partners.lawapp.presentation.ui.AppDimens
 import emy.partners.lawapp.presentation.ui.LawAppPreview
 import emy.partners.lawapp.presentation.ui.components.AppCard
 import emy.partners.lawapp.presentation.ui.components.FieldError
 import emy.partners.lawapp.presentation.ui.components.PrimaryButton
+import emy.partners.lawapp.presentation.ui.components.appFilterChipBorder
+import emy.partners.lawapp.presentation.ui.components.appFilterChipColors
 import emy.partners.lawapp.presentation.ui.components.appHorizontalSafeDrawing
 import kotlinx.coroutines.launch
 import lawapp.shared.generated.resources.Res
@@ -441,9 +447,9 @@ fun ContentCreatePage(
                 .appHorizontalSafeDrawing()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = AppDimens.ScreenHorizontal)
-                .padding(top = AppDimens.Space8, bottom = AppDimens.Space16),
+                .padding(top = AppDimens.Space4, bottom = AppDimens.Space8),
         ) {
-            AppCard {
+            AppCard(contentPadding = PaddingValues(AppDimens.Space8)) {
                 MediaDropzone(
                     file = selectedFile,
                     hint = if (isExplore) {
@@ -467,9 +473,7 @@ fun ContentCreatePage(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-            }
-            Spacer(Modifier.height(AppDimens.Space16))
-            AppCard {
+                Spacer(Modifier.height(AppDimens.Space8))
                 AuthTextField(
                     value = title,
                     onValueChange = { title = it },
@@ -477,7 +481,7 @@ fun ContentCreatePage(
                 )
                 if (showTitleError) FieldError(titleError)
                 if (!isExplore) {
-                    Spacer(Modifier.height(AppDimens.Space12))
+                    Spacer(Modifier.height(AppDimens.Space8))
                     TypeContenuDropdown(
                         types = contenuTypes,
                         selectedId = selectedContenuTypeId,
@@ -487,7 +491,7 @@ fun ContentCreatePage(
                     )
                     if (showContenuTypeError) FieldError(contenuTypeError)
                 }
-                Spacer(Modifier.height(AppDimens.Space12))
+                Spacer(Modifier.height(AppDimens.Space8))
                 PublishMultilineField(
                     value = description,
                     onValueChange = { description = it },
@@ -496,8 +500,8 @@ fun ContentCreatePage(
                 )
                 if (showDescriptionError) FieldError(descriptionError)
             }
-            Spacer(Modifier.height(AppDimens.Space16))
-            AppCard {
+            Spacer(Modifier.height(AppDimens.Space8))
+            AppCard(contentPadding = PaddingValues(AppDimens.Space8)) {
                 AuthChoiceChips(
                     label = stringResource(Res.string.publish_in),
                     options = listOf(homeLabel, exploreLabel),
@@ -513,7 +517,7 @@ fun ContentCreatePage(
                         }
                     },
                 )
-                Spacer(Modifier.height(AppDimens.Space16))
+                Spacer(Modifier.height(AppDimens.Space8))
                 AuthChoiceChips(
                     label = stringResource(Res.string.publish_access),
                     options = listOf(freeLabel, premiumLabel),
@@ -521,7 +525,7 @@ fun ContentCreatePage(
                     onSelected = { scopeLabel = it },
                 )
                 if (isExplore) {
-                    Spacer(Modifier.height(AppDimens.Space16))
+                    Spacer(Modifier.height(AppDimens.Space8))
                     ExploreDocumentFields(
                         types = documentTypes,
                         selectedTypeId = selectedTypeId,
@@ -560,9 +564,10 @@ private fun TypeContenuDropdown(
     var expanded by remember { mutableStateOf(false) }
     val selected = types.firstOrNull { it.id == selectedId }
     val canOpen = !loading && types.isNotEmpty()
+    val english = LocalAppUiController.current.settings.language == AppLanguage.English
     val displayValue = when {
         loading -> stringResource(Res.string.publish_type_contenu_loading)
-        selected != null -> selected.displayLabel()
+        selected != null -> selected.displayLabel(english)
         else -> ""
     }
     val fieldColors = OutlinedTextFieldDefaults.colors(
@@ -638,7 +643,7 @@ private fun TypeContenuDropdown(
                     DropdownMenuItem(
                         text = {
                             Text(
-                                text = type.displayLabel(),
+                                text = type.displayLabel(english),
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = if (isSelected) {
                                     MaterialTheme.colorScheme.primary
@@ -670,7 +675,7 @@ private fun TypeContenuDropdown(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 private fun ExploreDocumentFields(
     types: List<TypeDocumentDto>,
@@ -711,16 +716,19 @@ private fun ExploreDocumentFields(
         ) {
             types.forEach { type ->
                 val id = type.id ?: return@forEach
+                val selected = id == selectedTypeId
                 FilterChip(
-                    selected = id == selectedTypeId,
+                    selected = selected,
                     onClick = { onTypeSelected(id) },
                     label = { Text(type.titre.orEmpty()) },
+                    border = appFilterChipBorder(selected),
+                    colors = appFilterChipColors(),
                 )
             }
         }
     }
     if (showTypeError) FieldError(typeError)
-    Spacer(Modifier.height(AppDimens.Space16))
+    Spacer(Modifier.height(AppDimens.Space8))
     Text(
         text = stringResource(Res.string.publish_field_background),
         style = MaterialTheme.typography.labelLarge,
@@ -735,7 +743,7 @@ private fun ExploreDocumentFields(
         onRemove = onRemoveBackground,
     )
     if (isPremium) {
-        Spacer(Modifier.height(AppDimens.Space16))
+        Spacer(Modifier.height(AppDimens.Space8))
         AuthTextField(
             value = priceText,
             onValueChange = onPriceChange,
@@ -743,7 +751,7 @@ private fun ExploreDocumentFields(
             keyboardType = KeyboardType.Number,
         )
         if (showPriceError) FieldError(priceError)
-        Spacer(Modifier.height(AppDimens.Space16))
+        Spacer(Modifier.height(AppDimens.Space8))
         Text(
             text = stringResource(Res.string.publish_field_devise),
             style = MaterialTheme.typography.labelLarge,
@@ -762,6 +770,8 @@ private fun ExploreDocumentFields(
                     selected = id == selectedDeviseId,
                     onClick = { onDeviseSelected(id) },
                     label = { Text(label) },
+                    border = appFilterChipBorder(id == selectedDeviseId),
+                    colors = appFilterChipColors(),
                 )
             }
         }
@@ -787,7 +797,7 @@ private fun MediaDropzone(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = AppDimens.DropzoneHeight)
+                .heightIn(min = 96.dp)
                 .clip(shape)
                 .clickable(role = Role.Button, onClick = onPick)
                 .drawBehind {
@@ -803,7 +813,7 @@ private fun MediaDropzone(
                         cornerRadius = CornerRadius(AppDimens.Radius16.toPx()),
                     )
                 }
-                .padding(AppDimens.Space16),
+                .padding(AppDimens.Space8),
             contentAlignment = Alignment.Center,
         ) {
             if (file == null) {
@@ -872,8 +882,8 @@ private fun PublishMultilineField(
         isError = isError,
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = AppDimens.DropzoneHeight - AppDimens.Space32),
-        minLines = 4,
+            .heightIn(min = 80.dp),
+        minLines = 3,
         shape = RoundedCornerShape(AppDimens.Radius16),
         colors = OutlinedTextFieldDefaults.colors(
             focusedTextColor = MaterialTheme.colorScheme.onSurface,

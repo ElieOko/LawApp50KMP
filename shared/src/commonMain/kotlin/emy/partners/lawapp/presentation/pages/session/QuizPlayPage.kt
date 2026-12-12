@@ -64,6 +64,7 @@ import emy.partners.lawapp.presentation.ui.quizScorePercent
 import kotlinx.coroutines.launch
 import lawapp.shared.generated.resources.Res
 import lawapp.shared.generated.resources.action_back
+import lawapp.shared.generated.resources.action_previous
 import lawapp.shared.generated.resources.quiz_finish
 import lawapp.shared.generated.resources.quiz_finished_answers
 import lawapp.shared.generated.resources.quiz_finished_message
@@ -343,7 +344,7 @@ private fun QuizPlaySession(
                     contentColor = scheme.onPrimaryContainer,
                 ),
             ) {
-                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Retour aux quiz")
+                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(Res.string.action_back))
             }
             Column(Modifier.weight(1f).padding(start = AppDimens.Space8)) {
                 Text(
@@ -419,7 +420,7 @@ private fun QuizPlaySession(
                     modifier = Modifier.weight(1f).height(AppDimens.FieldHeight),
                     shape = RoundedCornerShape(AppDimens.Radius12),
                 ) {
-                    Text("Précédente", style = MaterialTheme.typography.labelLarge)
+                    Text(stringResource(Res.string.action_previous), style = MaterialTheme.typography.labelLarge)
                 }
             }
             Button(

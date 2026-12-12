@@ -40,14 +40,14 @@ data class TypeContenuDto(
     val name: String? = null,
     val active: Boolean? = null,
 ) {
-    fun displayLabel(): String {
+    fun displayLabel(english: Boolean = false): String {
         val raw = name.sanitizeServerTextOrEmpty()
         return when (raw.uppercase()) {
-            "TEXTE", "TEXT" -> "Texte"
+            "TEXTE", "TEXT" -> if (english) "Text" else "Texte"
             "IMAGE" -> "Image"
-            "VIDEO" -> "Vidéo"
+            "VIDEO" -> if (english) "Video" else "Vidéo"
             "AUDIO" -> "Audio"
-            "LIEN", "LINK" -> "Lien"
+            "LIEN", "LINK" -> if (english) "Link" else "Lien"
             "STORY" -> "Story"
             "LIVE" -> "Live"
             "PDF" -> "PDF"

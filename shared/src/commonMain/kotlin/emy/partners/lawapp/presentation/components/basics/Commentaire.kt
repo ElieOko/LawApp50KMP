@@ -52,9 +52,14 @@ import emy.partners.lawapp.domain.models.User
 import emy.partners.lawapp.presentation.themes.BlueDark
 import lawapp.shared.generated.resources.Res
 import lawapp.shared.generated.resources.close
+import lawapp.shared.generated.resources.comment_empty
+import lawapp.shared.generated.resources.comment_login
+import lawapp.shared.generated.resources.comment_placeholder
+import lawapp.shared.generated.resources.comment_send
 import lawapp.shared.generated.resources.filter
 import lawapp.shared.generated.resources.one
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 @Preview(showBackground = true)
@@ -119,7 +124,7 @@ fun Comment(
                         }
                     } else {
                         Text(
-                            text = "Aucun commentaire pour le moment.",
+                            text = stringResource(Res.string.comment_empty),
                             color = Color.Gray,
                             fontSize = 14.sp,
                             modifier = Modifier.padding(vertical = 16.dp),
@@ -145,7 +150,7 @@ fun Comment(
                             value = draft,
                             onValueChange = { draft = it },
                             modifier = Modifier.weight(1f),
-                            placeholder = { Text("Ajouter un commentaire...") },
+                            placeholder = { Text(stringResource(Res.string.comment_placeholder)) },
                             singleLine = true,
                             enabled = !isSubmitting,
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
@@ -184,7 +189,7 @@ fun Comment(
                                     strokeWidth = 2.dp,
                                 )
                             } else {
-                                Text("Envoyer", fontWeight = FontWeight.Bold)
+                                Text(stringResource(Res.string.comment_send), fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -195,7 +200,7 @@ fun Comment(
                         colors = ButtonDefaults.buttonColors(containerColor = BlueDark),
                         shape = RoundedCornerShape(16.dp),
                     ) {
-                        Text("Connectez-vous pour commenter", fontWeight = FontWeight.Bold)
+                        Text(stringResource(Res.string.comment_login), fontWeight = FontWeight.Bold)
                     }
                 }
             }
