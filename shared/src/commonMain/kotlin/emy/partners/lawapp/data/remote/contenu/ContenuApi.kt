@@ -46,7 +46,7 @@ class ContenuApi(
         }
     }
 
-    suspend fun createContenu(payload: CreateContenuPayload): Result<Unit> {
+    suspend fun createContenu(payload: CreateContenuPayload, accessToken: String): Result<Unit> {
         return runCatching {
             val fileBytes = payload.fileBytes
             if (fileBytes == null || fileBytes.isEmpty()) {
@@ -57,7 +57,7 @@ class ContenuApi(
                 ?: "application/octet-stream"
             val fileName = payload.fileName?.takeIf { it.isNotBlank() } ?: "media.bin"
             val response = client.submitFormWithBinaryData(
-                url = "${ApiConfig.BASE_URL}/api/v1/public/contenu",
+                url = "${ApiConfig.BASE_URL}/api/v1/private/contenu",
                 formData = formData {
                     append("userId", payload.userId.toString())
                     append("typeContenuId", payload.typeContenuId.toString())
@@ -73,12 +73,12 @@ class ContenuApi(
                         },
                     )
                 },
-            )
+            ) {
+                withBearerToken(accessToken)
+            }
             val bodyText = response.bodyAsText()
             if (!response.status.isSuccess()) {
-                throw ContenuApiException(
-                    extractMessage(bodyText) ?: "Publication impossible (${response.status.value})"
-                )
+                throw ContenuApiException(formatContenuError(bodyText, response.status.value))
             }
         }
     }
@@ -164,6 +164,17 @@ class ContenuApi(
 }
 
 class ContenuApiException(message: String) : Exception(message)
+
+internal fun formatContenuError(bodyText: String, statusCode: Int): String {
+    val obj = runCatching { AppJson.parseToJsonElement(bodyText).jsonObject }.getOrNull()
+    val message = obj?.get("message")?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }
+    val error = obj?.get("error")?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }
+    val path = obj?.get("path")?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }
+    return message
+        ?: listOfNotNull(error, path).joinToString(" · ").ifBlank {
+            "Publication impossible ($statusCode)"
+        }
+}
 
 object ContenuRepository {
     private const val KEY_FEED_CACHE = "lawapp_contenu_feed_cache"
@@ -277,6 +288,8 @@ object ContenuRepository {
         if (fileBytes == null || fileBytes.isEmpty()) {
             return Result.failure(ContenuApiException("Impossible de lire le fichier sélectionné."))
         }
+        val token = AuthRepository.currentSession?.accessToken?.takeIf { it.isNotBlank() }
+            ?: return Result.failure(ContenuApiException("Connectez-vous pour publier un contenu."))
         return api.createContenu(
             CreateContenuPayload(
                 userId = userId,
@@ -287,7 +300,8 @@ object ContenuRepository {
                 fileName = fileName,
                 fileMimeType = fileMimeType,
                 fileBytes = fileBytes,
-            )
+            ),
+            accessToken = token,
         )
         // Pas de refresh auto : le feed Home se met a jour via pull-to-refresh.
     }
