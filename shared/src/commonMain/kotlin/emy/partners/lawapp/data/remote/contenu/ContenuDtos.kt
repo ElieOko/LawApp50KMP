@@ -39,7 +39,22 @@ data class TypeContenuDto(
     val id: Long? = null,
     val name: String? = null,
     val active: Boolean? = null,
-)
+) {
+    fun displayLabel(): String {
+        val raw = name.sanitizeServerTextOrEmpty()
+        return when (raw.uppercase()) {
+            "TEXTE", "TEXT" -> "Texte"
+            "IMAGE" -> "Image"
+            "VIDEO" -> "Vidéo"
+            "AUDIO" -> "Audio"
+            "LIEN", "LINK" -> "Lien"
+            "STORY" -> "Story"
+            "LIVE" -> "Live"
+            "PDF" -> "PDF"
+            else -> raw.ifBlank { "Type ${id ?: ""}" }.trim()
+        }
+    }
+}
 
 @Serializable
 data class ScopeDto(

@@ -99,6 +99,18 @@ class ContenuApi(
             .filter { it.active != false && it.id != null }
     }
 
+    suspend fun listTypeContenus(accessToken: String): Result<List<TypeContenuDto>> = runCatching {
+        val response = client.get {
+            url.takeFrom("${ApiConfig.BASE_URL}/api/v1/protected/type-contenu")
+            withBearerToken(accessToken)
+        }
+        val body = response.bodyAsText()
+        if (!response.status.isSuccess()) {
+            throw ContenuApiException(extractMessage(body) ?: "Chargement des types de contenu impossible")
+        }
+        parseTypeContenuList(body)
+    }
+
     suspend fun likeContenu(
         contenuId: Long,
         userId: Long,
@@ -165,6 +177,20 @@ class ContenuApi(
 
 class ContenuApiException(message: String) : Exception(message)
 
+internal fun parseTypeContenuList(bodyText: String): List<TypeContenuDto> {
+    return AppJson.extractArray(
+        bodyText,
+        "typeContenus",
+        "typeContenu",
+        "types",
+        "data",
+        "content",
+        "items",
+    ).mapNotNull { element ->
+        runCatching { AppJson.decodeFromJsonElement(TypeContenuDto.serializer(), element) }.getOrNull()
+    }.filter { it.active != false && it.id != null }
+}
+
 internal fun formatContenuError(bodyText: String, statusCode: Int): String {
     val obj = runCatching { AppJson.parseToJsonElement(bodyText).jsonObject }.getOrNull()
     val message = obj?.get("message")?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }
@@ -191,6 +217,7 @@ object ContenuRepository {
 
     private var memoryCache: List<ContenuFeedItem>? = null
     private var memoryLikedForUserId: Long? = null
+    private var memoryTypeContenus: List<TypeContenuDto>? = null
 
     /** Contenu actuellement affiché sur Home — conservé entre les navigations d'onglets. */
     private var lastViewedContenuId: Long? = null
@@ -268,17 +295,28 @@ object ContenuRepository {
         return api.listScopes(token)
     }
 
+    suspend fun loadTypeContenus(forceRefresh: Boolean = false): Result<List<TypeContenuDto>> {
+        if (!forceRefresh) {
+            memoryTypeContenus?.takeIf { it.isNotEmpty() }?.let { return Result.success(it) }
+        }
+        val token = AuthRepository.currentSession?.accessToken?.takeIf { it.isNotBlank() }
+            ?: return Result.failure(ContenuApiException("Connectez-vous pour charger les types de contenu."))
+        return api.listTypeContenus(token).onSuccess { memoryTypeContenus = it }
+    }
+
+    fun cachedTypeContenus(): List<TypeContenuDto> = memoryTypeContenus.orEmpty()
+
     suspend fun publishContenu(
         title: String,
         description: String,
         scopeId: Long,
+        typeContenuId: Long,
         fileName: String? = null,
         fileMimeType: String? = null,
         fileUri: String? = null,
     ): Result<Unit> {
         val userId = AuthRepository.currentSession?.profile?.userId
             ?: return Result.failure(ContenuApiException("Connectez-vous pour publier un contenu."))
-        val typeContenuId = resolveTypeContenuId(fileMimeType, fileName)
         if (fileUri.isNullOrBlank()) {
             return Result.failure(
                 ContenuApiException("Ajoutez une image ou une video avant de publier.")
