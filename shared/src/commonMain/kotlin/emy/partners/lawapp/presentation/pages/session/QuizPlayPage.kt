@@ -26,7 +26,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -56,6 +55,7 @@ import emy.partners.lawapp.data.remote.quiz.QuizRepository
 import emy.partners.lawapp.domain.models.QuizQuestion
 import emy.partners.lawapp.presentation.ui.AppDimens
 import emy.partners.lawapp.presentation.ui.LawAppPreview
+import emy.partners.lawapp.presentation.ui.components.AppProgressBar
 import emy.partners.lawapp.presentation.ui.components.PrimaryButton
 import emy.partners.lawapp.presentation.ui.components.ScoreBlock
 import emy.partners.lawapp.presentation.ui.components.StatusBadge
@@ -362,13 +362,9 @@ private fun QuizPlaySession(
                 )
             }
         }
-        LinearProgressIndicator(
-            progress = { progress },
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = AppDimens.ScreenHorizontal)
-                .height(AppDimens.ProgressHeight)
-                .clip(RoundedCornerShape(AppDimens.Radius12)),
+        AppProgressBar(
+            progress = progress,
+            modifier = Modifier.padding(horizontal = AppDimens.ScreenHorizontal),
             color = scheme.primary,
             trackColor = scheme.surfaceVariant,
         )

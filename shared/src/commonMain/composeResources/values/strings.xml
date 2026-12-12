@@ -133,7 +133,7 @@
 
     <string name="profile_guest_title">Connectez-vous</string>
     <string name="profile_guest_message">Connectez-vous pour accéder à votre profil.</string>
-    <string name="profile_completion">Profil complété à %1$d %%</string>
+    <string name="profile_completion">Complétez votre profil</string>
     <string name="profile_info">Informations</string>
     <string name="profile_settings">Paramètres</string>
     <string name="profile_theme">Mode d’affichage</string>

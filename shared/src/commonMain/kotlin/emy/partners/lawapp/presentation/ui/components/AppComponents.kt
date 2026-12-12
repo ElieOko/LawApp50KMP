@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -32,7 +33,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -503,18 +503,39 @@ fun ScoreBlock(
 }
 
 @Composable
+fun AppProgressBar(
+    progress: Float,
+    modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.primary,
+    trackColor: Color = MaterialTheme.colorScheme.surfaceVariant,
+) {
+    val fraction = progress.coerceIn(0f, 1f)
+    val shape = RoundedCornerShape(percent = 50)
+    Box(
+        modifier
+            .fillMaxWidth()
+            .height(AppDimens.ProgressHeight)
+            .clip(shape)
+            .background(trackColor),
+    ) {
+        if (fraction > 0f) {
+            Box(
+                Modifier
+                    .fillMaxHeight()
+                    .fillMaxWidth(fraction)
+                    .background(color),
+            )
+        }
+    }
+}
+
+@Composable
 fun HiddenProgressBar(
     progress: Float,
     modifier: Modifier = Modifier,
 ) {
     if (progress <= 0f) return
-    LinearProgressIndicator(
-        progress = { progress.coerceIn(0f, 1f) },
-        modifier = modifier
-            .fillMaxWidth()
-            .height(AppDimens.ProgressHeight)
-            .clip(RoundedCornerShape(AppDimens.Radius12)),
-    )
+    AppProgressBar(progress = progress, modifier = modifier)
 }
 
 @Composable
