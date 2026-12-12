@@ -3,6 +3,7 @@ package emy.partners.lawapp.data.remote.document
 import emy.partners.lawapp.data.remote.ApiConfig
 import emy.partners.lawapp.data.remote.AppJson
 import emy.partners.lawapp.data.remote.auth.AuthRepository
+import emy.partners.lawapp.data.remote.createFileHttpClient
 import emy.partners.lawapp.data.remote.createHttpClient
 import emy.partners.lawapp.data.remote.extractArray
 import emy.partners.lawapp.data.remote.extractMessage
@@ -29,6 +30,7 @@ class DocumentApiException(message: String) : Exception(message)
 
 class DocumentApi(
     private val client: HttpClient = createHttpClient(),
+    private val fileClient: HttpClient = createFileHttpClient(),
     private val json: Json = AppJson,
 ) {
     suspend fun listTypeDocuments(accessToken: String): Result<List<TypeDocumentDto>> = runCatching {
@@ -157,20 +159,79 @@ class DocumentApi(
     }
 
     suspend fun downloadBytes(url: String, accessToken: String?): ByteArray {
-        val response = client.get(url) {
+        val visited = mutableSetOf<String>()
+        var current = resolveDocumentUrl(url)
+        var lastError: String? = null
+        repeat(4) {
+            if (!visited.add(current)) {
+                throw DocumentApiException(lastError ?: "Téléchargement du fichier impossible")
+            }
+            when (val outcome = fetchPublicFile(current)) {
+                is FileFetch.Bytes -> return outcome.bytes
+                is FileFetch.Redirect -> {
+                    lastError = outcome.error
+                    current = outcome.nextUrl
+                }
+                is FileFetch.Failed -> {
+                    lastError = outcome.error
+                    val token = accessToken?.takeIf { it.isNotBlank() }
+                    if (token == null || !shouldRetryFileWithAuth(current)) {
+                        throw DocumentApiException(lastError)
+                    }
+                    when (val auth = fetchPublicFile(current, token)) {
+                        is FileFetch.Bytes -> return auth.bytes
+                        is FileFetch.Redirect -> {
+                            lastError = auth.error
+                            current = auth.nextUrl
+                        }
+                        is FileFetch.Failed -> {
+                            throw DocumentApiException(auth.error)
+                        }
+                    }
+                }
+            }
+        }
+        throw DocumentApiException(lastError ?: "Téléchargement du fichier impossible")
+    }
+
+    private suspend fun fetchPublicFile(fileUrl: String, accessToken: String? = null): FileFetch {
+        val response = fileClient.get {
+            url.takeFrom(fileUrl)
+            headers.remove(HttpHeaders.ContentType)
+            headers.remove(HttpHeaders.Authorization)
             if (!accessToken.isNullOrBlank()) {
                 withBearerToken(accessToken)
             }
-            header(HttpHeaders.Accept, "*/*")
+            header(HttpHeaders.Accept, "application/pdf,application/octet-stream,image/*,*/*")
+        }
+        val bytes = runCatching { response.bodyAsBytes() }.getOrDefault(ByteArray(0))
+        val text = runCatching { bytes.decodeToString() }.getOrNull().orEmpty()
+        val publicLink = if (bytes.looksLikeJson() || looksLikePlainUrl(text) || !response.status.isSuccess()) {
+            extractPublicFileUrl(text)?.takeIf { it != fileUrl }
+        } else {
+            null
+        }
+        if (publicLink != null) {
+            return FileFetch.Redirect(publicLink, "Lien public")
         }
         if (!response.status.isSuccess()) {
-            throw DocumentApiException("Téléchargement du fichier impossible (${response.status.value})")
+            val message = json.extractMessage(text)
+                ?: "Téléchargement du fichier impossible (${response.status.value})"
+            return FileFetch.Failed(message)
         }
-        val bytes = response.bodyAsBytes()
         if (bytes.isEmpty()) {
-            throw DocumentApiException("Fichier vide")
+            return FileFetch.Failed("Fichier vide")
         }
-        return bytes
+        if (bytes.looksLikeJson()) {
+            return FileFetch.Failed("Le serveur a renvoyé un lien public invalide.")
+        }
+        return FileFetch.Bytes(bytes)
+    }
+
+    private sealed class FileFetch {
+        class Bytes(val bytes: ByteArray) : FileFetch()
+        class Redirect(val nextUrl: String, val error: String?) : FileFetch()
+        class Failed(val error: String) : FileFetch()
     }
 
     private fun decodeDocuments(body: String): List<DocumentEntityDto> {
@@ -344,7 +405,8 @@ object DocumentRepository {
         }
         val token = AuthRepository.currentSession?.accessToken?.takeIf { it.isNotBlank() }
         val bytes = api.downloadBytes(resolveDocumentUrl(value), token)
-        writeCacheFile(bytes, "explore-${value.hashCode()}.pdf")
+        val suffix = if (bytes.looksLikePdf()) "pdf" else "bin"
+        writeCacheFile(bytes, "explore-${value.hashCode()}.$suffix")
             ?: throw DocumentApiException("Impossible d’enregistrer le PDF localement.")
     }
 

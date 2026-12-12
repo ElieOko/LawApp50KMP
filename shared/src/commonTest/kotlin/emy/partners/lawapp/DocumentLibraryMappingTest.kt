@@ -5,8 +5,11 @@ import emy.partners.lawapp.data.remote.document.DOCUMENT_RESOURCE_KIND_EXPLORE
 import emy.partners.lawapp.data.remote.document.DeviseDto
 import emy.partners.lawapp.data.remote.document.DocumentEntityDto
 import emy.partners.lawapp.data.remote.document.TypeDocumentDto
+import emy.partners.lawapp.data.remote.document.extractPublicFileUrl
+import emy.partners.lawapp.data.remote.document.looksLikePdf
 import emy.partners.lawapp.data.remote.document.pdfFileNameFrom
 import emy.partners.lawapp.data.remote.document.prepareFileBook
+import emy.partners.lawapp.data.remote.document.shouldRetryFileWithAuth
 import emy.partners.lawapp.data.remote.document.toDevise
 import emy.partners.lawapp.data.remote.document.toLibraryDocument
 import emy.partners.lawapp.data.remote.document.toTypeDocument
@@ -122,5 +125,33 @@ class DocumentLibraryMappingTest {
         assertNotNull(mapped)
         assertFalse(mapped.isPdf)
         assertEquals(null, mapped.fileUrl)
+    }
+
+    @Test
+    fun prefersPublicLinkOverStorageKey() {
+        val dto = DocumentEntityDto(
+            id = 4,
+            title = "Code",
+            fileBook = "documents/code.pdf",
+            publicLink = "https://cdn.lawapp50.com/public/code.pdf",
+            active = true,
+        )
+        val mapped = dto.toLibraryDocument()
+        assertNotNull(mapped)
+        assertEquals("https://cdn.lawapp50.com/public/code.pdf", mapped.fileUrl)
+        assertTrue(mapped.isPdf)
+    }
+
+    @Test
+    fun extractsPublicLinkFromJsonPayload() {
+        val nested = """{"data":{"publicLink":"https://files.example.com/book.pdf"}}"""
+        assertEquals("https://files.example.com/book.pdf", extractPublicFileUrl(nested))
+        assertEquals(
+            "https://cdn.example.com/a.pdf",
+            extractPublicFileUrl("https://cdn.example.com/a.pdf"),
+        )
+        assertTrue("%PDF-1.4".encodeToByteArray().looksLikePdf())
+        assertFalse(shouldRetryFileWithAuth("https://cdn.lawapp50.com/public/code.pdf"))
+        assertTrue(shouldRetryFileWithAuth("https://backend.lawapp50.com/api/v1/private/document/1"))
     }
 }
