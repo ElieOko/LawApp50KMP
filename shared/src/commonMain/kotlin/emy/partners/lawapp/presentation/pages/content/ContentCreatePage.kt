@@ -26,7 +26,13 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -63,6 +69,7 @@ import emy.partners.lawapp.data.remote.auth.AuthRepository
 import emy.partners.lawapp.data.remote.contenu.ContenuRepository
 import emy.partners.lawapp.data.remote.contenu.SCOPE_FREE_ID
 import emy.partners.lawapp.data.remote.contenu.SCOPE_PREMIUM_ID
+import emy.partners.lawapp.data.remote.contenu.TypeContenuDto
 import emy.partners.lawapp.data.remote.document.DeviseDto
 import emy.partners.lawapp.data.remote.document.DocumentRepository
 import emy.partners.lawapp.data.remote.document.TypeDocumentDto
@@ -97,9 +104,14 @@ import lawapp.shared.generated.resources.publish_author_me
 import lawapp.shared.generated.resources.publish_error_description
 import lawapp.shared.generated.resources.publish_error_media
 import lawapp.shared.generated.resources.publish_error_title
+import lawapp.shared.generated.resources.publish_error_type_contenu
 import lawapp.shared.generated.resources.publish_failed
 import lawapp.shared.generated.resources.publish_field_description
 import lawapp.shared.generated.resources.publish_field_title
+import lawapp.shared.generated.resources.publish_field_type_contenu
+import lawapp.shared.generated.resources.publish_type_contenu_empty
+import lawapp.shared.generated.resources.publish_type_contenu_loading
+import lawapp.shared.generated.resources.publish_type_contenu_placeholder
 import lawapp.shared.generated.resources.publish_free
 import lawapp.shared.generated.resources.publish_in
 import lawapp.shared.generated.resources.publish_login_required_message
@@ -161,6 +173,9 @@ fun ContentCreatePage(
     var documentTypes by remember { mutableStateOf(DocumentRepository.cachedTypes()) }
     var devises by remember { mutableStateOf(DocumentRepository.cachedDevises()) }
     var selectedTypeId by remember { mutableStateOf<Long?>(documentTypes.firstOrNull()?.id) }
+    var contenuTypes by remember { mutableStateOf(ContenuRepository.cachedTypeContenus()) }
+    var selectedContenuTypeId by remember { mutableStateOf<Long?>(contenuTypes.firstOrNull()?.id) }
+    var contenuTypesLoading by remember { mutableStateOf(contenuTypes.isEmpty()) }
     var selectedDeviseId by remember { mutableStateOf<Long?>(devises.firstOrNull()?.id) }
     var priceText by remember { mutableStateOf("") }
     var isPublishing by remember { mutableStateOf(false) }
@@ -177,6 +192,7 @@ fun ContentCreatePage(
     val titleError = stringResource(Res.string.publish_error_title)
     val descriptionError = stringResource(Res.string.publish_error_description)
     val typeError = stringResource(Res.string.publish_error_type_document)
+    val contenuTypeError = stringResource(Res.string.publish_error_type_contenu)
     val priceError = stringResource(Res.string.publish_error_price)
     val deviseError = stringResource(Res.string.publish_error_devise)
     val exploreHint = stringResource(Res.string.publish_explore_hint)
@@ -198,6 +214,11 @@ fun ContentCreatePage(
                     name.contains("public", ignoreCase = true)
             }?.id?.let { freeScopeId = it }
         }
+        ContenuRepository.loadTypeContenus().onSuccess { loaded ->
+            contenuTypes = loaded
+            if (selectedContenuTypeId == null) selectedContenuTypeId = loaded.firstOrNull()?.id
+        }
+        contenuTypesLoading = false
     }
     LaunchedEffect(isExplore) {
         if (!isExplore) return@LaunchedEffect
@@ -221,11 +242,12 @@ fun ContentCreatePage(
                 selectedTypeId != null &&
                 (!isPremium || (parsedPrice > 0L && selectedDeviseId != null))
         } else {
-            selectedFile != null
+            selectedFile != null && selectedContenuTypeId != null
         }
     val showTitleError = submitted && title.isBlank()
     val showDescriptionError = submitted && description.isBlank()
     val showMediaError = submitted && if (isExplore) !exploreFileReady else selectedFile == null
+    val showContenuTypeError = submitted && !isExplore && selectedContenuTypeId == null
     val showTypeError = submitted && isExplore && selectedTypeId == null
     val showPriceError = submitted && isExplore && isPremium && parsedPrice <= 0L
     val showDeviseError = submitted && isExplore && isPremium && selectedDeviseId == null
@@ -369,14 +391,20 @@ fun ContentCreatePage(
                                     ).map { }
                                 }
                             } else {
-                                ContenuRepository.publishContenu(
-                                    title = title,
-                                    description = description,
-                                    scopeId = scopeId,
-                                    fileName = media!!.name,
-                                    fileMimeType = media.mimeType,
-                                    fileUri = media.uri,
-                                )
+                                val typeId = selectedContenuTypeId
+                                if (typeId == null) {
+                                    Result.failure(IllegalStateException(getString(Res.string.publish_error_type_contenu)))
+                                } else {
+                                    ContenuRepository.publishContenu(
+                                        title = title,
+                                        description = description,
+                                        scopeId = scopeId,
+                                        typeContenuId = typeId,
+                                        fileName = media!!.name,
+                                        fileMimeType = media.mimeType,
+                                        fileUri = media.uri,
+                                    )
+                                }
                             }
                             result.onSuccess {
                                 popup = PublishPopup(
@@ -448,6 +476,17 @@ fun ContentCreatePage(
                     label = stringResource(Res.string.publish_field_title),
                 )
                 if (showTitleError) FieldError(titleError)
+                if (!isExplore) {
+                    Spacer(Modifier.height(AppDimens.Space12))
+                    TypeContenuDropdown(
+                        types = contenuTypes,
+                        selectedId = selectedContenuTypeId,
+                        onSelected = { selectedContenuTypeId = it },
+                        isError = showContenuTypeError,
+                        loading = contenuTypesLoading,
+                    )
+                    if (showContenuTypeError) FieldError(contenuTypeError)
+                }
                 Spacer(Modifier.height(AppDimens.Space12))
                 PublishMultilineField(
                     value = description,
@@ -502,6 +541,128 @@ fun ContentCreatePage(
                         onDeviseSelected = { selectedDeviseId = it },
                         showDeviseError = showDeviseError,
                         deviseError = deviseError,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TypeContenuDropdown(
+    types: List<TypeContenuDto>,
+    selectedId: Long?,
+    onSelected: (Long) -> Unit,
+    isError: Boolean,
+    loading: Boolean,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val selected = types.firstOrNull { it.id == selectedId }
+    val canOpen = !loading && types.isNotEmpty()
+    val displayValue = when {
+        loading -> stringResource(Res.string.publish_type_contenu_loading)
+        selected != null -> selected.displayLabel()
+        else -> ""
+    }
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedTextColor = MaterialTheme.colorScheme.onSurface,
+        unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+        focusedBorderColor = MaterialTheme.colorScheme.primary,
+        unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+        errorBorderColor = MaterialTheme.colorScheme.error,
+        cursorColor = MaterialTheme.colorScheme.primary,
+        focusedContainerColor = MaterialTheme.colorScheme.surface,
+        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+        focusedLabelColor = MaterialTheme.colorScheme.primary,
+        unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    ExposedDropdownMenuBox(
+        expanded = expanded && canOpen,
+        onExpandedChange = { next ->
+            if (canOpen) expanded = next
+        },
+    ) {
+        OutlinedTextField(
+            value = displayValue,
+            onValueChange = {},
+            readOnly = true,
+            enabled = !loading,
+            singleLine = true,
+            label = { Text(stringResource(Res.string.publish_field_type_contenu)) },
+            placeholder = { Text(stringResource(Res.string.publish_type_contenu_placeholder)) },
+            trailingIcon = {
+                if (loading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(AppDimens.Space16),
+                        strokeWidth = AppDimens.ProgressHeight,
+                    )
+                } else {
+                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded && canOpen)
+                }
+            },
+            isError = isError,
+            modifier = Modifier
+                .fillMaxWidth()
+                .menuAnchor(
+                    type = ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                    enabled = canOpen,
+                ),
+            shape = RoundedCornerShape(AppDimens.Radius16),
+            colors = fieldColors,
+        )
+        ExposedDropdownMenu(
+            expanded = expanded && canOpen,
+            onDismissRequest = { expanded = false },
+            modifier = Modifier.heightIn(max = AppDimens.Space16 * 18),
+        ) {
+            if (types.isEmpty()) {
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = stringResource(Res.string.publish_type_contenu_empty),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
+                    onClick = { expanded = false },
+                    enabled = false,
+                    contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
+                )
+            } else {
+                types.forEach { type ->
+                    val id = type.id ?: return@forEach
+                    val isSelected = id == selectedId
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text = type.displayLabel(),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                            )
+                        },
+                        onClick = {
+                            onSelected(id)
+                            expanded = false
+                        },
+                        leadingIcon = if (isSelected) {
+                            {
+                                Icon(
+                                    imageVector = Icons.Outlined.Check,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                        } else {
+                            null
+                        },
+                        contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
                     )
                 }
             }

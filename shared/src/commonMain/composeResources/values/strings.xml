@@ -201,6 +201,11 @@
     <string name="publish_free">Gratuit</string>
     <string name="publish_premium">Premium</string>
     <string name="publish_field_title">Titre</string>
+    <string name="publish_field_type_contenu">Type de contenu</string>
+    <string name="publish_type_contenu_placeholder">Choisir un type</string>
+    <string name="publish_type_contenu_loading">Chargement des types…</string>
+    <string name="publish_type_contenu_empty">Aucun type de contenu disponible.</string>
+    <string name="publish_error_type_contenu">Choisissez un type de contenu.</string>
     <string name="publish_field_description">Description</string>
     <string name="publish_error_media">Ajoutez une image ou une vidéo.</string>
     <string name="publish_error_title">Saisissez un titre.</string>
