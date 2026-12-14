@@ -19,6 +19,7 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
+import io.ktor.http.content.TextContent
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import io.ktor.http.takeFrom
@@ -117,13 +118,13 @@ class ContenuApi(
         contenuId: Long,
         userId: Long,
         accessToken: String,
+        liked: Boolean = true,
     ): Result<Unit> {
         return runCatching {
-            val response = client.post {
-                url.takeFrom("${ApiConfig.BASE_URL}/api/v1/private/like")
+            val payload = encodeLikeContenuBody(contenuId, userId, liked)
+            val response = client.post("/api/v1/private/like") {
                 withBearerToken(accessToken)
-                contentType(ContentType.Application.Json)
-                setBody(LikeContenuRequest(contenuId = contenuId, userId = userId))
+                setBody(TextContent(payload, ContentType.Application.Json))
             }
             val bodyText = response.bodyAsText()
             if (!response.status.isSuccess()) {
@@ -246,15 +247,19 @@ object ContenuRepository {
 
     /** Appele apres login/logout pour recalculer likedByMe selon le profil. */
     fun onAuthUserChanged() {
+        val userId = currentUserId()
+        if (memoryCache != null && memoryLikedForUserId == userId) {
+            return
+        }
         val current = memoryCache ?: loadFeedCache()
         if (current.isEmpty()) {
             memoryCache = null
-            memoryLikedForUserId = currentUserId()
+            memoryLikedForUserId = userId
             return
         }
         val reconciled = reconcileLikesForCurrentUser(current)
         memoryCache = reconciled
-        memoryLikedForUserId = currentUserId()
+        memoryLikedForUserId = userId
         persistFeedCache(reconciled)
     }
 
@@ -281,11 +286,12 @@ object ContenuRepository {
         return api.getPublicContenus().map { items ->
             val mapped = items.mapNotNull { it.toFeedItem(currentUserId) }
                 .sortedByDescending { it.createdAt.orEmpty() }
-                .let { applyLocalLikes(it, currentUserId) }
-            persistFeedCache(mapped)
-            memoryCache = mapped
+            val merged = applyLocalLikes(mapped, currentUserId)
+            persistFeedCache(merged)
+            memoryCache = merged
             memoryLikedForUserId = currentUserId
-            mapped
+            retryPendingLikes()
+            merged
         }
     }
 
@@ -350,7 +356,8 @@ object ContenuRepository {
 
     /**
      * Toggle like for the connected profile only (local state keyed by userId).
-     * Syncs like to API when turning on.
+     * The like is posted immediately; on refresh the local overlay is compared
+     * with the server snapshot so a confirmed like is not counted twice.
      */
     suspend fun toggleLike(contenuId: Long): Result<List<ContenuFeedItem>> {
         val session = AuthRepository.currentSession
@@ -378,10 +385,19 @@ object ContenuRepository {
         memoryLikedForUserId = userId
         persistFeedCache(current)
 
-        if (nextLiked) {
-            api.likeContenu(contenuId, userId, token).onFailure {
-                // Keep local like for this profile; UI already updated.
+        val apiResult = api.likeContenu(contenuId, userId, token, liked = nextLiked)
+        if (apiResult.isFailure) {
+            current[index] = item
+            if (item.likedByMe) {
+                persistLocalLike(userId, contenuId, true)
+            } else {
+                removeLocalLike(userId, contenuId)
             }
+            memoryCache = current
+            persistFeedCache(current)
+            return Result.failure(
+                apiResult.exceptionOrNull() ?: ContenuApiException("Like impossible")
+            )
         }
         return Result.success(current)
     }
@@ -450,31 +466,32 @@ object ContenuRepository {
         if (userId == null) {
             return items.map { if (it.likedByMe) it.copy(likedByMe = false) else it }
         }
-        val local = loadLocalLikes(userId)
-        if (local.isEmpty()) return items
-        return items.map { item ->
-            val liked = local[item.id] ?: return@map item
-            val wasLiked = item.likedByMe
-            val count = when {
-                !wasLiked && liked -> item.likeCount + 1
-                wasLiked && !liked -> (item.likeCount - 1).coerceAtLeast(0)
-                else -> item.likeCount
-            }
-            item.copy(likedByMe = liked, likeCount = count)
+        val merged = mergeServerLikesWithLocal(items, loadLocalLikes(userId))
+        persistLocalLikeEntries(userId, merged.pendingLocalLikes)
+        return merged.items
+    }
+
+    private suspend fun retryPendingLikes() {
+        val session = AuthRepository.currentSession ?: return
+        val userId = session.profile?.userId ?: return
+        val token = session.accessToken.takeIf { it.isNotBlank() } ?: return
+        val pending = loadLocalLikes(userId)
+        if (pending.isEmpty()) return
+        pending.forEach { (contenuId, liked) ->
+            api.likeContenu(contenuId, userId, token, liked = liked)
         }
     }
 
     private fun persistLocalLike(userId: Long, contenuId: Long, liked: Boolean) {
         val map = loadLocalLikes(userId).toMutableMap()
         map[contenuId] = liked
-        val payload = LocalLikesStore(
-            userId = userId,
-            likes = map.map { LocalLikeEntry(it.key, it.value) },
-        )
-        store.putString(
-            likesStorageKey(userId),
-            json.encodeToString(LocalLikesStore.serializer(), payload),
-        )
+        persistLocalLikeEntries(userId, map)
+    }
+
+    private fun removeLocalLike(userId: Long, contenuId: Long) {
+        val map = loadLocalLikes(userId).toMutableMap()
+        map.remove(contenuId)
+        persistLocalLikeEntries(userId, map)
     }
 
     private fun loadLocalLikes(userId: Long): Map<Long, Boolean> {
@@ -532,7 +549,8 @@ object ContenuRepository {
             if (cache.likedForUserId != userId) {
                 reconcileLikesForCurrentUser(sorted)
             } else {
-                applyLocalLikes(sorted, userId)
+                // Cache already holds the last displayed counts; do not +1 again.
+                sorted
             }
         }.getOrDefault(emptyList())
     }

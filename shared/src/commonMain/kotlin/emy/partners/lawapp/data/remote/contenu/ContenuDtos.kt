@@ -134,6 +134,7 @@ data class ContenuLikeDto(
 data class LikeContenuRequest(
     val contenuId: Long,
     val userId: Long,
+    val like: Boolean = true,
 )
 
 @Serializable
