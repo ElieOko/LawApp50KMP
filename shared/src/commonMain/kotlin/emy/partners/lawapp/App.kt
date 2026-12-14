@@ -84,6 +84,7 @@ import emy.partners.lawapp.presentation.settings.LocalAppUiController
 import emy.partners.lawapp.presentation.settings.ProvideAppLocale
 import emy.partners.lawapp.presentation.themes.lawAppColorScheme
 import emy.partners.lawapp.presentation.themes.tekoTypography
+import emy.partners.lawapp.presentation.ui.ProvideNoRipple
 import io.github.fletchmckee.liquid.liquefiable
 import io.github.fletchmckee.liquid.liquid
 import io.github.fletchmckee.liquid.rememberLiquidState
@@ -824,6 +825,7 @@ fun App() {
             colorScheme = colorScheme,
             typography = tekoTypography()
         ) {
+            ProvideNoRipple {
             Navigator(
                 remember {
                     EvaluationRepository.activeAttemptEvaluationId()
@@ -1004,6 +1006,7 @@ fun App() {
                         }
                     }
                 }
+            }
             }
         }
         }

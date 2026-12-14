@@ -1,6 +1,7 @@
 package emy.partners.lawapp.presentation.pages.auth
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -45,6 +46,9 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import emy.partners.lawapp.presentation.themes.BlueDark
+import lawapp.shared.generated.resources.Res
+import lawapp.shared.generated.resources.google_g
+import org.jetbrains.compose.resources.painterResource
 
 internal object AuthColors {
     val Panel = Color(0xFFF8FAFC)
@@ -178,20 +182,11 @@ internal fun GoogleSignInButton(
             contentColor = AuthColors.TextPrimary
         )
     ) {
-        Box(
-            modifier = Modifier
-                .size(22.dp)
-                .clip(RoundedCornerShape(6.dp))
-                .background(Color(0xFFF1F5F9)),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = "G",
-                color = Color(0xFF4285F4),
-                fontWeight = FontWeight.Black,
-                fontSize = 14.sp
-            )
-        }
+        Image(
+            painter = painterResource(Res.drawable.google_g),
+            contentDescription = null,
+            modifier = Modifier.size(22.dp),
+        )
         Spacer(Modifier.width(10.dp))
         Text(text = text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
     }
@@ -391,7 +386,10 @@ internal fun AuthTextField(
                     fontWeight = FontWeight.Bold,
                     fontSize = 12.sp,
                     modifier = Modifier
-                        .clickable { passwordVisible = !passwordVisible }
+                        .clickable(
+                            interactionSource = null,
+                            indication = null,
+                        ) { passwordVisible = !passwordVisible }
                         .padding(horizontal = 8.dp)
                 )
             }
@@ -490,7 +488,10 @@ fun AuthPrivacyConsentRow(
                 color = AuthColors.TextPrimary,
                 fontSize = 13.sp,
                 lineHeight = 18.sp,
-                modifier = Modifier.clickable { onCheckedChange(!checked) },
+                modifier = Modifier.clickable(
+                    interactionSource = null,
+                    indication = null,
+                ) { onCheckedChange(!checked) },
             )
             Text(
                 text = if (french) copy.SeeMoreFr else copy.SeeMoreEn,
@@ -498,7 +499,11 @@ fun AuthPrivacyConsentRow(
                 fontWeight = FontWeight.Bold,
                 fontSize = 13.sp,
                 modifier = Modifier
-                    .clickable(onClick = onSeeMore)
+                    .clickable(
+                        interactionSource = null,
+                        indication = null,
+                        onClick = onSeeMore,
+                    )
                     .padding(top = 4.dp, bottom = 2.dp),
             )
         }
@@ -522,7 +527,11 @@ internal fun AuthFooterLink(
             color = AuthColors.AccentBright,
             fontSize = 14.sp,
             fontWeight = FontWeight.Bold,
-            modifier = Modifier.clickable(onClick = onClick)
+            modifier = Modifier.clickable(
+                interactionSource = null,
+                indication = null,
+                onClick = onClick,
+            )
         )
     }
 }
