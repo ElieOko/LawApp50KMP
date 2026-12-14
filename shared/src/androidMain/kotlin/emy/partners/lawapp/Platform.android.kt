@@ -39,6 +39,7 @@ actual fun PlatformVideoPlayer(
     showControls: Boolean,
     fillCrop: Boolean,
     onProgress: ((Float) -> Unit)?,
+    seekToRatio: Float?,
 ) {
     val context = LocalContext.current
     val progressCallback = rememberUpdatedState(onProgress)
@@ -60,6 +61,14 @@ actual fun PlatformVideoPlayer(
         if (isPlaying && exoPlayer.playbackState == Player.STATE_ENDED) {
             exoPlayer.seekTo(0)
             exoPlayer.play()
+        }
+    }
+
+    LaunchedEffect(exoPlayer, seekToRatio) {
+        val ratio = seekToRatio ?: return@LaunchedEffect
+        val duration = exoPlayer.duration
+        if (duration > 0L) {
+            exoPlayer.seekTo((ratio * duration).toLong().coerceIn(0L, duration))
         }
     }
 

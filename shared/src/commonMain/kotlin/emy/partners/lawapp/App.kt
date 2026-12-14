@@ -1047,6 +1047,7 @@ expect fun PlatformVideoPlayer(
     showControls: Boolean = true,
     fillCrop: Boolean = false,
     onProgress: ((Float) -> Unit)? = null,
+    seekToRatio: Float? = null,
 )
 
 private fun EvaluationDAO.toSession(index: Int) = EvaluationSession(
