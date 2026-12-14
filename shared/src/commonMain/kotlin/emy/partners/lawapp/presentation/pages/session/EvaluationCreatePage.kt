@@ -112,6 +112,8 @@ fun EvaluationCreateBuild(
     var showDatePicker2 by remember { mutableStateOf(false) }
     var title by remember { mutableStateOf("") }
     var typeEvaluation by remember { mutableStateOf("") }
+    var typeEvaluationId by remember { mutableStateOf<Long?>(null) }
+    var typeEvaluations by remember { mutableStateOf(EvaluationRepository.cachedTypeEvaluations()) }
     var visibility by remember { mutableStateOf("Public") }
     var accessCode by remember { mutableStateOf(generateAccessCode()) }
     var classrooms by remember { mutableStateOf<List<ClassroomSummary>>(emptyList()) }
@@ -160,6 +162,14 @@ fun EvaluationCreateBuild(
 
     LaunchedEffect(Unit) {
         ClassroomRepository.loadMine().onSuccess { classrooms = it }
+        EvaluationRepository.loadTypeEvaluations().onSuccess { loaded ->
+            typeEvaluations = loaded
+        }
+    }
+    val typeChoices = if (typeEvaluations.isNotEmpty()) {
+        typeEvaluations.map { type -> type.id to type.displayName }
+    } else {
+        typeEvaluationItems.map { item -> null to item.name }
     }
     val canContinueFromQuestions = totalQuestions > 0
     val canSave = canContinueFromInfo && canContinueFromQuestions
@@ -278,11 +288,14 @@ fun EvaluationCreateBuild(
                                     .horizontalScroll(rememberScrollState()),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                typeEvaluationItems.forEach { item ->
+                                typeChoices.forEach { (id, name) ->
                                     QuestionTypeChip(
-                                        label = item.name,
-                                        selected = typeEvaluation == item.name,
-                                        onClick = { typeEvaluation = item.name },
+                                        label = name,
+                                        selected = if (id != null) typeEvaluationId == id else typeEvaluation == name,
+                                        onClick = {
+                                            typeEvaluation = name
+                                            typeEvaluationId = id
+                                        },
                                         selectedContainer = Color(0xFF2563EB),
                                         selectedText = Color.White,
                                         unselectedContainer = Color(0xFFF1F5F9),
@@ -783,6 +796,8 @@ fun EvaluationCreateBuild(
                                 },
                                 accessCode = resolvedCode,
                                 classroomId = selectedClassroomId.takeIf { visibility == "Salle" },
+                                typeEvaluationId = typeEvaluationId,
+                                typeEvaluation = typeEvaluation.takeIf { it.isNotBlank() },
                             )
                             isSaving = true
                             scope.launch {

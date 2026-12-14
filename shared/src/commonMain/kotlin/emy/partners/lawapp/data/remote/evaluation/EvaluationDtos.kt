@@ -7,7 +7,13 @@ import emy.partners.lawapp.domain.models.EvaluationSession
 import emy.partners.lawapp.domain.models.EvaluationStatus
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNames
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 
 @Serializable
 data class EvaluationQuestionDto(
@@ -72,6 +78,23 @@ data class EvaluationCriteresDto(
 
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
+data class TypeEvaluationDto(
+    val id: Long? = null,
+    val code: String? = null,
+    val name: String? = null,
+    val titre: String? = null,
+    @JsonNames("isActive")
+    val active: Boolean? = null,
+) {
+    val displayName: String
+        get() = name?.takeIf { it.isNotBlank() }
+            ?: titre?.takeIf { it.isNotBlank() }
+            ?: code?.takeIf { it.isNotBlank() }
+            ?: "Type ${id ?: ""}".trim()
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+@Serializable
 data class EvaluationSessionDto(
     @JsonNames("evaluationId")
     val id: Long? = null,
@@ -89,6 +112,8 @@ data class EvaluationSessionDto(
     val option: List<EvaluationOptionBlockDto> = emptyList(),
     val ouverte: List<EvaluationOpenBlockDto> = emptyList(),
     val caseStudy: List<EvaluationCaseBlockDto> = emptyList(),
+    val typeEvaluationId: Long? = null,
+    val typeEvaluation: JsonElement? = null,
 ) {
     val resolvedPublicationScope: String
         get() = publicationScope?.takeIf { it.isNotBlank() }
@@ -116,6 +141,12 @@ data class EvaluationSessionDto(
 
     val isPrivateScope: Boolean
         get() = resolvedPublicationScope.uppercase().contains("PRIV")
+
+    val resolvedTypeEvaluationId: Long?
+        get() = typeEvaluationId ?: typeEvaluation.asTypeEvaluationId()
+
+    val resolvedTypeEvaluationName: String?
+        get() = typeEvaluation.asTypeEvaluationName()
 }
 
 @OptIn(ExperimentalSerializationApi::class)
@@ -133,7 +164,15 @@ data class EvaluationAnswerableSummaryDto(
     val academicPathRequired: Boolean? = null,
     val openAudience: Boolean? = null,
     val compteur: Long? = null,
-)
+    val typeEvaluationId: Long? = null,
+    val typeEvaluation: JsonElement? = null,
+) {
+    val resolvedTypeEvaluationId: Long?
+        get() = typeEvaluationId ?: typeEvaluation.asTypeEvaluationId()
+
+    val resolvedTypeEvaluationName: String?
+        get() = typeEvaluation.asTypeEvaluationName()
+}
 
 @Serializable
 data class ResolveAccessCodeRequest(
@@ -251,6 +290,8 @@ data class EvaluationCreateRequest(
     val option: List<EvaluationOptionBlockRequestDto> = emptyList(),
     val ouverte: List<EvaluationOpenBlockRequestDto> = emptyList(),
     val caseStudy: List<EvaluationCaseBlockRequestDto> = emptyList(),
+    val typeEvaluationId: Long? = null,
+    val typeEvaluation: String? = null,
 )
 
 enum class EvaluationQuestionKind {
@@ -386,6 +427,8 @@ fun EvaluationSessionDto.toSession(
         academicPathRequired = false,
         fromForMe = fromForMe,
         fromMine = fromMine,
+        typeEvaluationId = resolvedTypeEvaluationId,
+        typeEvaluationName = resolvedTypeEvaluationName,
     )
 }
 
@@ -447,6 +490,8 @@ fun EvaluationAnswerableSummaryDto.toSession(
         academicPathRequired = academicPathRequired == true,
         fromForMe = fromForMe,
         fromMine = fromMine,
+        typeEvaluationId = resolvedTypeEvaluationId,
+        typeEvaluationName = resolvedTypeEvaluationName,
     )
 }
 
@@ -590,6 +635,8 @@ fun EvaluationDAO.toCreateRequest(
             questionOption = options,
         )
     },
+    typeEvaluationId = typeEvaluationId,
+    typeEvaluation = typeEvaluation,
     ouverte = ouverte.orEmpty().mapNotNull { block ->
         val questionTitle = block.question?.title?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
         val items = block.questionOuverte.map { item ->
@@ -650,6 +697,8 @@ fun EvaluationDAO.toLocalSession(index: Int): EvaluationSession = EvaluationSess
     unlocked = true,
     isPrivate = publicationScope?.contains("PRIV", ignoreCase = true) == true,
     fromMine = true,
+    typeEvaluationId = typeEvaluationId,
+    typeEvaluationName = typeEvaluation,
 )
 
 private fun String?.toQuestionKind(hasOptions: Boolean): EvaluationQuestionKind {
@@ -682,6 +731,27 @@ private fun dateRangeLabel(start: String?, end: String?): String {
         endValue != null -> endValue
         startValue != null -> startValue
         else -> "A definir"
+    }
+}
+
+internal fun JsonElement?.asTypeEvaluationId(): Long? {
+    return when (this) {
+        null -> null
+        is JsonPrimitive -> jsonPrimitive.longOrNull ?: jsonPrimitive.contentOrNull?.toLongOrNull()
+        is JsonObject -> this["id"]?.jsonPrimitive?.longOrNull
+            ?: this["typeEvaluationId"]?.jsonPrimitive?.longOrNull
+        else -> null
+    }
+}
+
+internal fun JsonElement?.asTypeEvaluationName(): String? {
+    return when (this) {
+        null -> null
+        is JsonPrimitive -> jsonPrimitive.contentOrNull?.takeIf { it.isNotBlank() && it != "string" }
+        is JsonObject -> this["name"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+            ?: this["titre"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+            ?: this["code"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+        else -> null
     }
 }
 

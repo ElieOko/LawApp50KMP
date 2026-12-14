@@ -225,28 +225,30 @@ fun HomeBuild(
                                 verticalArrangement = Arrangement.Bottom
                             ) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                    IconColumnPub(
-                                        extra = ExtraContent(
-                                            like = item.likeCount,
-                                            comment = item.commentCount,
-                                        ),
-                                        liked = item.likedByMe,
-                                        onLikeClick = {
-                                            if (!isLoggedIn) {
-                                                authActions.openLogin()
-                                            } else {
-                                                scope.launch {
-                                                    if (isRemote) {
-                                                        ContenuRepository.toggleLike(item.id)
-                                                            .onSuccess { updated -> feed = updated }
-                                                    } else {
-                                                        localLikeOverrides = toggleLocalLike(localLikeOverrides, item)
+                                    if (item.interactive) {
+                                        IconColumnPub(
+                                            extra = ExtraContent(
+                                                like = item.likeCount,
+                                                comment = item.commentCount,
+                                            ),
+                                            liked = item.likedByMe,
+                                            onLikeClick = {
+                                                if (!isLoggedIn) {
+                                                    authActions.openLogin()
+                                                } else {
+                                                    scope.launch {
+                                                        if (isRemote) {
+                                                            ContenuRepository.toggleLike(item.id)
+                                                                .onSuccess { updated -> feed = updated }
+                                                        } else {
+                                                            localLikeOverrides = toggleLocalLike(localLikeOverrides, item)
+                                                        }
                                                     }
                                                 }
-                                            }
-                                        },
-                                        eventComment = { showComments = true }
-                                    )
+                                            },
+                                            eventComment = { showComments = true }
+                                        )
+                                    }
                                 }
                                 ContentPublication(
                                     username = item.authorName,

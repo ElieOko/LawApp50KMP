@@ -53,6 +53,7 @@ import emy.partners.lawapp.presentation.components.basics.LawAppBottomBarItem
 import emy.partners.lawapp.presentation.components.basics.TopBarCustom
 import emy.partners.lawapp.presentation.pages.ProfilPage
 import emy.partners.lawapp.presentation.pages.auth.AuthActions
+import emy.partners.lawapp.presentation.pages.auth.AuthMessageDialog
 import emy.partners.lawapp.presentation.pages.auth.AuthRequiredPanel
 import emy.partners.lawapp.presentation.pages.auth.LocalAuthActions
 import emy.partners.lawapp.presentation.pages.auth.LoginPage
@@ -98,6 +99,8 @@ import lawapp.shared.generated.resources.profil
 import lawapp.shared.generated.resources.quiz
 import lawapp.shared.generated.resources.quiz_members_only_message
 import lawapp.shared.generated.resources.quiz_members_only_title
+import lawapp.shared.generated.resources.partner_required_message
+import lawapp.shared.generated.resources.partner_required_title
 import lawapp.shared.generated.resources.session
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -812,8 +815,11 @@ fun App() {
     }
     val colorScheme = lawAppColorScheme(uiSettings.darkMode)
     val defaultTopBarScrollState = rememberScrollState()
+    var partnerGateVisible by remember { mutableStateOf(false) }
     CompositionLocalProvider(LocalAppUiController provides uiController) {
         ProvideAppLocale(uiSettings.language) {
+        val partnerTitle = stringResource(Res.string.partner_required_title)
+        val partnerMessage = stringResource(Res.string.partner_required_message)
         val topLevelDestinations = listOf(
             TopLevelDestination(TopLevelDestinationKind.Home, stringResource(Res.string.house), Icons.Outlined.Home),
             TopLevelDestination(TopLevelDestinationKind.Explore, stringResource(Res.string.discovery), Icons.Outlined.Explore),
@@ -850,9 +856,12 @@ fun App() {
                 }
                 val openCreate = {
                     if (lastScreen?.locksAppNavigation != true) {
-                        val loggedIn = !AuthRepository.currentSession?.accessToken.isNullOrBlank()
+                        val session = AuthRepository.currentSession
+                        val loggedIn = !session?.accessToken.isNullOrBlank()
                         if (!loggedIn) {
                             navigator.push(LoginScreen())
+                        } else if (session.profile?.isPartner != true) {
+                            partnerGateVisible = true
                         } else {
                             navigator.push(
                                 ContentCreateScreen(
@@ -1006,6 +1015,13 @@ fun App() {
                         }
                     }
                 }
+            }
+            if (partnerGateVisible) {
+                AuthMessageDialog(
+                    title = partnerTitle,
+                    message = partnerMessage,
+                    onConfirm = { partnerGateVisible = false },
+                )
             }
             }
         }

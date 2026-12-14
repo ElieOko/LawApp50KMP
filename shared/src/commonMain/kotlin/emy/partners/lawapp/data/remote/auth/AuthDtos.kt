@@ -95,6 +95,10 @@ data class AuthUserProfile(
     val accountId: Long? = null,
     val accountName: String? = null,
     val avatarUri: String? = null,
+    @JsonNames("is_partner", "isPartner")
+    val partner: Boolean? = null,
+    val images: String? = null,
+    val image: String? = null,
 ) {
     val displayName: String
         get() {
@@ -140,6 +144,14 @@ data class AuthUserProfile(
     val isTeacher: Boolean
         get() = accountName.equals("teacher", ignoreCase = true) ||
             accountName.equals("enseignant", ignoreCase = true)
+
+    val isPartner: Boolean
+        get() = partner == true
+
+    val resolvedAvatarUri: String?
+        get() = avatarUri?.takeIf { it.isNotBlank() }
+            ?: images?.takeIf { it.isNotBlank() }
+            ?: image?.takeIf { it.isNotBlank() }
 }
 
 @Serializable

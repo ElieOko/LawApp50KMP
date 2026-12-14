@@ -450,12 +450,14 @@ private fun LibraryDocumentCard(document: LibraryDocument, onClick: () -> Unit) 
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            Spacer(Modifier.height(AppDimens.Space4))
-            Text(
-                text = documentPriceLabel(document),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-            )
+            if (document.view) {
+                Spacer(Modifier.height(AppDimens.Space4))
+                Text(
+                    text = documentPriceLabel(document),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
         }
     }
 }
@@ -487,12 +489,14 @@ private fun LibraryDocumentRow(document: LibraryDocument, onClick: () -> Unit) {
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(Modifier.height(AppDimens.Space4))
-                Text(
-                    documentPriceLabel(document),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                )
+                if (document.view) {
+                    Spacer(Modifier.height(AppDimens.Space4))
+                    Text(
+                        documentPriceLabel(document),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
             }
         }
     }

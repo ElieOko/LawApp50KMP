@@ -114,6 +114,8 @@ class DocumentApi(
                 append("price", payload.price.toString())
                 payload.deviseId?.let { append("deviseId", it.toString()) }
                 append("commissionPercent", payload.commissionPercent.toString())
+                append("is_view", payload.view.toString())
+                append("view", payload.view.toString())
                 append(
                     key = "fileBook",
                     value = payload.fileBytes,
@@ -339,6 +341,7 @@ object DocumentRepository {
         backgroundFileName: String? = null,
         backgroundMimeType: String? = null,
         backgroundUri: String? = null,
+        view: Boolean = false,
     ): Result<LibraryDocument> {
         val token = requireToken() ?: return Result.failure(
             DocumentApiException("Connectez-vous pour publier un document.")
@@ -370,6 +373,7 @@ object DocumentRepository {
             backgroundFileName = backgroundFileName,
             backgroundMimeType = backgroundMimeType,
             backgroundBytes = backgroundBytes,
+            view = view,
         )
         val types = typesState.value.ifEmpty { loadTypes().getOrDefault(emptyList()) }
         val devises = devisesState.value.ifEmpty { loadDevises().getOrDefault(emptyList()) }
@@ -391,6 +395,7 @@ object DocumentRepository {
                 premium = price > 0L,
                 isPdf = true,
                 isImage = false,
+                view = view,
             )
         }.onSuccess { created ->
             val current = documentsState.value

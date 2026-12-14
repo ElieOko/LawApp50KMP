@@ -43,6 +43,7 @@ fun matchesEvaluationQuery(session: EvaluationSession, query: String): Boolean {
         session.level,
         session.publicationScope.orEmpty(),
         session.audienceMode.orEmpty(),
+        session.typeEvaluationName.orEmpty(),
     ).joinToString(" ").lowercase()
     return haystack.contains(needle)
 }

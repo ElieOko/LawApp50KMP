@@ -48,6 +48,8 @@ data class EvaluationDAO(
     val audienceMode: String? = null,
     val accessCode: String? = null,
     val classroomId: Long? = null,
+    val typeEvaluationId: Long? = null,
+    val typeEvaluation: String? = null,
 )
 
 data class Question(

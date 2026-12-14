@@ -6,6 +6,9 @@ import emy.partners.lawapp.data.remote.ApiConfig
 import emy.partners.lawapp.data.remote.createHttpClient
 import io.ktor.client.HttpClient
 import io.ktor.client.request.HttpRequestBuilder
+import io.ktor.client.request.delete
+import io.ktor.client.request.forms.formData
+import io.ktor.client.request.forms.submitFormWithBinaryData
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
@@ -13,7 +16,9 @@ import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
+import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import io.ktor.http.takeFrom
@@ -176,6 +181,107 @@ class AuthApi(
         }
     }
 
+    suspend fun fetchMyProfile(accessToken: String): Result<AuthUserProfile> {
+        return runCatching {
+            val response = client.get {
+                url.takeFrom("${ApiConfig.BASE_URL}/api/v1/protected/me")
+                withBearerToken(accessToken)
+            }
+            val bodyText = response.bodyAsText()
+            if (!response.status.isSuccess()) {
+                throw AuthApiException(
+                    extractMessage(bodyText) ?: "Profil indisponible (${response.status.value})"
+                )
+            }
+            parseProfile(bodyText) ?: throw AuthApiException("Reponse profil invalide")
+        }
+    }
+
+    suspend fun deactivateMyAccount(accessToken: String): Result<Unit> {
+        return runCatching {
+            val deactivate = client.post {
+                url.takeFrom("${ApiConfig.BASE_URL}/api/v1/protected/me/deactivate")
+                withBearerToken(accessToken)
+                contentType(ContentType.Application.Json)
+            }
+            if (deactivate.status.isSuccess()) return@runCatching
+            val fallback = client.delete {
+                url.takeFrom("${ApiConfig.BASE_URL}/api/v1/protected/users/delete/user")
+                withBearerToken(accessToken)
+            }
+            val bodyText = fallback.bodyAsText()
+            if (!fallback.status.isSuccess()) {
+                throw AuthApiException(
+                    extractMessage(deactivate.bodyAsText())
+                        ?: extractMessage(bodyText)
+                        ?: "Suppression du compte impossible (${fallback.status.value})"
+                )
+            }
+        }
+    }
+
+    suspend fun updateMyImage(
+        accessToken: String,
+        fileName: String,
+        mimeType: String,
+        bytes: ByteArray,
+    ): Result<AuthUserProfile> {
+        return runCatching {
+            val uploaded = uploadMyImage(accessToken, "image", fileName, mimeType, bytes)
+                ?: uploadMyImage(accessToken, "file", fileName, mimeType, bytes)
+                ?: throw AuthApiException("Mise a jour de la photo impossible")
+            parseProfile(uploaded)
+                ?: parseImageUrl(uploaded)?.let { url -> AuthUserProfile(avatarUri = url, images = url, image = url) }
+                ?: throw AuthApiException("Photo enregistree mais reponse illisible")
+        }
+    }
+
+    private suspend fun uploadMyImage(
+        accessToken: String,
+        fieldName: String,
+        fileName: String,
+        mimeType: String,
+        bytes: ByteArray,
+    ): String? {
+        val response = client.submitFormWithBinaryData(
+            url = "${ApiConfig.BASE_URL}/api/v1/protected/me/image",
+            formData = formData {
+                append(
+                    key = fieldName,
+                    value = bytes,
+                    headers = Headers.build {
+                        append(HttpHeaders.ContentType, mimeType)
+                        append(HttpHeaders.ContentDisposition, "filename=\"$fileName\"")
+                    },
+                )
+            },
+        ) {
+            method = HttpMethod.Put
+            withBearerToken(accessToken)
+        }
+        val bodyText = response.bodyAsText()
+        if (!response.status.isSuccess()) return null
+        return bodyText
+    }
+
+    private fun parseImageUrl(bodyText: String): String? {
+        if (bodyText.isBlank()) return null
+        val trimmed = bodyText.trim().trim('"')
+        if (trimmed.startsWith("http://") || trimmed.startsWith("https://") || trimmed.startsWith("/")) {
+            return trimmed
+        }
+        val root = runCatching { json.parseToJsonElement(bodyText).jsonObject }.getOrNull() ?: return null
+        val data = root["data"]?.jsonObject
+        val keys = listOf("images", "image", "avatarUri", "url", "file", "location")
+        for (obj in listOfNotNull(root, data, root["user"]?.jsonObject, root["profile"]?.jsonObject)) {
+            for (key in keys) {
+                val value = obj.stringOrNull(key)
+                if (!value.isNullOrBlank()) return value
+            }
+        }
+        return null
+    }
+
     suspend fun fetchUserProfile(userId: Long, accessToken: String): Result<AuthUserProfile> {
         return runCatching {
             val response = client.get {
@@ -258,9 +364,14 @@ class AuthApi(
         var profile = mergeProfiles(session.profile, jwtProfile)
 
         val userId = profile?.userId ?: jwtProfile?.userId
-        if (userId != null && session.accessToken.isNotBlank()) {
-            val remote = fetchUserProfile(userId, session.accessToken).getOrNull()
-            profile = mergeProfiles(profile, remote)
+        if (session.accessToken.isNotBlank()) {
+            val me = fetchMyProfile(session.accessToken).getOrNull()
+            profile = mergeProfiles(profile, me)
+            if (userId != null) {
+                val remote = fetchUserProfile(userId, session.accessToken).getOrNull()
+                profile = mergeProfiles(profile, remote)
+                profile = mergeProfiles(profile, me)
+            }
         }
 
         return session.copy(profile = profile)
@@ -380,6 +491,15 @@ class AuthApi(
             lastName = obj.stringOrNull("lastName") ?: obj.stringOrNull("prenom"),
             premium = obj.booleanOrNull("isPremium") ?: obj.booleanOrNull("premium"),
             certified = obj.booleanOrNull("isCertified") ?: obj.booleanOrNull("certified"),
+            avatarUri = obj.stringOrNull("avatarUri")
+                ?: obj.stringOrNull("images")
+                ?: obj.stringOrNull("image")
+                ?: obj.stringOrNull("avatar"),
+            partner = obj.booleanOrNull("is_partner")
+                ?: obj.booleanOrNull("isPartner")
+                ?: obj.booleanOrNull("partner"),
+            images = obj.stringOrNull("images"),
+            image = obj.stringOrNull("image"),
         )
         return profile.takeUnless { it.isEmpty() }
     }
@@ -412,6 +532,14 @@ class AuthApi(
                 lastName = obj.stringOrNull("lastName"),
                 premium = obj.booleanOrNull("isPremium") ?: obj.booleanOrNull("premium"),
                 certified = obj.booleanOrNull("isCertified") ?: obj.booleanOrNull("certified"),
+                partner = obj.booleanOrNull("is_partner")
+                    ?: obj.booleanOrNull("isPartner")
+                    ?: obj.booleanOrNull("partner"),
+                avatarUri = obj.stringOrNull("avatarUri")
+                    ?: obj.stringOrNull("images")
+                    ?: obj.stringOrNull("image"),
+                images = obj.stringOrNull("images"),
+                image = obj.stringOrNull("image"),
             ).takeUnless { it.isEmpty() }
         }.getOrNull()
     }
@@ -536,17 +664,27 @@ object AuthRepository {
         if (session.accessToken.isBlank()) {
             return Result.failure(AuthApiException("Token manquant"))
         }
-        return api.fetchUserProfile(userId, session.accessToken).map { remote ->
-            val merged = session.copy(
-                profile = mergeProfiles(session.profile, remote)?.copy(
-                    avatarUri = session.profile?.avatarUri,
-                    accountId = session.profile?.accountId ?: remote.accountId,
-                    accountName = session.profile?.accountName ?: remote.accountName,
+        val me = api.fetchMyProfile(session.accessToken).getOrNull()
+        return api.fetchUserProfile(userId, session.accessToken)
+            .recoverCatching { error ->
+                me ?: throw error
+            }
+            .map { remote ->
+                val combined = mergeProfiles(remote, me) ?: remote
+                val mergedProfile = mergeProfiles(session.profile, combined) ?: combined
+                val merged = session.copy(
+                    profile = mergedProfile.copy(
+                        avatarUri = combined.resolvedAvatarUri ?: session.profile?.avatarUri,
+                        partner = combined.partner ?: session.profile?.partner,
+                        images = combined.images ?: session.profile?.images,
+                        image = combined.image ?: session.profile?.image,
+                        accountId = session.profile?.accountId ?: combined.accountId,
+                        accountName = session.profile?.accountName ?: combined.accountName,
+                    )
                 )
-            )
-            persistSession(merged)
-            merged
-        }
+                persistSession(merged)
+                merged
+            }
     }
 
     suspend fun updateProfile(request: UserRequestChange): Result<AuthSession> {
@@ -582,6 +720,47 @@ object AuthRepository {
         val updated = session.copy(profile = profile)
         persistSession(updated)
         return updated
+    }
+
+    suspend fun updateProfileImage(
+        fileName: String,
+        mimeType: String?,
+        fileUri: String,
+    ): Result<AuthSession> {
+        val session = currentSession
+            ?: return Result.failure(AuthApiException("Session absente"))
+        if (session.accessToken.isBlank()) {
+            return Result.failure(AuthApiException("Token manquant"))
+        }
+        val bytes = emy.partners.lawapp.data.remote.contenu.readUriBytes(fileUri)
+        if (bytes == null || bytes.isEmpty()) {
+            return Result.failure(AuthApiException("Impossible de lire la photo selectionnee."))
+        }
+        val local = updateAvatarUri(fileUri) ?: session
+        val mime = mimeType?.takeIf { it.isNotBlank() } ?: "image/jpeg"
+        val name = fileName.ifBlank { "avatar.jpg" }
+        return api.updateMyImage(session.accessToken, name, mime, bytes).map { remote ->
+            val merged = local.copy(
+                profile = mergeProfiles(local.profile, remote)?.copy(
+                    avatarUri = remote.resolvedAvatarUri ?: local.profile?.avatarUri,
+                    images = remote.images ?: remote.resolvedAvatarUri,
+                    image = remote.image ?: remote.resolvedAvatarUri,
+                )
+            )
+            persistSession(merged)
+            merged
+        }
+    }
+
+    suspend fun deactivateAccount(): Result<Unit> {
+        val session = currentSession
+            ?: return Result.failure(AuthApiException("Session absente"))
+        if (session.accessToken.isBlank()) {
+            return Result.failure(AuthApiException("Token manquant"))
+        }
+        return api.deactivateMyAccount(session.accessToken).onSuccess {
+            clearSession()
+        }
     }
 
     suspend fun selectAccountType(account: SelectableAccountDto): Result<AuthSession> {
@@ -749,7 +928,10 @@ internal fun mergeProfiles(
         certified = overlay.certified ?: base.certified,
         accountId = overlay.accountId ?: base.accountId,
         accountName = overlay.accountName?.takeIf { it.isNotBlank() } ?: base.accountName,
-        avatarUri = overlay.avatarUri?.takeIf { it.isNotBlank() } ?: base.avatarUri,
+        avatarUri = overlay.resolvedAvatarUri ?: base.resolvedAvatarUri,
+        partner = overlay.partner ?: base.partner,
+        images = overlay.images?.takeIf { it.isNotBlank() } ?: base.images,
+        image = overlay.image?.takeIf { it.isNotBlank() } ?: base.image,
     )
 }
 
@@ -765,7 +947,10 @@ private fun AuthUserProfile.isEmpty(): Boolean =
         certified == null &&
         accountId == null &&
         accountName.isNullOrBlank() &&
-        avatarUri.isNullOrBlank()
+        avatarUri.isNullOrBlank() &&
+        partner == null &&
+        images.isNullOrBlank() &&
+        image.isNullOrBlank()
 
 private fun JsonObject.stringOrNull(key: String): String? =
     this[key]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }

@@ -50,6 +50,8 @@ data class DocumentEntityDto(
     val active: Boolean? = null,
     @JsonNames("isPremium")
     val premium: Boolean? = null,
+    @JsonNames("is_view")
+    val view: Boolean? = null,
 )
 
 data class LibraryDocument(
@@ -69,6 +71,7 @@ data class LibraryDocument(
     val premium: Boolean,
     val isPdf: Boolean,
     val isImage: Boolean,
+    val view: Boolean = true,
 )
 
 data class PublishDocumentPayload(
@@ -85,6 +88,7 @@ data class PublishDocumentPayload(
     val backgroundFileName: String? = null,
     val backgroundMimeType: String? = null,
     val backgroundBytes: ByteArray? = null,
+    val view: Boolean = false,
 )
 
 fun TypeDocumentDto.toTypeDocument(): TypeDocumentDto? {
@@ -131,6 +135,7 @@ fun DocumentEntityDto.toLibraryDocument(
         premium = premium == true || (price ?: 0L) > 0L,
         isPdf = fileUrl.isPdfUrl() || titleValue.isPdfName() || fileRaw.isPdfUrl(),
         isImage = fileUrl.isImageUrl() || fileRaw.isImageUrl(),
+        view = view != false,
     )
 }
 

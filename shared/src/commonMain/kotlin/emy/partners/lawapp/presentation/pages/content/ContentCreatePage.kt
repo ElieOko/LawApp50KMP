@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -139,6 +140,12 @@ import lawapp.shared.generated.resources.publish_field_devise
 import lawapp.shared.generated.resources.publish_field_price
 import lawapp.shared.generated.resources.publish_field_type_document
 import lawapp.shared.generated.resources.publish_success_explore
+import lawapp.shared.generated.resources.publish_interactive
+import lawapp.shared.generated.resources.publish_interactive_hint
+import lawapp.shared.generated.resources.publish_show_price
+import lawapp.shared.generated.resources.publish_show_price_hint
+import lawapp.shared.generated.resources.partner_required_message
+import lawapp.shared.generated.resources.partner_required_title
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -184,6 +191,8 @@ fun ContentCreatePage(
     var contenuTypesLoading by remember { mutableStateOf(contenuTypes.isEmpty()) }
     var selectedDeviseId by remember { mutableStateOf<Long?>(devises.firstOrNull()?.id) }
     var priceText by remember { mutableStateOf("") }
+    var isInteractive by remember { mutableStateOf(false) }
+    var isView by remember { mutableStateOf(false) }
     var isPublishing by remember { mutableStateOf(false) }
     var popup by remember { mutableStateOf<PublishPopup?>(null) }
     var submitted by remember { mutableStateOf(false) }
@@ -246,7 +255,7 @@ fun ContentCreatePage(
         if (isExplore) {
             exploreFileReady &&
                 selectedTypeId != null &&
-                (!isPremium || (parsedPrice > 0L && selectedDeviseId != null))
+                (!isView || !isPremium || (parsedPrice > 0L && selectedDeviseId != null))
         } else {
             selectedFile != null && selectedContenuTypeId != null
         }
@@ -255,8 +264,8 @@ fun ContentCreatePage(
     val showMediaError = submitted && if (isExplore) !exploreFileReady else selectedFile == null
     val showContenuTypeError = submitted && !isExplore && selectedContenuTypeId == null
     val showTypeError = submitted && isExplore && selectedTypeId == null
-    val showPriceError = submitted && isExplore && isPremium && parsedPrice <= 0L
-    val showDeviseError = submitted && isExplore && isPremium && selectedDeviseId == null
+    val showPriceError = submitted && isExplore && isView && isPremium && parsedPrice <= 0L
+    val showDeviseError = submitted && isExplore && isView && isPremium && selectedDeviseId == null
 
     val pickMedia = rememberFilePickerLauncher(
         mimeTypes = if (isExplore) {
@@ -278,6 +287,13 @@ fun ContentCreatePage(
         backgroundFile = files.firstOrNull { it.isImageLike() } ?: files.firstOrNull()
     }
 
+    if (session != null && session.profile?.isPartner != true) {
+        AuthMessageDialog(
+            title = stringResource(Res.string.partner_required_title),
+            message = stringResource(Res.string.partner_required_message),
+            onConfirm = onBack,
+        )
+    }
     popup?.let { dialog ->
         AuthMessageDialog(
             title = dialog.title,
@@ -386,14 +402,15 @@ fun ContentCreatePage(
                                         title = title,
                                         description = description,
                                         typeDocumentId = typeId,
-                                        price = if (isPremium) parsedPrice else 0L,
-                                        deviseId = selectedDeviseId,
+                                        price = if (isView && isPremium) parsedPrice else 0L,
+                                        deviseId = if (isView) selectedDeviseId else null,
                                         fileName = media!!.name,
                                         fileMimeType = media.mimeType,
                                         fileUri = media.uri,
                                         backgroundFileName = backgroundFile?.name,
                                         backgroundMimeType = backgroundFile?.mimeType,
                                         backgroundUri = backgroundFile?.uri,
+                                        view = isView,
                                     ).map { }
                                 }
                             } else {
@@ -409,6 +426,7 @@ fun ContentCreatePage(
                                         fileName = media!!.name,
                                         fileMimeType = media.mimeType,
                                         fileUri = media.uri,
+                                        interactive = isInteractive,
                                     )
                                 }
                             }
@@ -524,6 +542,15 @@ fun ContentCreatePage(
                     selected = scopeLabel.ifBlank { freeLabel },
                     onSelected = { scopeLabel = it },
                 )
+                if (!isExplore) {
+                    Spacer(Modifier.height(AppDimens.Space8))
+                    PublishFlagRow(
+                        checked = isInteractive,
+                        onCheckedChange = { isInteractive = it },
+                        title = stringResource(Res.string.publish_interactive),
+                        subtitle = stringResource(Res.string.publish_interactive_hint),
+                    )
+                }
                 if (isExplore) {
                     Spacer(Modifier.height(AppDimens.Space8))
                     ExploreDocumentFields(
@@ -535,6 +562,8 @@ fun ContentCreatePage(
                         backgroundFile = backgroundFile,
                         onPickBackground = pickBackground,
                         onRemoveBackground = { backgroundFile = null },
+                        isView = isView,
+                        onViewChange = { isView = it },
                         isPremium = isPremium,
                         priceText = priceText,
                         onPriceChange = { value -> priceText = value.filter { char -> char.isDigit() } },
@@ -686,6 +715,8 @@ private fun ExploreDocumentFields(
     backgroundFile: PickedFile?,
     onPickBackground: () -> Unit,
     onRemoveBackground: () -> Unit,
+    isView: Boolean,
+    onViewChange: (Boolean) -> Unit,
     isPremium: Boolean,
     priceText: String,
     onPriceChange: (String) -> Unit,
@@ -742,7 +773,14 @@ private fun ExploreDocumentFields(
         onPick = onPickBackground,
         onRemove = onRemoveBackground,
     )
-    if (isPremium) {
+    Spacer(Modifier.height(AppDimens.Space8))
+    PublishFlagRow(
+        checked = isView,
+        onCheckedChange = onViewChange,
+        title = stringResource(Res.string.publish_show_price),
+        subtitle = stringResource(Res.string.publish_show_price_hint),
+    )
+    if (isView) {
         Spacer(Modifier.height(AppDimens.Space8))
         AuthTextField(
             value = priceText,
@@ -929,6 +967,37 @@ private fun MediaPreview(file: PickedFile) {
             Text(
                 text = file.name,
                 style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun PublishFlagRow(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    title: String,
+    subtitle: String,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(AppDimens.Space8),
+    ) {
+        Checkbox(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+        )
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }

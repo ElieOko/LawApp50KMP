@@ -1,0 +1,130 @@
+package emy.partners.lawapp
+
+import emy.partners.lawapp.data.remote.AppJson
+import emy.partners.lawapp.data.remote.auth.AuthUserProfile
+import emy.partners.lawapp.data.remote.auth.mergeProfiles
+import emy.partners.lawapp.data.remote.contenu.ContenuEntityDto
+import emy.partners.lawapp.data.remote.contenu.ContenuFeedItemDto
+import emy.partners.lawapp.data.remote.contenu.toFeedItem
+import emy.partners.lawapp.data.remote.document.DocumentEntityDto
+import emy.partners.lawapp.data.remote.document.toLibraryDocument
+import emy.partners.lawapp.data.remote.evaluation.EvaluationSessionDto
+import emy.partners.lawapp.data.remote.evaluation.parseTypeEvaluationList
+import emy.partners.lawapp.data.remote.evaluation.toCreateRequest
+import emy.partners.lawapp.data.remote.evaluation.toSession
+import emy.partners.lawapp.data.remote.toApiDate
+import emy.partners.lawapp.domain.models.EvaluationDAO
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class PartnerInteractiveMappingTest {
+
+    private val json = AppJson
+
+    @Test
+    fun hidesSocialChromeWhenInteractiveIsFalse() {
+        val interactive = json.decodeFromString(
+            ContenuEntityDto.serializer(),
+            """{"id":1,"title":"Live","is_interactive":true}""",
+        )
+        val hidden = json.decodeFromString(
+            ContenuEntityDto.serializer(),
+            """{"id":2,"title":"Annonce","interactive":false}""",
+        )
+        val missing = json.decodeFromString(
+            ContenuEntityDto.serializer(),
+            """{"id":3,"title":"Ancien"}""",
+        )
+        assertTrue(ContenuFeedItemDto(contenu = interactive).toFeedItem()!!.interactive)
+        assertFalse(ContenuFeedItemDto(contenu = hidden).toFeedItem()!!.interactive)
+        assertTrue(ContenuFeedItemDto(contenu = missing).toFeedItem()!!.interactive)
+    }
+
+    @Test
+    fun hidesDocumentPriceWhenViewIsFalse() {
+        val hidden = json.decodeFromString(
+            DocumentEntityDto.serializer(),
+            """{"id":12,"title":"Code","price":1500,"is_view":false,"active":true}""",
+        ).toLibraryDocument()
+        val shown = json.decodeFromString(
+            DocumentEntityDto.serializer(),
+            """{"id":13,"title":"Code","price":1500,"view":true,"active":true}""",
+        ).toLibraryDocument()
+        val missing = json.decodeFromString(
+            DocumentEntityDto.serializer(),
+            """{"id":14,"title":"Code","price":1500,"active":true}""",
+        ).toLibraryDocument()
+        assertFalse(hidden!!.view)
+        assertTrue(shown!!.view)
+        assertTrue(missing!!.view)
+        assertEquals(1500L, hidden.price)
+    }
+
+    @Test
+    fun parsesTypeEvaluationsAndSendsIdOnCreate() {
+        val types = parseTypeEvaluationList(
+            """{"typeEvaluations":[
+              {"id":4,"name":"Interrogation","isActive":true},
+              {"id":9,"code":"HIDDEN","active":false}
+            ]}""",
+        )
+        assertEquals(1, types.size)
+        assertEquals(4L, types.first().id)
+        assertEquals("Interrogation", types.first().displayName)
+
+        val dao = EvaluationDAO(
+            title = "Interro 3",
+            description = "Droit civil",
+            compteur = 30,
+            startDate = "13/08/2026",
+            endDate = "14/08/2026",
+            typeEvaluationId = 4L,
+            typeEvaluation = "Interrogation",
+        )
+        val request = dao.toCreateRequest(
+            startDateApi = toApiDate(dao.startDate),
+            endDateApi = toApiDate(dao.endDate),
+        )
+        assertEquals(4L, request.typeEvaluationId)
+        assertEquals("Interrogation", request.typeEvaluation)
+    }
+
+    @Test
+    fun mapsNestedAndStringTypeEvaluationOnSession() {
+        val nested = json.decodeFromString(
+            EvaluationSessionDto.serializer(),
+            """{"id":21,"title":"Cas","typeEvaluationId":4,"typeEvaluation":{"id":4,"name":"Devoir"}}""",
+        )
+        val named = json.decodeFromString(
+            EvaluationSessionDto.serializer(),
+            """{"id":22,"title":"QCM","typeEvaluation":"Exercice"}""",
+        )
+        val nestedSession = nested.toSession(canAnswer = true, alreadySubmitted = false)!!
+        val namedSession = named.toSession(canAnswer = true, alreadySubmitted = false)!!
+        assertEquals(4L, nestedSession.typeEvaluationId)
+        assertEquals("Devoir", nestedSession.typeEvaluationName)
+        assertEquals("Exercice", namedSession.typeEvaluationName)
+    }
+
+    @Test
+    fun parsesPartnerFlagAndProfileImage() {
+        val profile = json.decodeFromString(
+            AuthUserProfile.serializer(),
+            """{"userId":8,"email":"a@b.c","is_partner":true,"images":"https://cdn.lawapp50.com/a.png"}""",
+        )
+        assertTrue(profile.isPartner)
+        assertEquals("https://cdn.lawapp50.com/a.png", profile.resolvedAvatarUri)
+
+        val guest = json.decodeFromString(
+            AuthUserProfile.serializer(),
+            """{"userId":9,"isPartner":false}""",
+        )
+        assertFalse(guest.isPartner)
+
+        val merged = mergeProfiles(guest, profile)!!
+        assertTrue(merged.isPartner)
+        assertEquals("https://cdn.lawapp50.com/a.png", merged.resolvedAvatarUri)
+    }
+}
