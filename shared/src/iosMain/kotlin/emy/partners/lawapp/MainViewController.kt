@@ -42,6 +42,7 @@ actual fun PlatformVideoPlayer(
     showControls: Boolean,
     fillCrop: Boolean,
     onProgress: ((Float) -> Unit)?,
+    seekToRatio: Float?,
 ) {
     val progressCallback = rememberUpdatedState(onProgress)
     val gravity = if (fillCrop) AVLayerVideoGravityResizeAspectFill else AVLayerVideoGravityResizeAspect
@@ -76,6 +77,14 @@ actual fun PlatformVideoPlayer(
             observer?.let { NSNotificationCenter.defaultCenter.removeObserver(it) }
             player.pause()
             controller.player = null
+        }
+    }
+
+    LaunchedEffect(player, seekToRatio) {
+        val ratio = seekToRatio ?: return@LaunchedEffect
+        val duration = CMTimeGetSeconds(player.currentItem?.duration ?: player.currentTime())
+        if (duration.isFinite() && duration > 0.0) {
+            player.seekToTime(CMTimeMakeWithSeconds(duration * ratio, 600))
         }
     }
 

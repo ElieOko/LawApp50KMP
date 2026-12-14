@@ -273,6 +273,7 @@ fun HomeBuild(
                                                 title = item.title,
                                                 description = item.description,
                                                 mediaUrl = item.fileContent,
+                                                shareImage = !item.isVideo && item.hasMediaFile,
                                             )
                                         },
                                     )

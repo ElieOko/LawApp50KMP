@@ -4,6 +4,8 @@ import emy.partners.lawapp.data.remote.contenu.ContenuFeedItem
 import emy.partners.lawapp.data.remote.contenu.encodeLikeContenuBody
 import emy.partners.lawapp.data.remote.contenu.mergeServerLikesWithLocal
 import emy.partners.lawapp.presentation.share.buildShareText
+import emy.partners.lawapp.presentation.share.detectShareImageMime
+import emy.partners.lawapp.presentation.share.guessShareImageMime
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -74,15 +76,27 @@ class ContenuLikeMergeTest {
     }
 
     @Test
-    fun buildsShareTextWithTitleDescriptionAndMedia() {
+    fun buildsShareTextWithoutRemoteUrl() {
         assertEquals(
-            "Titre\nDescription\nhttps://cdn.example/photo.jpg",
-            buildShareText("Titre", "Description", "https://cdn.example/photo.jpg"),
+            "Titre\nDescription",
+            buildShareText("Titre", "Description"),
         )
         assertEquals(
-            "https://cdn.example/photo.jpg",
-            buildShareText("Sans titre", "  ", "https://cdn.example/photo.jpg"),
+            "",
+            buildShareText("Sans titre", "  "),
         )
+    }
+
+    @Test
+    fun detectsShareImageMimeFromUrlAndBytes() {
+        assertEquals(
+            "image/jpeg",
+            guessShareImageMime("https://storage.googleapis.com/bucket/photo.JPG?X-Goog-Signature=abc"),
+        )
+        assertEquals("image/png", guessShareImageMime("https://cdn.example/a.png"))
+        assertEquals(null, guessShareImageMime("https://storage.googleapis.com/bucket/video.mp4"))
+        val jpegHeader = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte())
+        assertEquals("image/jpeg", detectShareImageMime(jpegHeader, "https://storage.googleapis.com/x"))
     }
 
     private fun feedItem(

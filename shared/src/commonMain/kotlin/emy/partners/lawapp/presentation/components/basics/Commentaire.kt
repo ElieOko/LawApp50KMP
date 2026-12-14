@@ -17,14 +17,19 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -170,7 +175,7 @@ fun Comment(
                             ),
                             shape = RoundedCornerShape(16.dp),
                         )
-                        Button(
+                        IconButton(
                             onClick = {
                                 val text = draft.trim()
                                 if (text.isNotBlank() && !isSubmitting) {
@@ -179,17 +184,30 @@ fun Comment(
                                 }
                             },
                             enabled = !isSubmitting && draft.isNotBlank(),
-                            colors = ButtonDefaults.buttonColors(containerColor = BlueDark),
-                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (!isSubmitting && draft.isNotBlank()) BlueDark
+                                    else Color(0xFF94A3B8),
+                                ),
+                            colors = IconButtonDefaults.iconButtonColors(
+                                contentColor = Color.White,
+                                disabledContentColor = Color.White.copy(alpha = 0.7f),
+                            ),
                         ) {
                             if (isSubmitting) {
                                 CircularProgressIndicator(
-                                    modifier = Modifier.size(16.dp),
+                                    modifier = Modifier.size(18.dp),
                                     color = Color.White,
                                     strokeWidth = 2.dp,
                                 )
                             } else {
-                                Text(stringResource(Res.string.comment_send), fontWeight = FontWeight.Bold)
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.Send,
+                                    contentDescription = stringResource(Res.string.comment_send),
+                                    modifier = Modifier.size(22.dp),
+                                )
                             }
                         }
                     }
