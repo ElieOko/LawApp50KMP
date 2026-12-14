@@ -55,7 +55,7 @@ import emy.partners.lawapp.data.remote.student.AcademicPathDto
 import emy.partners.lawapp.data.remote.student.StudentRepository
 import emy.partners.lawapp.data.remote.teacher.TeacherRepository
 import emy.partners.lawapp.presentation.components.basics.ProfilePhotoAvatar
-import emy.partners.lawapp.presentation.components.basics.rememberFilePickerLauncher
+import emy.partners.lawapp.presentation.components.basics.rememberGalleryImagePicker
 import emy.partners.lawapp.presentation.pages.auth.AuthChoiceChips
 import emy.partners.lawapp.presentation.pages.auth.AuthLoadingDialog
 import emy.partners.lawapp.presentation.pages.auth.AuthMessageDialog
@@ -294,11 +294,7 @@ fun ProfilBuild(
     val strTeacherTypeRequiredTitle = stringResource(Res.string.profile_teacher_type_required_title)
     val strTeacherTypeRequiredMessage = stringResource(Res.string.profile_teacher_type_required_message)
 
-    val pickPhoto = rememberFilePickerLauncher(mimeTypes = listOf("image/*")) { files ->
-        val image = files.firstOrNull {
-            it.mimeType?.startsWith("image/") == true ||
-                it.name.contains(Regex("\\.(png|jpe?g|webp|gif)$", RegexOption.IGNORE_CASE))
-        } ?: files.firstOrNull()
+    val pickPhoto = rememberGalleryImagePicker { image ->
         if (image != null) {
             currentSession = AuthRepository.updateAvatarUri(image.uri) ?: currentSession
             scope.launch {
@@ -1079,6 +1075,11 @@ private fun ProfileHeader(
                 uri = profile?.resolvedAvatarUri,
                 initials = if (isLoggedIn) profileInitials(profile) else "LA",
                 size = AppDimens.AvatarSize,
+                modifier = if (onChangePhoto != null) {
+                    Modifier.clickable(onClick = onChangePhoto)
+                } else {
+                    Modifier
+                },
             )
             if (onChangePhoto != null) {
                 Box(

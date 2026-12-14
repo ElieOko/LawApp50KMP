@@ -3,15 +3,19 @@ package emy.partners.lawapp
 import android.os.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import kotlinx.coroutines.delay
 
 class AndroidPlatform : Platform {
     override val name: String = "Android ${Build.VERSION.SDK_INT}"
@@ -33,8 +37,11 @@ actual fun PlatformVideoPlayer(
     isPlaying: Boolean,
     isLooping: Boolean,
     showControls: Boolean,
+    fillCrop: Boolean,
+    onProgress: ((Float) -> Unit)?,
 ) {
     val context = LocalContext.current
+    val progressCallback = rememberUpdatedState(onProgress)
 
     val exoPlayer = remember(url) {
         ExoPlayer.Builder(context).build().apply {
@@ -56,6 +63,19 @@ actual fun PlatformVideoPlayer(
         }
     }
 
+    LaunchedEffect(exoPlayer, isPlaying) {
+        while (true) {
+            val duration = exoPlayer.duration
+            val position = exoPlayer.currentPosition
+            if (duration > 0L) {
+                progressCallback.value?.invoke(
+                    (position.toFloat() / duration.toFloat()).coerceIn(0f, 1f),
+                )
+            }
+            delay(80)
+        }
+    }
+
     DisposableEffect(exoPlayer) {
         onDispose {
             exoPlayer.release()
@@ -69,13 +89,25 @@ actual fun PlatformVideoPlayer(
                 useController = showControls
                 setShowNextButton(false)
                 setShowPreviousButton(false)
-                setShowFastForwardButton(true)
-                setShowRewindButton(true)
+                setShowFastForwardButton(showControls)
+                setShowRewindButton(showControls)
+                resizeMode = if (fillCrop) {
+                    AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                } else {
+                    AspectRatioFrameLayout.RESIZE_MODE_FIT
+                }
+                setShutterBackgroundColor(android.graphics.Color.BLACK)
+                setKeepContentOnPlayerReset(true)
             }
         },
         update = { view ->
             view.useController = showControls
             view.player = exoPlayer
+            view.resizeMode = if (fillCrop) {
+                AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+            } else {
+                AspectRatioFrameLayout.RESIZE_MODE_FIT
+            }
         },
         modifier = modifier,
     )

@@ -45,7 +45,6 @@ import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.crossfade
-import emy.partners.lawapp.PlatformVideoPlayer
 import emy.partners.lawapp.data.remote.auth.AuthRepository
 import emy.partners.lawapp.data.remote.contenu.ContenuFeedItem
 import emy.partners.lawapp.data.remote.contenu.ContenuRepository
@@ -54,6 +53,7 @@ import emy.partners.lawapp.domain.models.ExtraContent
 import emy.partners.lawapp.domain.models.User
 import emy.partners.lawapp.domain.models.UserGeneratedContent
 import emy.partners.lawapp.presentation.components.basics.CommentsSheet
+import emy.partners.lawapp.presentation.components.basics.FeedVideoPlayer
 import emy.partners.lawapp.presentation.pages.auth.LocalAuthActions
 import emy.partners.lawapp.presentation.components.basics.ContentPublication
 import emy.partners.lawapp.presentation.components.basics.IconColumnPub
@@ -213,6 +213,7 @@ fun HomeBuild(
                         val isRemote = feed.any { it.id == item.id }
 
                         Box(Modifier.fillMaxSize().background(Color.Black)) {
+                            var captionExpanded by remember(item.id) { mutableStateOf(false) }
                             ContenuMedia(
                                 item = item,
                                 isActivePage = isActive && pagerState.currentPage == pageIndex,
@@ -220,48 +221,54 @@ fun HomeBuild(
                                 liquidModifier = Modifier.fillMaxSize().liquefiable(liquidState),
                             )
 
-                            Column(
-                                Modifier.fillMaxSize().padding(2.dp),
-                                verticalArrangement = Arrangement.Bottom
-                            ) {
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                    if (item.interactive) {
-                                        IconColumnPub(
-                                            extra = ExtraContent(
-                                                like = item.likeCount,
-                                                comment = item.commentCount,
-                                            ),
-                                            liked = item.likedByMe,
-                                            onLikeClick = {
-                                                if (!isLoggedIn) {
-                                                    authActions.openLogin()
-                                                } else {
-                                                    scope.launch {
-                                                        if (isRemote) {
-                                                            ContenuRepository.toggleLike(item.id)
-                                                                .onSuccess { updated -> feed = updated }
-                                                        } else {
-                                                            localLikeOverrides = toggleLocalLike(localLikeOverrides, item)
-                                                        }
-                                                    }
-                                                }
-                                            },
-                                            eventComment = { showComments = true }
+                            Row(
+                                modifier = Modifier
+                                    .align(Alignment.BottomStart)
+                                    .fillMaxWidth()
+                                    .background(
+                                        Brush.verticalGradient(
+                                            listOf(
+                                                Color.Transparent,
+                                                Color.Black.copy(alpha = 0.58f),
+                                            )
                                         )
-                                    }
-                                }
+                                    )
+                                    .padding(start = 10.dp, end = 4.dp, top = 28.dp, bottom = 18.dp),
+                                verticalAlignment = Alignment.Bottom,
+                            ) {
                                 ContentPublication(
                                     username = item.authorName,
                                     member = item.authorUsername,
-                                    content = if (item.hasMediaFile) {
-                                        listOfNotNull(
-                                            item.title.takeIf { it.isNotBlank() && it != "Sans titre" },
-                                            item.description.takeIf { it.isNotBlank() },
-                                        ).joinToString("\n")
-                                    } else {
-                                        ""
-                                    }
+                                    title = item.title.takeIf { it.isNotBlank() && it != "Sans titre" }.orEmpty(),
+                                    description = item.description,
+                                    expanded = captionExpanded,
+                                    onToggleExpand = { captionExpanded = !captionExpanded },
+                                    modifier = Modifier.weight(1f),
                                 )
+                                if (item.interactive) {
+                                    IconColumnPub(
+                                        extra = ExtraContent(
+                                            like = item.likeCount,
+                                            comment = item.commentCount,
+                                        ),
+                                        liked = item.likedByMe,
+                                        onLikeClick = {
+                                            if (!isLoggedIn) {
+                                                authActions.openLogin()
+                                            } else {
+                                                scope.launch {
+                                                    if (isRemote) {
+                                                        ContenuRepository.toggleLike(item.id)
+                                                            .onSuccess { updated -> feed = updated }
+                                                    } else {
+                                                        localLikeOverrides = toggleLocalLike(localLikeOverrides, item)
+                                                    }
+                                                }
+                                            }
+                                        },
+                                        eventComment = { showComments = true }
+                                    )
+                                }
                             }
                         }
 
@@ -355,12 +362,11 @@ private fun ContenuMedia(
 ) {
     when {
         item.isVideo && item.hasMediaFile -> {
-            PlatformVideoPlayer(
+            FeedVideoPlayer(
                 url = item.fileContent.orEmpty(),
+                isActive = isActivePage,
                 modifier = liquidModifier,
-                isPlaying = isActivePage,
-                isLooping = true,
-                showControls = true,
+                onTap = onMediaClick,
             )
         }
         item.hasMediaFile -> {
@@ -416,19 +422,19 @@ private fun ContenuMedia(
                         Text(
                             text = item.title,
                             color = Color.White,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 26.sp,
-                            lineHeight = 32.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 16.sp,
+                            lineHeight = 20.sp,
                             textAlign = TextAlign.Center
                         )
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(8.dp))
                     }
                     Text(
                         text = item.description.ifBlank { "Publication LawApp50" },
                         color = Color.White.copy(alpha = 0.94f),
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 17.sp,
-                        lineHeight = 24.sp,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp,
                         textAlign = TextAlign.Center
                     )
                 }
