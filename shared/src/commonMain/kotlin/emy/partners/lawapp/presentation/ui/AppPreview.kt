@@ -24,7 +24,8 @@ fun LawAppPreview(
         MaterialTheme(
             colorScheme = colorScheme,
             typography = tekoTypography(),
-            content = content,
-        )
+        ) {
+            ProvideNoRipple(content = content)
+        }
     }
 }
