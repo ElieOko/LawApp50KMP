@@ -28,6 +28,8 @@ data class EvaluationSession(
     val academicPathRequired: Boolean = false,
     val fromForMe: Boolean = false,
     val fromMine: Boolean = false,
+    val typeEvaluationId: Long? = null,
+    val typeEvaluationName: String? = null,
 )
 
 enum class EvaluationStatus {

@@ -3,8 +3,10 @@ package emy.partners.lawapp.data.remote.contenu
 import emy.partners.lawapp.data.remote.ApiConfig
 import emy.partners.lawapp.data.remote.sanitizeServerText
 import emy.partners.lawapp.data.remote.sanitizeServerTextOrEmpty
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonNames
 
 @Serializable
 data class ContenuListResponse(
@@ -21,6 +23,7 @@ data class ContenuFeedItemDto(
     val likes: List<ContenuLikeWrapperDto> = emptyList(),
 )
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class ContenuEntityDto(
     val id: Long? = null,
@@ -31,6 +34,8 @@ data class ContenuEntityDto(
     val fileContent: String? = null,
     @SerialName("isActive")
     val active: Boolean? = null,
+    @JsonNames("is_interactive", "isInteractive")
+    val interactive: Boolean? = null,
     val createdAt: String? = null,
 )
 
@@ -152,6 +157,7 @@ data class ContenuFeedItem(
     val comments: List<ContenuCommentUi>,
     val likedByMe: Boolean = false,
     val createdAt: String? = null,
+    val interactive: Boolean = true,
 ) {
     val isVideo: Boolean
         get() = typeContenuId == VIDEO_TYPE_CONTENU_ID
@@ -183,6 +189,7 @@ data class CreateContenuPayload(
     val fileName: String? = null,
     val fileMimeType: String? = null,
     val fileBytes: ByteArray? = null,
+    val interactive: Boolean = false,
 )
 
 fun resolveTypeContenuId(mimeType: String?, fileName: String?): Long {
@@ -257,6 +264,7 @@ fun ContenuFeedItemDto.toFeedItem(currentUserId: Long? = null): ContenuFeedItem?
         },
         likedByMe = likedByMe,
         createdAt = entity.createdAt,
+        interactive = entity.interactive != false,
     )
 }
 

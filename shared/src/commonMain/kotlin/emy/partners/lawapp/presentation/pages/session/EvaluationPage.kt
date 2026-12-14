@@ -672,6 +672,14 @@ private fun EvaluationListCard(
                     color = scheme.onSurface,
                     maxLines = 2,
                 )
+                evaluation.typeEvaluationName?.takeIf { it.isNotBlank() }?.let { typeName ->
+                    Text(
+                        text = typeName,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = scheme.primary,
+                        maxLines = 1,
+                    )
+                }
                 if (dateLine != null) {
                     Text(
                         text = dateLine,

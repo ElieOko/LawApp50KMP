@@ -252,6 +252,33 @@ class EvaluationApi(
         }
     }
 
+    suspend fun listTypeEvaluations(accessToken: String? = null): Result<List<TypeEvaluationDto>> = runCatching {
+        val protectedUrl = "${ApiConfig.BASE_URL}/api/v1/protected/type-evaluations"
+        val publicUrl = "${ApiConfig.BASE_URL}/api/v1/public/type-evaluations"
+        val token = accessToken?.takeIf { it.isNotBlank() }
+        val protectedBody = if (token != null) {
+            val response = client.get {
+                url.takeFrom(protectedUrl)
+                withBearerToken(token)
+            }
+            val body = response.bodyAsText()
+            if (response.status.isSuccess()) body else null
+        } else {
+            null
+        }
+        val body = protectedBody ?: run {
+            val response = client.get(publicUrl)
+            val text = response.bodyAsText()
+            if (!response.status.isSuccess()) {
+                throw EvaluationApiException(
+                    json.extractMessage(text) ?: "Chargement des types d'evaluation impossible"
+                )
+            }
+            text
+        }
+        parseTypeEvaluationList(body)
+    }
+
     suspend fun createEvaluation(
         accessToken: String,
         request: EvaluationCreateRequest,
@@ -374,6 +401,20 @@ private fun JsonObject.stringOrNull(key: String): String? =
 
 class EvaluationApiException(message: String) : Exception(message)
 
+internal fun parseTypeEvaluationList(bodyText: String): List<TypeEvaluationDto> {
+    return AppJson.extractArray(
+        bodyText,
+        "typeEvaluations",
+        "typeEvaluation",
+        "types",
+        "data",
+        "content",
+        "items",
+    ).mapNotNull { element ->
+        runCatching { AppJson.decodeFromJsonElement(TypeEvaluationDto.serializer(), element) }.getOrNull()
+    }.filter { it.active != false && it.id != null }
+}
+
 object EvaluationRepository {
     private const val KEY_EVAL_CACHE = "lawapp_evaluation_list_cache"
     private const val KEY_SUBMITTED_PREFIX = "lawapp_evaluation_submitted_u"
@@ -390,6 +431,7 @@ object EvaluationRepository {
     private var memoryForMeIds: Set<Long> = emptySet()
     private var memoryMineIds: Set<Long> = emptySet()
     private var memoryMySubmissions: Map<Long, EvaluationSubmissionDetailDto> = emptyMap()
+    private var memoryTypeEvaluations: List<TypeEvaluationDto>? = null
 
     fun forMeIds(): Set<Long> = memoryForMeIds
     fun mineIds(): Set<Long> = memoryMineIds
@@ -405,6 +447,16 @@ object EvaluationRepository {
         cachedSessions().firstOrNull { it.id == id }
 
     fun cachedDetail(id: Long): EvaluationSessionDto? = memoryDetails[id]
+
+    fun cachedTypeEvaluations(): List<TypeEvaluationDto> = memoryTypeEvaluations.orEmpty()
+
+    suspend fun loadTypeEvaluations(forceRefresh: Boolean = false): Result<List<TypeEvaluationDto>> {
+        if (!forceRefresh) {
+            memoryTypeEvaluations?.takeIf { it.isNotEmpty() }?.let { return Result.success(it) }
+        }
+        val token = AuthRepository.currentSession?.accessToken?.takeIf { it.isNotBlank() }
+        return api.listTypeEvaluations(token).onSuccess { memoryTypeEvaluations = it }
+    }
 
     suspend fun loadEvaluations(forceRefresh: Boolean = false): Result<List<EvaluationSession>> {
         if (!forceRefresh) {
@@ -740,6 +792,8 @@ object EvaluationRepository {
                 requiresCode = dao.audienceMode?.contains("CODE", ignoreCase = true) == true || created.requiresCode,
                 isPrivate = dao.publicationScope?.contains("PRIV", ignoreCase = true) == true || created.isPrivate,
                 unlocked = true,
+                typeEvaluationId = dao.typeEvaluationId ?: created.typeEvaluationId,
+                typeEvaluationName = dao.typeEvaluation ?: created.typeEvaluationName,
             )
         }.onSuccess { session ->
             val current = cachedSessions().toMutableList()
@@ -949,6 +1003,8 @@ private data class EvaluationCacheItem(
     val academicPathRequired: Boolean = false,
     val fromForMe: Boolean = false,
     val fromMine: Boolean = false,
+    val typeEvaluationId: Long? = null,
+    val typeEvaluationName: String? = null,
 )
 
 private fun EvaluationSession.toCacheItem() = EvaluationCacheItem(
@@ -979,6 +1035,8 @@ private fun EvaluationSession.toCacheItem() = EvaluationCacheItem(
     academicPathRequired = academicPathRequired,
     fromForMe = fromForMe,
     fromMine = fromMine,
+    typeEvaluationId = typeEvaluationId,
+    typeEvaluationName = typeEvaluationName,
 )
 
 private fun EvaluationCacheItem.toSession() = EvaluationSession(
@@ -1013,4 +1071,6 @@ private fun EvaluationCacheItem.toSession() = EvaluationSession(
     academicPathRequired = academicPathRequired,
     fromForMe = fromForMe,
     fromMine = fromMine,
+    typeEvaluationId = typeEvaluationId,
+    typeEvaluationName = typeEvaluationName,
 )

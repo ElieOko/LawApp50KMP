@@ -85,6 +85,7 @@ import lawapp.shared.generated.resources.action_edit
 import lawapp.shared.generated.resources.action_save
 import lawapp.shared.generated.resources.action_see_less
 import lawapp.shared.generated.resources.action_sign_in
+import lawapp.shared.generated.resources.action_delete_account
 import lawapp.shared.generated.resources.action_sign_out
 import lawapp.shared.generated.resources.common_not_specified
 import lawapp.shared.generated.resources.profile_academic_path
@@ -120,8 +121,12 @@ import lawapp.shared.generated.resources.profile_theme_light
 import lawapp.shared.generated.resources.profile_justificatif
 import lawapp.shared.generated.resources.profile_language
 import lawapp.shared.generated.resources.profile_last_name
+import lawapp.shared.generated.resources.profile_delete_failed
+import lawapp.shared.generated.resources.profile_delete_message
+import lawapp.shared.generated.resources.profile_delete_title
 import lawapp.shared.generated.resources.profile_logout_message
 import lawapp.shared.generated.resources.profile_logout_title
+import lawapp.shared.generated.resources.profile_photo_failed
 import lawapp.shared.generated.resources.profile_phone
 import lawapp.shared.generated.resources.profile_plan_premium
 import lawapp.shared.generated.resources.profile_plan_standard
@@ -218,6 +223,7 @@ fun ProfilBuild(
     var languageOpen by remember { mutableStateOf(false) }
     var popup by remember { mutableStateOf<ProfilePopup?>(null) }
     var confirmLogout by remember { mutableStateOf(false) }
+    var confirmDeleteAccount by remember { mutableStateOf(false) }
     var confirmAccountType by remember { mutableStateOf(false) }
 
     var promotions by remember(profile?.userId) {
@@ -288,13 +294,28 @@ fun ProfilBuild(
     val strTeacherTypeRequiredTitle = stringResource(Res.string.profile_teacher_type_required_title)
     val strTeacherTypeRequiredMessage = stringResource(Res.string.profile_teacher_type_required_message)
 
-    val pickPhoto = rememberFilePickerLauncher { files ->
+    val pickPhoto = rememberFilePickerLauncher(mimeTypes = listOf("image/*")) { files ->
         val image = files.firstOrNull {
             it.mimeType?.startsWith("image/") == true ||
                 it.name.contains(Regex("\\.(png|jpe?g|webp|gif)$", RegexOption.IGNORE_CASE))
         } ?: files.firstOrNull()
         if (image != null) {
             currentSession = AuthRepository.updateAvatarUri(image.uri) ?: currentSession
+            scope.launch {
+                isSaving = true
+                AuthRepository.updateProfileImage(
+                    fileName = image.name,
+                    mimeType = image.mimeType,
+                    fileUri = image.uri,
+                ).onSuccess { currentSession = it }
+                    .onFailure { error ->
+                        popup = ProfilePopup(
+                            title = getString(Res.string.action_change_photo),
+                            message = error.message ?: getString(Res.string.profile_photo_failed),
+                        )
+                    }
+                isSaving = false
+            }
         }
     }
 
@@ -435,6 +456,41 @@ fun ProfilBuild(
                 isEditing = false
             },
             onDismiss = { confirmLogout = false },
+        )
+    }
+    if (confirmDeleteAccount) {
+        AppConfirmDialog(
+            title = stringResource(Res.string.profile_delete_title),
+            message = stringResource(Res.string.profile_delete_message),
+            confirmLabel = stringResource(Res.string.action_delete_account),
+            cancelLabel = stringResource(Res.string.action_cancel),
+            destructive = true,
+            onConfirm = {
+                confirmDeleteAccount = false
+                scope.launch {
+                    isSaving = true
+                    AuthRepository.deactivateAccount()
+                        .onSuccess {
+                            currentSession = null
+                            selectableAccounts = emptyList()
+                            selectedAccountName = ""
+                            academicPath = null
+                            subscriptionPremium = null
+                            promotions = emptyList()
+                            etablissements = emptyList()
+                            teacherTypes = emptyList()
+                            isEditing = false
+                        }
+                        .onFailure { error ->
+                            popup = ProfilePopup(
+                                title = getString(Res.string.profile_delete_title),
+                                message = error.message ?: getString(Res.string.profile_delete_failed),
+                            )
+                        }
+                    isSaving = false
+                }
+            },
+            onDismiss = { confirmDeleteAccount = false },
         )
     }
     if (confirmAccountType) {
@@ -954,6 +1010,11 @@ fun ProfilBuild(
                     text = stringResource(Res.string.action_sign_out),
                     onClick = { confirmLogout = true },
                 )
+                Spacer(Modifier.height(AppDimens.Space8))
+                DestructiveOutlinedButton(
+                    text = stringResource(Res.string.action_delete_account),
+                    onClick = { confirmDeleteAccount = true },
+                )
             } else {
                 AppCard {
                     Text(
@@ -1015,7 +1076,7 @@ private fun ProfileHeader(
     ) {
         Box {
             ProfilePhotoAvatar(
-                uri = profile?.avatarUri,
+                uri = profile?.resolvedAvatarUri,
                 initials = if (isLoggedIn) profileInitials(profile) else "LA",
                 size = AppDimens.AvatarSize,
             )

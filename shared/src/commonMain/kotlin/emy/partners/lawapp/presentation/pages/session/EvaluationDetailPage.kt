@@ -171,7 +171,11 @@ fun EvaluationDetailBuild(
         }
         BrandHeader(
             title = evaluation.title,
-            stats = joinMeta(statusLabel, evaluation.domain.takeIf { it.isNotBlank() && it != evaluation.title }),
+            stats = joinMeta(
+                statusLabel,
+                evaluation.typeEvaluationName,
+                evaluation.domain.takeIf { it.isNotBlank() && it != evaluation.title },
+            ),
         )
         Spacer(Modifier.height(AppDimens.Space16))
         AppCard {

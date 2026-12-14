@@ -64,6 +64,8 @@ class ContenuApi(
                     append("title", payload.title)
                     append("description", payload.description)
                     append("scope", payload.scopeId.toString())
+                    append("is_interactive", payload.interactive.toString())
+                    append("interactive", payload.interactive.toString())
                     append(
                         key = "fileContent",
                         value = fileBytes,
@@ -314,6 +316,7 @@ object ContenuRepository {
         fileName: String? = null,
         fileMimeType: String? = null,
         fileUri: String? = null,
+        interactive: Boolean = false,
     ): Result<Unit> {
         val userId = AuthRepository.currentSession?.profile?.userId
             ?: return Result.failure(ContenuApiException("Connectez-vous pour publier un contenu."))
@@ -338,6 +341,7 @@ object ContenuRepository {
                 fileName = fileName,
                 fileMimeType = fileMimeType,
                 fileBytes = fileBytes,
+                interactive = interactive,
             ),
             accessToken = token,
         )
