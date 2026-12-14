@@ -57,6 +57,7 @@ import emy.partners.lawapp.presentation.components.basics.FeedVideoPlayer
 import emy.partners.lawapp.presentation.pages.auth.LocalAuthActions
 import emy.partners.lawapp.presentation.components.basics.ContentPublication
 import emy.partners.lawapp.presentation.components.basics.IconColumnPub
+import emy.partners.lawapp.presentation.share.sharePublishedContent
 import io.github.fletchmckee.liquid.liquefiable
 import io.github.fletchmckee.liquid.rememberLiquidState
 import kotlinx.coroutines.launch
@@ -266,7 +267,14 @@ fun HomeBuild(
                                                 }
                                             }
                                         },
-                                        eventComment = { showComments = true }
+                                        eventComment = { showComments = true },
+                                        onShareClick = {
+                                            sharePublishedContent(
+                                                title = item.title,
+                                                description = item.description,
+                                                mediaUrl = item.fileContent,
+                                            )
+                                        },
                                     )
                                 }
                             }

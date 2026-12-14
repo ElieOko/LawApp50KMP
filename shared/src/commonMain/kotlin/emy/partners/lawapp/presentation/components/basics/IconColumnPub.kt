@@ -8,9 +8,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Share
@@ -40,15 +38,14 @@ fun IconColumnPub(
     liked: Boolean = false,
     onLikeClick: (() -> Unit)? = null,
     eventComment: () -> Unit = {},
+    onShareClick: () -> Unit = {},
 ) {
     var likeCount by remember(extra.like) { mutableStateOf(extra.like) }
     var commentCount by remember(extra.comment) { mutableStateOf(extra.comment) }
-    var favoriteCount by remember(extra.favorite) { mutableStateOf(extra.favorite) }
     val shareCount by remember(extra.share) { mutableStateOf(extra.share) }
     var isLike by remember(liked) { mutableStateOf(liked) }
-    var isFavorite by remember { mutableStateOf(false) }
 
-    LaunchedEffect(extra.like, extra.comment, liked) {
+    LaunchedEffect(extra.like, extra.comment, extra.share, liked) {
         likeCount = extra.like
         commentCount = extra.comment
         isLike = liked
@@ -82,22 +79,11 @@ fun IconColumnPub(
             onClick = eventComment,
         )
         FeedActionIcon(
-            outlined = Icons.Outlined.BookmarkBorder,
-            filled = Icons.Filled.Bookmark,
-            selected = isFavorite,
-            selectedTint = Color(0xFFFFC107),
-            count = favoriteCount,
-            onClick = {
-                isFavorite = !isFavorite
-                favoriteCount = if (isFavorite) favoriteCount + 1 else (favoriteCount - 1).coerceAtLeast(0)
-            },
-        )
-        FeedActionIcon(
             outlined = Icons.Outlined.Share,
             filled = Icons.Outlined.Share,
             selected = false,
             count = shareCount,
-            onClick = {},
+            onClick = onShareClick,
         )
     }
 }
