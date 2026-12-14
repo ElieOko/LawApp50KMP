@@ -1045,6 +1045,8 @@ expect fun PlatformVideoPlayer(
     isPlaying: Boolean,
     isLooping: Boolean = true,
     showControls: Boolean = true,
+    fillCrop: Boolean = false,
+    onProgress: ((Float) -> Unit)? = null,
 )
 
 private fun EvaluationDAO.toSession(index: Int) = EvaluationSession(
