@@ -69,6 +69,7 @@ import emy.partners.lawapp.presentation.pages.explore.ExploreDetailPage
 import emy.partners.lawapp.presentation.pages.explore.ExploreDocumentPage
 import emy.partners.lawapp.presentation.pages.explore.ExplorePage
 import emy.partners.lawapp.presentation.pages.home.HomePage
+import emy.partners.lawapp.presentation.pages.home.isHomeTabReselect
 import emy.partners.lawapp.data.remote.teacher.TeacherRepository
 import emy.partners.lawapp.presentation.pages.session.ClassroomPage
 import emy.partners.lawapp.presentation.pages.session.EvaluationCorrectionPage
@@ -154,6 +155,12 @@ private class LawAppState(
     val visitedTabs = mutableStateListOf(TopLevelDestinationKind.Home)
 
     var currentPageState by mutableStateOf<LawAppPageState?>(null)
+    var homeRefreshTick by mutableStateOf(0)
+        private set
+
+    fun requestHomeRefresh() {
+        homeRefreshTick += 1
+    }
 
     fun scrollStateFor(pageKey: String): ScrollState =
         pageScrollStates.getOrPut(pageKey) { ScrollState(initial = 0) }
@@ -196,7 +203,8 @@ private class HomeScreen : UniqueLawAppScreen() {
         HomePage(
             modifier = Modifier.padding(bottom = context.contentPadding.calculateBottomPadding()),
             isActive = navigator.lastItem === this,
-            createdContents = context.createdContents
+            createdContents = context.createdContents,
+            homeRefreshTick = context.state.homeRefreshTick,
         )
     }
 }
@@ -903,7 +911,18 @@ fun App() {
                                         if (lastScreen?.locksAppNavigation != true) {
                                             topLevelDestinations
                                                 .firstOrNull { it.kind.name == item.id }
-                                                ?.let { destination -> goToTab(destination.kind) }
+                                                ?.let { destination ->
+                                                    if (isHomeTabReselect(
+                                                            selectedId = selectedTopLevel.name,
+                                                            clickedId = destination.kind.name,
+                                                            onTabRoot = showingTabRoot,
+                                                        )
+                                                    ) {
+                                                        appState.requestHomeRefresh()
+                                                    } else {
+                                                        goToTab(destination.kind)
+                                                    }
+                                                }
                                         }
                                     },
                                 )

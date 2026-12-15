@@ -4,6 +4,8 @@ import emy.partners.lawapp.data.local.AppUiSettings
 import emy.partners.lawapp.presentation.components.basics.formatEngagementCount
 import emy.partners.lawapp.presentation.components.basics.resolveTopBarChrome
 import emy.partners.lawapp.presentation.components.basics.shouldPlayFeedVideo
+import emy.partners.lawapp.presentation.pages.home.homePullRefreshColors
+import emy.partners.lawapp.presentation.pages.home.isHomeTabReselect
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -66,5 +68,20 @@ class HomeFeedPresentationTest {
         assertTrue(light.actionContainer.red + light.actionContainer.green + light.actionContainer.blue > 2.4f)
         assertTrue(dark.icon.red > 0.8f)
         assertTrue(light.icon.red < 0.2f)
+    }
+
+    @Test
+    fun homeTabReselectOnlyWhenAlreadyOnHomeRoot() {
+        assertTrue(isHomeTabReselect(selectedId = "Home", clickedId = "Home", onTabRoot = true))
+        assertFalse(isHomeTabReselect(selectedId = "Home", clickedId = "Home", onTabRoot = false))
+        assertFalse(isHomeTabReselect(selectedId = "Explore", clickedId = "Home", onTabRoot = true))
+        assertFalse(isHomeTabReselect(selectedId = "Home", clickedId = "Explore", onTabRoot = true))
+    }
+
+    @Test
+    fun homePullRefreshUsesHighContrastOnBlackFeed() {
+        val colors = homePullRefreshColors()
+        assertTrue(colors.container.red + colors.container.green + colors.container.blue > 2.8f)
+        assertTrue(colors.indicator.red + colors.indicator.green + colors.indicator.blue < 0.6f)
     }
 }
