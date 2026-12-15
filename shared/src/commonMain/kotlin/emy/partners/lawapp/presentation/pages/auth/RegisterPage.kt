@@ -20,7 +20,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -105,6 +104,7 @@ fun RegisterBuild(
             SelectableAccountDto(id = -(index + 1L), name = label.lowercase())
         }
     }
+    val palette = rememberAuthPalette()
 
     LaunchedEffect(Unit) {
         AuthRepository.getSelectableAccounts().onSuccess { accounts ->
@@ -133,7 +133,7 @@ fun RegisterBuild(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFFE8EEF7))
+            .background(palette.page)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 14.dp)
             .padding(top = 36.dp, bottom = 24.dp)

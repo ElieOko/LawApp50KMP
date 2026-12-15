@@ -17,7 +17,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -55,6 +54,7 @@ fun RecoveryAccountBuild(
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    val palette = rememberAuthPalette()
 
     val contactValue = when (contactType) {
         RecoveryContactType.Email -> email.trim()
@@ -73,7 +73,7 @@ fun RecoveryAccountBuild(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFFE8EEF7))
+            .background(palette.page)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 14.dp)
             .padding(top = 36.dp, bottom = 24.dp)
@@ -115,7 +115,7 @@ fun RecoveryAccountBuild(
             Spacer(Modifier.height(10.dp))
             Text(
                 text = "Nous vous enverrons un code a 6 caracteres pour verifier votre identite.",
-                color = AuthColors.TextSecondary,
+                color = palette.textSecondary,
                 fontSize = 13.sp,
                 lineHeight = 18.sp
             )

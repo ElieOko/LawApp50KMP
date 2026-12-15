@@ -13,12 +13,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -34,6 +34,7 @@ fun StepPager(
     currentStep: Int,
     modifier: Modifier = Modifier
 ) {
+    val scheme = MaterialTheme.colorScheme
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.Top,
@@ -66,9 +67,9 @@ fun StepPager(
                                 .clip(RoundedCornerShape(50.dp))
                                 .background(
                                     if (completed || nextCompleted) {
-                                        Color(0xFF2563EB).copy(alpha = 0.85f)
+                                        scheme.primary.copy(alpha = 0.85f)
                                     } else {
-                                        Color(0xFFCBD5E1)
+                                        scheme.outlineVariant
                                     }
                                 )
                         )
@@ -76,7 +77,7 @@ fun StepPager(
                 }
                 Text(
                     text = label,
-                    color = if (active || completed) Color(0xFF0F172A) else Color(0xFF64748B),
+                    color = if (active || completed) scheme.onBackground else scheme.onSurfaceVariant,
                     fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                     fontSize = 11.sp,
                     textAlign = TextAlign.Center,
@@ -93,12 +94,17 @@ fun StepItem(
     active: Boolean = false,
     completed: Boolean = false
 ) {
+    val scheme = MaterialTheme.colorScheme
     val bgColor = when {
-        completed -> Color(0xFF2563EB)
-        active -> Color(0xFF0F172A)
-        else -> Color(0xFFE2E8F0)
+        completed -> scheme.primary
+        active -> scheme.onBackground
+        else -> scheme.surfaceVariant
     }
-    val textColor = if (active || completed) Color.White else Color(0xFF64748B)
+    val textColor = when {
+        completed -> scheme.onPrimary
+        active -> scheme.background
+        else -> scheme.onSurfaceVariant
+    }
 
     Box(
         modifier = Modifier
@@ -111,7 +117,7 @@ fun StepItem(
             Icon(
                 painter = painterResource(Res.drawable.verify),
                 contentDescription = null,
-                tint = Color.White
+                tint = scheme.onPrimary
             )
         } else {
             Text(
