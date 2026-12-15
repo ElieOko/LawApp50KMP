@@ -1,6 +1,5 @@
 package emy.partners.lawapp.presentation.components.basics
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -8,13 +7,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -46,7 +43,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.Preview
@@ -63,7 +59,6 @@ import lawapp.shared.generated.resources.comment_login
 import lawapp.shared.generated.resources.comment_placeholder
 import lawapp.shared.generated.resources.comment_send
 import lawapp.shared.generated.resources.filter
-import lawapp.shared.generated.resources.one
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -248,39 +243,27 @@ fun Comment(
 @Composable
 fun OneComment(comment: Comment = Comment(0, "", User(1, "", ""))) {
     val colors = MaterialTheme.colorScheme
-    Column {
-        Row {
-            Image(
-                painter = painterResource(Res.drawable.one),
-                contentDescription = null,
-                Modifier
-                    .size(45.dp)
-                    .clip(RoundedCornerShape(60)),
-                contentScale = ContentScale.Crop
-            )
-            Spacer(Modifier.width(10.dp))
-            Box {
-                Row {
-                    Text(
-                        comment.user.username,
-                        color = colors.onSurfaceVariant,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp
-                    )
-                }
-                Column(Modifier.absoluteOffset(y = 22.dp)) {
-                    Text(
-                        comment.comment,
-                        fontSize = 13.sp,
-                        color = colors.onSurface,
-                    )
-                }
-                Spacer(Modifier.height(5.dp))
-            }
-        }
-        Spacer(Modifier.height(25.dp))
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(
+            comment.user.username,
+            color = colors.onSurfaceVariant,
+            fontWeight = FontWeight.Bold,
+            fontSize = 15.sp,
+        )
+        Text(
+            comment.comment,
+            fontSize = 13.sp,
+            color = colors.onSurface,
+        )
     }
 }
+
+internal fun commentRowShowsProfilePhoto(): Boolean = false
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
