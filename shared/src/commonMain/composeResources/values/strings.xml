@@ -277,6 +277,7 @@
     <string name="explore_new">Nouveau</string>
     <string name="explore_library">Bibliothèque</string>
     <string name="explore_library_count">%1$d document(s)</string>
+    <string name="explore_library_loading">Chargement de la bibliothèque…</string>
     <string name="explore_login_library">Connectez-vous pour voir et ouvrir les documents.</string>
     <string name="explore_all_types">Tous</string>
     <string name="explore_document_free">Gratuit</string>

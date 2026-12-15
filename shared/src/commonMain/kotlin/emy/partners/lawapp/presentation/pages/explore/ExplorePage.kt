@@ -1,10 +1,16 @@
 package emy.partners.lawapp.presentation.pages.explore
 
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -21,6 +27,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -37,7 +44,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
@@ -88,6 +97,7 @@ import lawapp.shared.generated.resources.explore_document_free
 import lawapp.shared.generated.resources.explore_document_price
 import lawapp.shared.generated.resources.explore_library
 import lawapp.shared.generated.resources.explore_library_count
+import lawapp.shared.generated.resources.explore_library_loading
 import lawapp.shared.generated.resources.explore_login_library
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -120,6 +130,7 @@ fun ExploreBuild(
     var libraryError by remember { mutableStateOf<String?>(null) }
     var refreshing by remember { mutableStateOf(false) }
     val loggedIn = AuthRepository.currentSession?.accessToken?.isNotBlank() == true
+    var libraryLoading by remember { mutableStateOf(loggedIn && documents.isEmpty()) }
     val scope = rememberCoroutineScope()
     val pullState = rememberPullToRefreshState()
     val topics = remember { defaultExploreTopics() }
@@ -157,9 +168,17 @@ fun ExploreBuild(
     }
 
     LaunchedEffect(loggedIn) {
-        if (loggedIn && documents.isEmpty()) {
-            reloadLibrary(force = false)
+        if (!loggedIn) {
+            libraryLoading = false
+            return@LaunchedEffect
         }
+        if (documents.isNotEmpty()) {
+            libraryLoading = false
+            return@LaunchedEffect
+        }
+        libraryLoading = true
+        reloadLibrary(force = false)
+        libraryLoading = false
     }
 
     PullToRefreshBox(
@@ -242,6 +261,7 @@ fun ExploreBuild(
             Text(
                 text = when {
                     !loggedIn -> stringResource(Res.string.explore_login_library)
+                    libraryLoading -> stringResource(Res.string.explore_library_loading)
                     libraryError != null && visibleDocuments.isEmpty() -> libraryError.orEmpty()
                     else -> stringResource(Res.string.explore_library_count, visibleDocuments.size)
                 },
@@ -265,7 +285,10 @@ fun ExploreBuild(
                     }
                 }
             }
-            if (visibleDocuments.isNotEmpty()) {
+            if (libraryLoading && visibleDocuments.isEmpty()) {
+                Spacer(Modifier.height(AppDimens.Space16))
+                LibraryLoadingGrid()
+            } else if (visibleDocuments.isNotEmpty()) {
                 Spacer(Modifier.height(AppDimens.Space16))
                 visibleDocuments.chunked(2).forEach { pair ->
                     Row(
@@ -429,6 +452,49 @@ private fun ExploreListRow(blog: Blog, onClick: () -> Unit) {
                     color = MaterialTheme.colorScheme.primary,
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun LibraryLoadingGrid() {
+    val pulse = rememberInfiniteTransition(label = "library-loading")
+    val alpha by pulse.animateFloat(
+        initialValue = 0.35f,
+        targetValue = 0.9f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 900),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "library-loading-alpha",
+    )
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        CircularProgressIndicator(
+            modifier = Modifier.size(AppDimens.IconSize),
+            strokeWidth = AppDimens.ProgressHeight,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        Spacer(Modifier.height(AppDimens.Space12))
+        repeat(2) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(AppDimens.Space12),
+            ) {
+                repeat(2) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(AppDimens.LibraryCardHeight)
+                            .clip(RoundedCornerShape(AppDimens.Radius16))
+                            .alpha(alpha)
+                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                    )
+                }
+            }
+            Spacer(Modifier.height(AppDimens.Space12))
         }
     }
 }

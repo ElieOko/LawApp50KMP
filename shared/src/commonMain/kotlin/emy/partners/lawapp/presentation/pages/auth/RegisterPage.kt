@@ -77,11 +77,29 @@ fun RegisterBuild(
     var selectableAccounts by remember { mutableStateOf(emptyList<SelectableAccountDto>()) }
     var selectedAccountIds by remember { mutableStateOf(emptySet<Long>()) }
     var securityAccepted by remember { mutableStateOf(AccountSecurityConsent.isAccepted()) }
+    var showIdentityErrors by remember { mutableStateOf(false) }
+    var showSecurityErrors by remember { mutableStateOf(false) }
+    var showAccountErrors by remember { mutableStateOf(false) }
     var isLoading by remember { mutableStateOf(false) }
     var showGoogle by remember { mutableStateOf(false) }
     var popup by remember { mutableStateOf<RegisterPopup?>(null) }
     val scope = rememberCoroutineScope()
     val lastStep = RegisterForm.stepLabels.lastIndex
+    val identityErrors = if (showIdentityErrors) {
+        RegisterForm.identityErrors(nom, prenom, email, ville)
+    } else {
+        RegisterIdentityErrors()
+    }
+    val securityErrors = if (showSecurityErrors) {
+        RegisterForm.securityErrors(password, confirmPassword)
+    } else {
+        RegisterSecurityErrors()
+    }
+    val accountErrors = if (showAccountErrors) {
+        RegisterForm.accountErrors(selectedAccountIds, securityAccepted)
+    } else {
+        RegisterAccountErrors()
+    }
     val accountOptions = selectableAccounts.ifEmpty {
         RegisterForm.fallbackAccountLabels.mapIndexed { index, label ->
             SelectableAccountDto(id = -(index + 1L), name = label.lowercase())
@@ -134,37 +152,33 @@ fun RegisterBuild(
         AuthFormPanel {
             when (currentStep) {
                 0 -> {
-                    AuthPrivacyConsentRow(
-                        checked = securityAccepted,
-                        onCheckedChange = { securityAccepted = it },
-                        onSeeMore = onOpenPrivacyPolicy,
-                    )
-                    Spacer(Modifier.height(14.dp))
                     GoogleSignInButton(
                         text = "S'inscrire avec Google",
-                        onClick = {
-                            if (!securityAccepted) {
-                                popup = RegisterPopup(
-                                    title = "Politique de confidentialité",
-                                    message = "Acceptez la politique de confidentialité pour continuer avec Google."
-                                )
-                            } else {
-                                showGoogle = true
-                            }
-                        }
+                        onClick = { showGoogle = true }
                     )
                     Spacer(Modifier.height(14.dp))
                     AuthOrDivider()
                     Spacer(Modifier.height(14.dp))
-                    AuthTextField(value = nom, onValueChange = { nom = it }, label = "Nom")
+                    AuthTextField(
+                        value = nom,
+                        onValueChange = { nom = it },
+                        label = "Nom",
+                        error = identityErrors.lastName,
+                    )
                     Spacer(Modifier.height(12.dp))
-                    AuthTextField(value = prenom, onValueChange = { prenom = it }, label = "Prenom")
+                    AuthTextField(
+                        value = prenom,
+                        onValueChange = { prenom = it },
+                        label = "Prenom",
+                        error = identityErrors.firstName,
+                    )
                     Spacer(Modifier.height(12.dp))
                     AuthTextField(
                         value = email,
                         onValueChange = { email = it },
                         label = "Email",
-                        keyboardType = KeyboardType.Email
+                        keyboardType = KeyboardType.Email,
+                        error = identityErrors.email,
                     )
                     Spacer(Modifier.height(12.dp))
                     AuthTextField(value = pseudo, onValueChange = { pseudo = it }, label = "Pseudo")
@@ -176,10 +190,10 @@ fun RegisterBuild(
                         keyboardType = KeyboardType.Phone
                     )
                     Spacer(Modifier.height(12.dp))
-                    AuthTextField(
+                    AuthCityField(
                         value = ville,
                         onValueChange = { ville = it },
-                        label = "Ville"
+                        error = identityErrors.city,
                     )
                 }
                 1 -> {
@@ -187,14 +201,16 @@ fun RegisterBuild(
                         value = password,
                         onValueChange = { password = it },
                         label = "Mot de passe",
-                        isPassword = true
+                        isPassword = true,
+                        error = securityErrors.password,
                     )
                     Spacer(Modifier.height(12.dp))
                     AuthTextField(
                         value = confirmPassword,
                         onValueChange = { confirmPassword = it },
                         label = "Confirmer le mot de passe",
-                        isPassword = true
+                        isPassword = true,
+                        error = securityErrors.confirmPassword,
                     )
                     Spacer(Modifier.height(16.dp))
                     AuthChoiceChips(
@@ -215,12 +231,14 @@ fun RegisterBuild(
                             selectedAccountIds = RegisterForm.toggleSelection(selectedAccountIds, account.id)
                         },
                     )
+                    AuthErrorText(accountErrors.accountType)
                     Spacer(Modifier.height(16.dp))
                     AuthPrivacyConsentRow(
                         checked = securityAccepted,
                         onCheckedChange = { securityAccepted = it },
                         onSeeMore = onOpenPrivacyPolicy,
                     )
+                    AuthErrorText(accountErrors.privacy)
                 }
             }
             Spacer(Modifier.height(16.dp))
@@ -239,76 +257,48 @@ fun RegisterBuild(
                     onClick = {
                         when (currentStep) {
                             0 -> {
-                                if (!RegisterForm.canContinueIdentity(nom, prenom, email, ville)) {
-                                    popup = RegisterPopup(
-                                        title = "Champs requis",
-                                        message = "Merci de remplir nom, prenom, email et ville."
-                                    )
-                                } else {
+                                showIdentityErrors = true
+                                if (RegisterForm.canContinueIdentity(nom, prenom, email, ville)) {
                                     currentStep = 1
                                 }
                             }
                             1 -> {
-                                when {
-                                    password.isBlank() || confirmPassword.isBlank() -> {
-                                        popup = RegisterPopup(
-                                            title = "Champs requis",
-                                            message = "Merci de renseigner et confirmer le mot de passe."
-                                        )
-                                    }
-                                    !RegisterForm.passwordsMatch(password, confirmPassword) -> {
-                                        popup = RegisterPopup(
-                                            title = "Mot de passe",
-                                            message = "Les mots de passe ne correspondent pas."
-                                        )
-                                    }
-                                    else -> currentStep = 2
+                                showSecurityErrors = true
+                                if (RegisterForm.canContinueSecurity(password, confirmPassword, gender)) {
+                                    currentStep = 2
                                 }
                             }
                             else -> {
-                                when {
-                                    selectedAccountIds.isEmpty() -> {
-                                        popup = RegisterPopup(
-                                            title = "Type de compte",
-                                            message = "Choisissez au moins un type de compte."
+                                showAccountErrors = true
+                                if (RegisterForm.canContinueAccount(selectedAccountIds, securityAccepted)) {
+                                    isLoading = true
+                                    scope.launch {
+                                        val selectedAccounts = accountOptions.filter { it.id in selectedAccountIds }
+                                        AuthRepository.rememberPendingAccountTypes(
+                                            accountIds = selectedAccounts.map { it.id },
+                                            accountNames = selectedAccounts.map { it.name },
                                         )
-                                    }
-                                    !securityAccepted -> {
-                                        popup = RegisterPopup(
-                                            title = "Politique de confidentialité",
-                                            message = "Acceptez la politique de confidentialité pour créer le compte."
+                                        val result = AuthRepository.register(
+                                            UserRegisterRequest(
+                                                email = email.trim(),
+                                                password = password,
+                                                confirmPassword = confirmPassword,
+                                                firstName = prenom.trim(),
+                                                lastName = nom.trim(),
+                                                city = RegisterForm.resolveCity(ville)?.name ?: ville.trim(),
+                                                pseudo = pseudo.trim().ifBlank { null },
+                                                phone = telephone.trim().ifBlank { null },
+                                            )
                                         )
-                                    }
-                                    else -> {
-                                        isLoading = true
-                                        scope.launch {
-                                            val selectedAccounts = accountOptions.filter { it.id in selectedAccountIds }
-                                            AuthRepository.rememberPendingAccountTypes(
-                                                accountIds = selectedAccounts.map { it.id },
-                                                accountNames = selectedAccounts.map { it.name },
+                                        isLoading = false
+                                        result.onSuccess {
+                                            AccountSecurityConsent.accept()
+                                            onRegisterSuccess(email.trim())
+                                        }.onFailure { error ->
+                                            popup = RegisterPopup(
+                                                title = "Echec d'inscription",
+                                                message = error.message ?: "Inscription impossible"
                                             )
-                                            val result = AuthRepository.register(
-                                                UserRegisterRequest(
-                                                    email = email.trim(),
-                                                    password = password,
-                                                    confirmPassword = confirmPassword,
-                                                    firstName = prenom.trim(),
-                                                    lastName = nom.trim(),
-                                                    city = ville.trim(),
-                                                    pseudo = pseudo.trim().ifBlank { null },
-                                                    phone = telephone.trim().ifBlank { null },
-                                                )
-                                            )
-                                            isLoading = false
-                                            result.onSuccess {
-                                                AccountSecurityConsent.accept()
-                                                onRegisterSuccess(email.trim())
-                                            }.onFailure { error ->
-                                                popup = RegisterPopup(
-                                                    title = "Echec d'inscription",
-                                                    message = error.message ?: "Inscription impossible"
-                                                )
-                                            }
                                         }
                                     }
                                 }

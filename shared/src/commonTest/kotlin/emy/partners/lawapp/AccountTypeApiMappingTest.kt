@@ -129,4 +129,38 @@ class AccountTypeApiMappingTest {
         assertEquals(setOf(2L), RegisterForm.toggleSelection(setOf(2L, 7L), 7L))
         assertTrue(RegisterForm.fallbackAccountLabels.contains("Professionnel"))
     }
+
+    @Test
+    fun registerShowsFieldErrorsInsteadOfBlockingOnEmptyCity() {
+        val errors = RegisterForm.identityErrors(
+            lastName = "",
+            firstName = "Ada",
+            email = "ada",
+            city = "",
+        )
+        assertEquals("Le nom est obligatoire.", errors.lastName)
+        assertEquals(null, errors.firstName)
+        assertEquals("Entrez un e-mail valide.", errors.email)
+        assertEquals("Précisez la ville.", errors.city)
+        assertTrue(errors.hasError)
+        assertEquals("Définissez un mot de passe.", RegisterForm.securityErrors("", "").password)
+        assertEquals(
+            "Cochez la politique de confidentialité.",
+            RegisterForm.accountErrors(setOf(2L), securityAccepted = false).privacy,
+        )
+    }
+
+    @Test
+    fun registerCitiesIncludeKinshasaBrazzavilleAndParis() {
+        val names = RegisterForm.cities.map { it.name }
+        assertTrue(names.contains("Kinshasa"))
+        assertTrue(names.contains("Lubumbashi"))
+        assertTrue(names.contains("Brazzaville"))
+        assertTrue(names.contains("Pointe-Noire"))
+        assertTrue(names.contains("Paris"))
+        assertEquals("Kinshasa", RegisterForm.resolveCity("Kinshasa (RDC)")?.name)
+        assertEquals("Paris", RegisterForm.filterCities("par").first().name)
+        assertTrue(RegisterForm.canContinueIdentity("Okito", "Ada", "ada@law.app", "Kinshasa"))
+        assertFalse(RegisterForm.canContinueIdentity("Okito", "Ada", "ada@law.app", "VilleInconnue"))
+    }
 }
