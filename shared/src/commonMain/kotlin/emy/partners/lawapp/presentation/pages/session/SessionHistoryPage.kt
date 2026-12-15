@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import emy.partners.lawapp.data.local.AppLanguage
 import emy.partners.lawapp.data.remote.evaluation.EvaluationRepository
+import emy.partners.lawapp.data.remote.toUserMessage
 import emy.partners.lawapp.data.remote.evaluation.SubmissionHistoryItem
 import emy.partners.lawapp.data.remote.quiz.QuizRepository
 import emy.partners.lawapp.data.remote.quiz.QuizSummary
@@ -124,7 +125,7 @@ fun SessionHistoryBuild(
             .onSuccess { evaluationItems = it }
             .onFailure { error ->
                 if (evaluationItems.isEmpty()) {
-                    errorMessage = error.message?.takeIf { it.isNotBlank() } ?: fallbackError
+                    errorMessage = error.toUserMessage(fallbackError)
                 }
             }
         QuizRepository.loadQuizzes(forceRefresh = force)

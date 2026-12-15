@@ -6,6 +6,7 @@ import emy.partners.lawapp.data.remote.ApiConfig
 import emy.partners.lawapp.data.remote.AppJson
 import emy.partners.lawapp.data.remote.auth.AuthRepository
 import emy.partners.lawapp.data.remote.extractArray
+import emy.partners.lawapp.data.remote.userFacingMessage
 import emy.partners.lawapp.data.remote.withBearerToken
 import emy.partners.lawapp.data.remote.createHttpClient
 import io.ktor.client.HttpClient
@@ -197,12 +198,12 @@ internal fun parseTypeContenuList(bodyText: String): List<TypeContenuDto> {
 internal fun formatContenuError(bodyText: String, statusCode: Int): String {
     val obj = runCatching { AppJson.parseToJsonElement(bodyText).jsonObject }.getOrNull()
     val message = obj?.get("message")?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }
-    val error = obj?.get("error")?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }
-    val path = obj?.get("path")?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }
-    return message
-        ?: listOfNotNull(error, path).joinToString(" · ").ifBlank {
-            "Publication impossible ($statusCode)"
-        }
+    val fallback = when (statusCode) {
+        401, 403 -> "Reconnectez-vous pour continuer."
+        404 -> "Contenu introuvable."
+        else -> "Impossible de terminer cette action. Réessayez."
+    }
+    return userFacingMessage(message, fallback)
 }
 
 object ContenuRepository {

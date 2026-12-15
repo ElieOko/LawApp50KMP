@@ -155,6 +155,17 @@ data class QuizSummary(
     val completed: Boolean = false,
 )
 
+fun matchesQuizQuery(quiz: QuizSummary, query: String): Boolean {
+    val needle = query.trim().lowercase()
+    if (needle.isEmpty()) return true
+    val haystack = listOf(
+        quiz.title,
+        quiz.description,
+        quiz.notionTypeLabel,
+    ).joinToString(" ").lowercase()
+    return haystack.contains(needle)
+}
+
 data class QuizPlayContent(
     val id: Long,
     val title: String,

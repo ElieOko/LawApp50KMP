@@ -27,6 +27,7 @@ import emy.partners.lawapp.domain.models.EvaluationStatus
 import emy.partners.lawapp.presentation.ui.AppDimens
 import emy.partners.lawapp.presentation.ui.LawAppPreview
 import emy.partners.lawapp.data.remote.evaluation.EvaluationRepository
+import emy.partners.lawapp.data.remote.toUserMessage
 import emy.partners.lawapp.data.remote.evaluation.EvaluationSubmissionDetailDto
 import emy.partners.lawapp.presentation.ui.components.AppCard
 import emy.partners.lawapp.presentation.ui.components.BrandHeader
@@ -149,7 +150,7 @@ fun EvaluationDetailBuild(
             .onSuccess { loaded -> applySubmission(loaded) }
             .onFailure { error ->
                 if (submission == null) {
-                    submissionMessage = error.message ?: emptySubmission
+                    submissionMessage = error.toUserMessage(emptySubmission)
                 }
             }
         submissionLoading = false
@@ -255,7 +256,7 @@ fun EvaluationDetailBuild(
                                     EvaluationRepository.loadMySubmission(evaluation.id)
                                         .onSuccess { loaded -> applySubmission(loaded) }
                                         .onFailure { error ->
-                                            submissionMessage = error.message ?: emptySubmission
+                                            submissionMessage = error.toUserMessage(emptySubmission)
                                         }
                                     submissionLoading = false
                                 }

@@ -77,6 +77,7 @@ import emy.partners.lawapp.data.remote.contenu.TypeContenuDto
 import emy.partners.lawapp.data.remote.document.DeviseDto
 import emy.partners.lawapp.data.remote.document.DocumentRepository
 import emy.partners.lawapp.data.remote.document.TypeDocumentDto
+import emy.partners.lawapp.data.remote.toUserMessage
 import emy.partners.lawapp.domain.models.ContentAttachment
 import emy.partners.lawapp.domain.models.ContentDestination
 import emy.partners.lawapp.domain.models.UserGeneratedContentDraft
@@ -445,7 +446,7 @@ fun ContentCreatePage(
                             }.onFailure { error ->
                                 popup = PublishPopup(
                                     title = getString(Res.string.publish_title),
-                                    message = error.message ?: getString(Res.string.publish_failed),
+                                    message = error.toUserMessage(getString(Res.string.publish_failed)),
                                 )
                             }
                             isPublishing = false

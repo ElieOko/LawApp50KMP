@@ -25,6 +25,8 @@ import emy.partners.lawapp.data.remote.ApiConfig
 import emy.partners.lawapp.data.remote.auth.AuthRepository
 import emy.partners.lawapp.data.remote.auth.GoogleAuthCapture
 import emy.partners.lawapp.data.remote.auth.GoogleAuthSession
+import emy.partners.lawapp.data.remote.toUserMessage
+import emy.partners.lawapp.data.remote.userFacingMessage
 import kotlinx.coroutines.launch
 
 @Composable
@@ -86,12 +88,12 @@ fun GoogleSignInFlow(
                                 }
                                 .onFailure { failure ->
                                     submitting = false
-                                    error = failure.message ?: "Connexion Google impossible."
+                                    error = failure.toUserMessage("Connexion Google impossible.")
                                 }
                         }
                     }
                     is GoogleAuthCapture.Failed -> {
-                        if (!submitting) error = capture.message
+                        if (!submitting) error = userFacingMessage(capture.message, "Connexion Google impossible.")
                     }
                     GoogleAuthCapture.Missing -> {
                         if (!submitting) {

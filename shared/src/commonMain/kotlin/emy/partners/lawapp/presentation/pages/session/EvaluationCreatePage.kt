@@ -59,6 +59,7 @@ import emy.partners.lawapp.data.Constants.typeEvaluationItems
 import emy.partners.lawapp.data.remote.classroom.ClassroomRepository
 import emy.partners.lawapp.data.remote.classroom.ClassroomSummary
 import emy.partners.lawapp.data.remote.evaluation.EvaluationRepository
+import emy.partners.lawapp.data.remote.toUserMessage
 import emy.partners.lawapp.data.remote.evaluation.generateAccessCode
 import emy.partners.lawapp.domain.models.EvaluationDAO
 import emy.partners.lawapp.domain.models.Question
@@ -809,9 +810,9 @@ fun EvaluationCreateBuild(
                                         dialogMessage = "La session a ete soumise au serveur."
                                     }
                                     .onFailure {
-                                        savedMessage = it.message ?: "Publication impossible"
+                                        savedMessage = it.toUserMessage("Publication impossible")
                                         dialogTitle = "Publication impossible"
-                                        dialogMessage = it.message ?: "La creation de l'evaluation a echoue."
+                                        dialogMessage = it.toUserMessage("La creation de l'evaluation a echoue.")
                                     }
                                 isSaving = false
                             }

@@ -26,11 +26,13 @@ import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -50,6 +52,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import emy.partners.lawapp.data.remote.quiz.QuizNotionTypeProgressDto
 import emy.partners.lawapp.data.remote.quiz.QuizRepository
 import emy.partners.lawapp.data.remote.quiz.QuizSummary
+import emy.partners.lawapp.data.remote.quiz.matchesQuizQuery
+import emy.partners.lawapp.data.remote.toUserMessage
+import emy.partners.lawapp.data.remote.userFacingMessage
 import emy.partners.lawapp.presentation.ui.AppDimens
 import emy.partners.lawapp.presentation.ui.LawAppPreview
 import emy.partners.lawapp.presentation.ui.components.EmptyState
@@ -65,9 +70,12 @@ import lawapp.shared.generated.resources.action_create_quiz
 import lawapp.shared.generated.resources.common_dot_separator
 import lawapp.shared.generated.resources.eval_badge_ungraded
 import lawapp.shared.generated.resources.quiz_empty_message
+import lawapp.shared.generated.resources.quiz_empty_search
 import lawapp.shared.generated.resources.quiz_empty_title
 import lawapp.shared.generated.resources.quiz_error_message
 import lawapp.shared.generated.resources.quiz_error_title
+import lawapp.shared.generated.resources.quiz_search
+import lawapp.shared.generated.resources.search
 import lawapp.shared.generated.resources.quiz_filter_all
 import lawapp.shared.generated.resources.quiz_filter_done
 import lawapp.shared.generated.resources.quiz_filter_todo
@@ -82,6 +90,7 @@ import lawapp.shared.generated.resources.quiz_stats_one_todo
 import lawapp.shared.generated.resources.quiz_status_done
 import lawapp.shared.generated.resources.quiz_title
 import lawapp.shared.generated.resources.action_retry
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 private enum class QuizListFilter { All, Todo, Done }
@@ -120,7 +129,7 @@ fun QuizPage(
             }
             .onFailure {
                 if (quizzes.isEmpty()) {
-                    errorMessage = it.message
+                    errorMessage = it.toUserMessage()
                 }
             }
         isInitialLoading = false
@@ -143,7 +152,7 @@ fun QuizPage(
                     }
                     .onFailure {
                         if (quizzes.isEmpty()) {
-                            errorMessage = it.message
+                            errorMessage = it.toUserMessage()
                         }
                     }
                 isRefreshing = false
@@ -174,12 +183,17 @@ fun QuizBuild(
 ) {
     val uniqueQuizzes = remember(quizzes) { quizzes.distinctBy { it.id } }
     var selectedFilter by remember { mutableStateOf(QuizListFilter.All) }
+    var query by remember { mutableStateOf("") }
+    val searched = remember(uniqueQuizzes, query) {
+        uniqueQuizzes.filter { matchesQuizQuery(it, query) }
+    }
     val todoCount = uniqueQuizzes.count { !it.completed }
     val completedCount = uniqueQuizzes.count { it.completed }
-    val visible = when (selectedFilter) {
-        QuizListFilter.All -> uniqueQuizzes
-        QuizListFilter.Todo -> uniqueQuizzes.filter { !it.completed }
-        QuizListFilter.Done -> uniqueQuizzes.filter { it.completed }
+    val visible = when {
+        query.isNotBlank() -> searched
+        selectedFilter == QuizListFilter.Todo -> uniqueQuizzes.filter { !it.completed }
+        selectedFilter == QuizListFilter.Done -> uniqueQuizzes.filter { it.completed }
+        else -> uniqueQuizzes
     }
     val duplicateTitles = remember(visible) {
         visible.groupingBy { it.title.trim().lowercase() }
@@ -223,7 +237,10 @@ fun QuizBuild(
             errorMessage != null && uniqueQuizzes.isEmpty() -> {
                 EmptyState(
                     title = stringResource(Res.string.quiz_error_title),
-                    message = errorMessage.ifBlank { stringResource(Res.string.quiz_error_message) },
+                    message = userFacingMessage(
+                        errorMessage,
+                        stringResource(Res.string.quiz_error_message),
+                    ),
                     actionLabel = stringResource(Res.string.action_retry),
                     onAction = onRetry,
                     modifier = Modifier.fillMaxSize(),
@@ -244,6 +261,28 @@ fun QuizBuild(
                             stats = stats,
                             canCreate = canCreateQuizzes,
                             onCreateClick = onCreateClick,
+                        )
+                        Spacer(Modifier.height(AppDimens.Space16))
+                        OutlinedTextField(
+                            value = query,
+                            onValueChange = { query = it },
+                            label = { Text(stringResource(Res.string.quiz_search)) },
+                            leadingIcon = {
+                                Icon(
+                                    painter = painterResource(Res.drawable.search),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(AppDimens.IconSize),
+                                )
+                            },
+                            singleLine = true,
+                            shape = RoundedCornerShape(AppDimens.Radius12),
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                                unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                                focusedLabelColor = MaterialTheme.colorScheme.primary,
+                                cursorColor = MaterialTheme.colorScheme.primary,
+                            ),
                         )
                     }
                     if (notionProgress.isNotEmpty()) {
@@ -301,7 +340,10 @@ fun QuizBuild(
                         item {
                             EmptyState(
                                 title = stringResource(Res.string.quiz_empty_title),
-                                message = stringResource(Res.string.quiz_empty_message),
+                                message = stringResource(
+                                    if (query.isNotBlank()) Res.string.quiz_empty_search
+                                    else Res.string.quiz_empty_message
+                                ),
                                 actionLabel = null,
                             )
                         }

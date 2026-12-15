@@ -36,6 +36,7 @@ import emy.partners.lawapp.data.remote.quiz.QuizNotionTypeDto
 import emy.partners.lawapp.data.remote.quiz.QuizOptionRequestDto
 import emy.partners.lawapp.data.remote.quiz.QuizQuestionRequestDto
 import emy.partners.lawapp.data.remote.quiz.QuizRepository
+import emy.partners.lawapp.data.remote.toUserMessage
 import emy.partners.lawapp.presentation.pages.auth.AuthColors
 import emy.partners.lawapp.presentation.pages.auth.AuthFormPanel
 import emy.partners.lawapp.presentation.pages.auth.AuthLoadingDialog
@@ -197,7 +198,7 @@ fun QuizCreatePage(
                             dialogMessage = "Le quiz est disponible pour les etudiants."
                         }.onFailure {
                             dialogTitle = "Publication impossible"
-                            dialogMessage = it.message ?: "La creation du quiz a echoue."
+                            dialogMessage = it.toUserMessage("La creation du quiz a echoue.")
                         }
                         isSaving = false
                     }
