@@ -4,7 +4,10 @@ import emy.partners.lawapp.data.local.AppUiSettings
 import emy.partners.lawapp.presentation.components.basics.formatEngagementCount
 import emy.partners.lawapp.presentation.components.basics.resolveTopBarChrome
 import emy.partners.lawapp.presentation.components.basics.shouldPlayFeedVideo
+import emy.partners.lawapp.presentation.pages.home.adjacentFeedIndexes
+import emy.partners.lawapp.presentation.pages.home.homeFeedBeyondViewportPageCount
 import emy.partners.lawapp.presentation.pages.home.homePullRefreshColors
+import emy.partners.lawapp.presentation.pages.home.homeRefreshTargetPage
 import emy.partners.lawapp.presentation.pages.home.isHomeTabReselect
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -83,5 +86,23 @@ class HomeFeedPresentationTest {
         val colors = homePullRefreshColors()
         assertTrue(colors.container.red + colors.container.green + colors.container.blue > 2.8f)
         assertTrue(colors.indicator.red + colors.indicator.green + colors.indicator.blue < 0.6f)
+    }
+
+    @Test
+    fun homeRefreshAlwaysOpensAtTheTop() {
+        assertEquals(0, homeRefreshTargetPage())
+    }
+
+    @Test
+    fun homeFeedKeepsTheAdjacentPageComposed() {
+        assertTrue(homeFeedBeyondViewportPageCount() >= 1)
+    }
+
+    @Test
+    fun adjacentFeedIndexesPrefetchCurrentAndNeighbors() {
+        assertEquals(listOf(0, 1), adjacentFeedIndexes(current = 0, size = 3))
+        assertEquals(listOf(0, 1, 2), adjacentFeedIndexes(current = 1, size = 3))
+        assertEquals(listOf(1, 2, 3), adjacentFeedIndexes(current = 2, size = 4))
+        assertEquals(emptyList(), adjacentFeedIndexes(current = 0, size = 0))
     }
 }

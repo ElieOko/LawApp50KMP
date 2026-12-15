@@ -13,8 +13,6 @@ import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.delay
 import platform.AVFoundation.AVLayerVideoGravityResizeAspect
 import platform.AVFoundation.AVLayerVideoGravityResizeAspectFill
-import platform.AVFoundation.AVPlayer
-import platform.AVFoundation.AVPlayerItem
 import platform.AVFoundation.AVPlayerItemDidPlayToEndTimeNotification
 import platform.AVFoundation.currentItem
 import platform.AVFoundation.currentTime
@@ -26,7 +24,6 @@ import platform.AVKit.AVPlayerViewController
 import platform.CoreMedia.CMTimeGetSeconds
 import platform.CoreMedia.CMTimeMakeWithSeconds
 import platform.Foundation.NSNotificationCenter
-import platform.Foundation.NSURL
 import platform.Foundation.NSOperationQueue
 import platform.darwin.NSObjectProtocol
 
@@ -46,13 +43,10 @@ actual fun PlatformVideoPlayer(
 ) {
     val progressCallback = rememberUpdatedState(onProgress)
     val gravity = if (fillCrop) AVLayerVideoGravityResizeAspectFill else AVLayerVideoGravityResizeAspect
-    val playerItem = remember(url) {
-        val nsUrl = NSURL.URLWithString(url) ?: NSURL.fileURLWithPath(url)
-        AVPlayerItem(uRL = nsUrl)
+    val player = remember(url) {
+        FeedAvPlayerCache.acquire(url)
     }
-    val player = remember(playerItem) {
-        AVPlayer(playerItem = playerItem)
-    }
+    val playerItem = player.currentItem
     val controller = remember(player) {
         AVPlayerViewController().apply {
             this.player = player
@@ -61,9 +55,9 @@ actual fun PlatformVideoPlayer(
         }
     }
 
-    DisposableEffect(playerItem, isLooping) {
+    DisposableEffect(url, playerItem, isLooping) {
         var observer: NSObjectProtocol? = null
-        if (isLooping) {
+        if (isLooping && playerItem != null) {
             observer = NSNotificationCenter.defaultCenter.addObserverForName(
                 name = AVPlayerItemDidPlayToEndTimeNotification,
                 `object` = playerItem,
@@ -76,7 +70,7 @@ actual fun PlatformVideoPlayer(
         onDispose {
             observer?.let { NSNotificationCenter.defaultCenter.removeObserver(it) }
             player.pause()
-            controller.player = null
+            FeedAvPlayerCache.release(url)
         }
     }
 

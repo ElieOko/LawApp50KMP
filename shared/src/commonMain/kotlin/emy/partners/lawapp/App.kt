@@ -87,6 +87,8 @@ import emy.partners.lawapp.presentation.settings.ProvideAppLocale
 import emy.partners.lawapp.presentation.themes.lawAppColorScheme
 import emy.partners.lawapp.presentation.themes.tekoTypography
 import emy.partners.lawapp.presentation.ui.ProvideNoRipple
+import emy.partners.lawapp.presentation.media.createAppImageLoader
+import coil3.compose.setSingletonImageLoaderFactory
 import io.github.fletchmckee.liquid.liquefiable
 import io.github.fletchmckee.liquid.liquid
 import io.github.fletchmckee.liquid.rememberLiquidState
@@ -805,6 +807,7 @@ private fun RedirectIfEvaluationLocked(navigator: Navigator) {
 @Composable
 @Preview(showBackground = true)
 fun App() {
+    setSingletonImageLoaderFactory { context -> createAppImageLoader(context) }
     val liquidState = rememberLiquidState()
     val createdEvaluations = remember { mutableStateListOf<EvaluationSession>() }
     val createdContents = remember { mutableStateListOf<UserGeneratedContent>() }

@@ -10,9 +10,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
-import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import kotlinx.coroutines.delay
@@ -45,10 +43,7 @@ actual fun PlatformVideoPlayer(
     val progressCallback = rememberUpdatedState(onProgress)
 
     val exoPlayer = remember(url) {
-        ExoPlayer.Builder(context).build().apply {
-            setMediaItem(MediaItem.fromUri(url))
-            prepare()
-        }
+        FeedVideoCache.acquire(context, url)
     }
 
     SideEffect {
@@ -85,9 +80,10 @@ actual fun PlatformVideoPlayer(
         }
     }
 
-    DisposableEffect(exoPlayer) {
+    DisposableEffect(url, exoPlayer) {
         onDispose {
-            exoPlayer.release()
+            exoPlayer.playWhenReady = false
+            FeedVideoCache.release(url)
         }
     }
 
@@ -105,7 +101,7 @@ actual fun PlatformVideoPlayer(
                 } else {
                     AspectRatioFrameLayout.RESIZE_MODE_FIT
                 }
-                setShutterBackgroundColor(android.graphics.Color.BLACK)
+                setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
                 setKeepContentOnPlayerReset(true)
             }
         },
