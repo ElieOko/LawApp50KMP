@@ -563,19 +563,6 @@ private class SecurityEngagementScreen : UniqueLawAppScreen() {
     }
 }
 
-private class PrivacyPolicyScreen : UniqueLawAppScreen() {
-    override val topLevelDestinationKind: TopLevelDestinationKind = TopLevelDestinationKind.Profile
-    override val pageStateKey: String = "auth/privacy"
-    override val showsAppChrome: Boolean = false
-
-    @Composable
-    override fun Content() {
-        val navigator = LocalNavigator.currentOrThrow
-        rememberPageScrollState(pageStateKey, topLevelDestinationKind)
-        PrivacyPolicyPage(onBack = { navigator.pop() })
-    }
-}
-
 private class LoginScreen : UniqueLawAppScreen() {
     override val topLevelDestinationKind: TopLevelDestinationKind = TopLevelDestinationKind.Profile
     override val pageStateKey: String = "auth/login"
@@ -612,7 +599,6 @@ private class RegisterScreen : UniqueLawAppScreen() {
             onBack = { navigator.pop() },
             onLoginClick = { navigator.pop() },
             onGoogleClick = { context.returnToTab(TopLevelDestinationKind.Home) },
-            onOpenPrivacyPolicy = { navigator.push(PrivacyPolicyScreen()) },
             onRegisterSuccess = { email ->
                 navigator.replace(
                     OtpVerificationScreen(

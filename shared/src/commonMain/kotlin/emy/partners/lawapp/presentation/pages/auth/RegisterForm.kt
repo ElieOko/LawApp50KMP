@@ -183,4 +183,7 @@ internal object RegisterForm {
         accountType = "Choisissez au moins un type de compte.".takeIf { selectedAccountIds.isEmpty() },
         privacy = "Cochez la politique de confidentialité.".takeIf { !securityAccepted },
     )
+
+    fun stepAfterClosingPrivacy(currentStep: Int): Int =
+        currentStep.coerceIn(0, stepLabels.lastIndex)
 }
