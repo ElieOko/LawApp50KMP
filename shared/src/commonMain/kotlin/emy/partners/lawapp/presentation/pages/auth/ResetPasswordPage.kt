@@ -17,7 +17,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -60,6 +59,7 @@ fun ResetPasswordBuild(
     var isLoading by remember { mutableStateOf(false) }
     var popup by remember { mutableStateOf<ResetPopup?>(null) }
     val scope = rememberCoroutineScope()
+    val palette = rememberAuthPalette()
 
     AuthLoadingDialog(visible = isLoading, message = "Enregistrement du mot de passe...")
     popup?.let { dialog ->
@@ -76,7 +76,7 @@ fun ResetPasswordBuild(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFFE8EEF7))
+            .background(palette.page)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 14.dp)
             .padding(top = 36.dp, bottom = 24.dp),
@@ -90,7 +90,7 @@ fun ResetPasswordBuild(
         AuthFormPanel {
             Text(
                 text = "Ce mot de passe remplace l’ancien pour $identifier.",
-                color = AuthColors.TextSecondary,
+                color = palette.textSecondary,
                 fontSize = 13.sp,
                 lineHeight = 18.sp,
             )

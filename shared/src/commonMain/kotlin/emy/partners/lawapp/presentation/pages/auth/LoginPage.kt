@@ -19,7 +19,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
@@ -68,6 +67,7 @@ fun LoginBuild(
     var showGoogle by remember { mutableStateOf(false) }
     var popup by remember { mutableStateOf<AuthPopup?>(null) }
     val scope = rememberCoroutineScope()
+    val palette = rememberAuthPalette()
 
     if (showGoogle) {
         GoogleSignInFlow(
@@ -90,7 +90,7 @@ fun LoginBuild(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFFE8EEF7))
+            .background(palette.page)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 14.dp)
             .padding(top = 36.dp, bottom = 24.dp)
@@ -127,7 +127,7 @@ fun LoginBuild(
             ) {
                 Text(
                     text = "Mot de passe oublié ?",
-                    color = AuthColors.AccentBright,
+                    color = palette.accent,
                     fontWeight = FontWeight.Bold,
                     fontSize = 13.sp
                 )

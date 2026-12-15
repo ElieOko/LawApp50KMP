@@ -16,7 +16,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -38,21 +37,22 @@ fun GoogleSignInFlow(
     val scope = rememberCoroutineScope()
     var error by remember { mutableStateOf<String?>(null) }
     var submitting by remember { mutableStateOf(false) }
+    val palette = rememberAuthPalette()
     Column(
         modifier
             .fillMaxSize()
-            .background(Color.White),
+            .background(palette.page),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             TextButton(onClick = onCancel) {
-                Text("Fermer", color = AuthColors.AccentBright, fontWeight = FontWeight.Bold)
+                Text("Fermer", color = palette.accent, fontWeight = FontWeight.Bold)
             }
             Text(
                 text = "Connexion Google",
-                color = AuthColors.TextPrimary,
+                color = palette.textPrimary,
                 fontWeight = FontWeight.Bold,
                 fontSize = 16.sp,
             )
@@ -60,14 +60,14 @@ fun GoogleSignInFlow(
         error?.let { message ->
             Text(
                 text = message,
-                color = Color(0xFFB91C1C),
+                color = palette.error,
                 fontSize = 13.sp,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             )
         }
         Text(
             text = "La connexion s’ouvre dans le navigateur, puis revient dans l’application.",
-            color = AuthColors.TextSecondary,
+            color = palette.textSecondary,
             fontSize = 13.sp,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         )

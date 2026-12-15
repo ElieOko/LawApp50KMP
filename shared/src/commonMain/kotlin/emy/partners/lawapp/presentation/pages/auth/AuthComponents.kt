@@ -31,6 +31,8 @@ import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -40,6 +42,7 @@ import emy.partners.lawapp.data.local.AppLanguage
 import emy.partners.lawapp.data.remote.userFacingMessage
 import emy.partners.lawapp.presentation.settings.LocalAppUiController
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,6 +71,52 @@ internal object AuthColors {
     val Border = Color(0xFFCBD5E1)
     val AccentBright = Color(0xFF2563EB)
     val Error = Color(0xFFDC2626)
+}
+
+internal data class AuthPalette(
+    val page: Color,
+    val panel: Color,
+    val field: Color,
+    val textPrimary: Color,
+    val textSecondary: Color,
+    val border: Color,
+    val menu: Color,
+    val accent: Color,
+    val onAccent: Color,
+    val error: Color,
+) {
+    companion object {
+        val Light = AuthPalette(
+            page = Color(0xFFE8EEF7),
+            panel = AuthColors.Panel,
+            field = AuthColors.Field,
+            textPrimary = AuthColors.TextPrimary,
+            textSecondary = AuthColors.TextSecondary,
+            border = AuthColors.Border,
+            menu = Color.White,
+            accent = AuthColors.AccentBright,
+            onAccent = Color.White,
+            error = AuthColors.Error,
+        )
+        val Dark = AuthPalette(
+            page = Color(0xFF0B1220),
+            panel = Color(0xFF111827),
+            field = Color(0xFF1F2937),
+            textPrimary = Color(0xFFF8FAFC),
+            textSecondary = Color(0xFFCBD5E1),
+            border = Color(0xFF334155),
+            menu = Color(0xFF1E293B),
+            accent = Color(0xFF60A5FA),
+            onAccent = Color(0xFF0B1220),
+            error = Color(0xFFF87171),
+        )
+    }
+}
+
+@Composable
+internal fun rememberAuthPalette(): AuthPalette {
+    val dark = LocalAppUiController.current.settings.darkMode
+    return if (dark) AuthPalette.Dark else AuthPalette.Light
 }
 
 private val ButtonShape = RoundedCornerShape(18.dp)
@@ -164,12 +213,13 @@ internal fun AuthBrandHeader(
 
 @Composable
 internal fun AuthFormPanel(content: @Composable () -> Unit) {
+    val palette = rememberAuthPalette()
     Column(
         Modifier
             .fillMaxWidth()
             .clip(PanelShape)
-            .background(AuthColors.Panel)
-            .border(1.dp, AuthColors.Border, PanelShape)
+            .background(palette.panel)
+            .border(1.dp, palette.border, PanelShape)
             .padding(18.dp)
     ) {
         content()
@@ -205,14 +255,15 @@ internal fun GoogleSignInButton(
 
 @Composable
 internal fun AuthOrDivider() {
+    val palette = rememberAuthPalette()
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        HorizontalDivider(modifier = Modifier.weight(1f), color = AuthColors.Border)
-        Text("ou", color = AuthColors.TextSecondary, fontSize = 13.sp)
-        HorizontalDivider(modifier = Modifier.weight(1f), color = AuthColors.Border)
+        HorizontalDivider(modifier = Modifier.weight(1f), color = palette.border)
+        Text("ou", color = palette.textSecondary, fontSize = 13.sp)
+        HorizontalDivider(modifier = Modifier.weight(1f), color = palette.border)
     }
 }
 
@@ -223,6 +274,7 @@ internal fun AuthPrimaryButton(
     enabled: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
+    val palette = rememberAuthPalette()
     Button(
         onClick = onClick,
         enabled = enabled,
@@ -231,10 +283,10 @@ internal fun AuthPrimaryButton(
             .height(52.dp),
         shape = ButtonShape,
         colors = ButtonDefaults.buttonColors(
-            containerColor = AuthColors.AccentBright,
-            contentColor = Color.White,
-            disabledContainerColor = AuthColors.AccentBright.copy(alpha = 0.45f),
-            disabledContentColor = Color.White.copy(alpha = 0.9f),
+            containerColor = palette.accent,
+            contentColor = palette.onAccent,
+            disabledContainerColor = palette.accent.copy(alpha = 0.45f),
+            disabledContentColor = palette.onAccent.copy(alpha = 0.9f),
         ),
         elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp)
     ) {
@@ -249,6 +301,7 @@ internal fun AuthSecondaryButton(
     enabled: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
+    val palette = rememberAuthPalette()
     OutlinedButton(
         onClick = onClick,
         enabled = enabled,
@@ -256,10 +309,10 @@ internal fun AuthSecondaryButton(
             .fillMaxWidth()
             .height(52.dp),
         shape = ButtonShape,
-        border = BorderStroke(1.dp, AuthColors.Border),
+        border = BorderStroke(1.dp, palette.border),
         colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = Color.White,
-            contentColor = AuthColors.TextPrimary,
+            containerColor = palette.field,
+            contentColor = palette.textPrimary,
         ),
     ) {
         Text(text = text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
@@ -332,19 +385,20 @@ internal fun AuthLoadingDialog(
     message: String = "Envoi en cours...",
 ) {
     if (!visible) return
+    val palette = rememberAuthPalette()
     androidx.compose.ui.window.Dialog(onDismissRequest = {}) {
         Column(
             modifier = Modifier
                 .clip(PanelShape)
-                .background(Color.White)
+                .background(palette.panel)
                 .padding(horizontal = 28.dp, vertical = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            androidx.compose.material3.CircularProgressIndicator(color = AuthColors.AccentBright)
+            androidx.compose.material3.CircularProgressIndicator(color = palette.accent)
             Text(
                 text = message,
-                color = AuthColors.TextPrimary,
+                color = palette.textPrimary,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 14.sp
             )
@@ -360,24 +414,25 @@ internal fun AuthMessageDialog(
     onConfirm: () -> Unit,
 ) {
     val displayMessage = userFacingMessage(message)
+    val palette = rememberAuthPalette()
     androidx.compose.ui.window.Dialog(onDismissRequest = onConfirm) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(PanelShape)
-                .background(Color.White)
+                .background(palette.panel)
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
                 text = title,
-                color = AuthColors.TextPrimary,
+                color = palette.textPrimary,
                 fontWeight = FontWeight.ExtraBold,
                 fontSize = 18.sp
             )
             Text(
                 text = displayMessage,
-                color = AuthColors.TextSecondary,
+                color = palette.textSecondary,
                 fontSize = 14.sp,
                 lineHeight = 19.sp
             )
@@ -402,6 +457,7 @@ internal fun AuthTextField(
     var passwordVisible by remember { mutableStateOf(false) }
     val showPassword = isPassword && passwordVisible
     val hasError = !error.isNullOrBlank()
+    val palette = rememberAuthPalette()
 
     OutlinedTextField(
         value = value,
@@ -413,7 +469,7 @@ internal fun AuthTextField(
             {
                 Text(
                     text = message,
-                    color = AuthColors.Error,
+                    color = palette.error,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
                 )
@@ -432,7 +488,7 @@ internal fun AuthTextField(
             {
                 Text(
                     text = if (passwordVisible) "Cacher" else "Voir",
-                    color = AuthColors.AccentBright,
+                    color = palette.accent,
                     fontWeight = FontWeight.Bold,
                     fontSize = 12.sp,
                     modifier = Modifier
@@ -454,10 +510,11 @@ internal fun AuthTextField(
 @Composable
 internal fun AuthErrorText(text: String?) {
     if (text.isNullOrBlank()) return
+    val palette = rememberAuthPalette()
     Spacer(Modifier.height(6.dp))
     Text(
         text = text,
-        color = AuthColors.Error,
+        color = palette.error,
         fontSize = 12.sp,
         fontWeight = FontWeight.Medium,
     )
@@ -474,6 +531,8 @@ internal fun AuthCityField(
     var expanded by remember { mutableStateOf(false) }
     val suggestions = remember(value) { RegisterForm.filterCities(value) }
     val hasError = !error.isNullOrBlank()
+    val palette = rememberAuthPalette()
+    val selectedCity = RegisterForm.resolveCity(value)
 
     ExposedDropdownMenuBox(
         expanded = expanded && suggestions.isNotEmpty(),
@@ -492,15 +551,19 @@ internal fun AuthCityField(
                 {
                     Text(
                         text = message,
-                        color = AuthColors.Error,
+                        color = palette.error,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
                     )
                 }
             },
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+            trailingIcon = {
+                CompositionLocalProvider(LocalContentColor provides palette.textSecondary) {
+                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
+                }
+            },
             shape = FieldShape,
-            colors = authFieldColors(),
+            colors = authFieldColors(palette),
             modifier = Modifier
                 .fillMaxWidth()
                 .menuAnchor(
@@ -512,20 +575,33 @@ internal fun AuthCityField(
             expanded = expanded && suggestions.isNotEmpty(),
             onDismissRequest = { expanded = false },
             modifier = Modifier.heightIn(max = 240.dp),
+            containerColor = palette.menu,
+            tonalElevation = 0.dp,
+            shadowElevation = 8.dp,
         ) {
             suggestions.take(12).forEach { city ->
+                val isSelected = selectedCity?.name.equals(city.name, ignoreCase = true)
                 DropdownMenuItem(
                     text = {
                         Text(
                             text = city.label,
-                            color = AuthColors.TextPrimary,
+                            color = if (isSelected) palette.accent else palette.textPrimary,
                             fontSize = 14.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                         )
                     },
                     onClick = {
                         onValueChange(city.name)
                         expanded = false
                     },
+                    modifier = if (isSelected) {
+                        Modifier.background(palette.accent.copy(alpha = 0.16f))
+                    } else {
+                        Modifier
+                    },
+                    colors = MenuDefaults.itemColors(
+                        textColor = palette.textPrimary,
+                    ),
                     contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
                 )
             }
@@ -534,21 +610,25 @@ internal fun AuthCityField(
 }
 
 @Composable
-private fun authFieldColors() = OutlinedTextFieldDefaults.colors(
-    focusedTextColor = AuthColors.TextPrimary,
-    unfocusedTextColor = AuthColors.TextPrimary,
-    focusedBorderColor = AuthColors.AccentBright,
-    unfocusedBorderColor = AuthColors.Border,
-    cursorColor = AuthColors.AccentBright,
-    focusedLabelColor = AuthColors.AccentBright,
-    unfocusedLabelColor = AuthColors.TextSecondary,
-    focusedContainerColor = AuthColors.Field,
-    unfocusedContainerColor = AuthColors.Field,
-    errorBorderColor = AuthColors.Error,
-    errorLabelColor = AuthColors.Error,
-    errorCursorColor = AuthColors.Error,
-    errorSupportingTextColor = AuthColors.Error,
-    errorTrailingIconColor = AuthColors.Error,
+private fun authFieldColors(palette: AuthPalette = rememberAuthPalette()) = OutlinedTextFieldDefaults.colors(
+    focusedTextColor = palette.textPrimary,
+    unfocusedTextColor = palette.textPrimary,
+    focusedBorderColor = palette.accent,
+    unfocusedBorderColor = palette.border,
+    cursorColor = palette.accent,
+    focusedLabelColor = palette.accent,
+    unfocusedLabelColor = palette.textSecondary,
+    focusedPlaceholderColor = palette.textSecondary,
+    unfocusedPlaceholderColor = palette.textSecondary,
+    focusedContainerColor = palette.field,
+    unfocusedContainerColor = palette.field,
+    errorBorderColor = palette.error,
+    errorLabelColor = palette.error,
+    errorCursorColor = palette.error,
+    errorSupportingTextColor = palette.error,
+    errorTrailingIconColor = palette.error,
+    focusedTrailingIconColor = palette.textSecondary,
+    unfocusedTrailingIconColor = palette.textSecondary,
 )
 
 @Composable
@@ -576,10 +656,11 @@ internal fun AuthChoiceChips(
     onToggle: (String) -> Unit,
     multiSelect: Boolean = true,
 ) {
+    val palette = rememberAuthPalette()
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
             text = label,
-            color = AuthColors.TextSecondary,
+            color = palette.textSecondary,
             fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold
         )
@@ -624,17 +705,18 @@ private fun AuthChoiceChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val palette = rememberAuthPalette()
     Box(
         modifier = modifier
             .height(44.dp)
             .clip(ChipShape)
             .background(
-                if (selected) AuthColors.AccentBright.copy(alpha = 0.12f)
-                else Color.White
+                if (selected) palette.accent.copy(alpha = 0.16f)
+                else palette.field
             )
             .border(
                 width = 1.dp,
-                color = if (selected) AuthColors.AccentBright else AuthColors.Border,
+                color = if (selected) palette.accent else palette.border,
                 shape = ChipShape
             )
             .clickable(onClick = onClick)
@@ -643,7 +725,7 @@ private fun AuthChoiceChip(
     ) {
         Text(
             text = option,
-            color = if (selected) AuthColors.AccentBright else AuthColors.TextSecondary,
+            color = if (selected) palette.accent else palette.textSecondary,
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold
         )
@@ -659,6 +741,7 @@ fun AuthPrivacyConsentRow(
     val language = LocalAppUiController.current.settings.language
     val french = language != AppLanguage.English
     val copy = AccountSecurityEngagementCopy
+    val palette = rememberAuthPalette()
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -668,13 +751,14 @@ fun AuthPrivacyConsentRow(
             checked = checked,
             onCheckedChange = onCheckedChange,
             colors = CheckboxDefaults.colors(
-                checkedColor = AuthColors.AccentBright,
-                uncheckedColor = AuthColors.Border,
+                checkedColor = palette.accent,
+                uncheckedColor = palette.border,
+                checkmarkColor = palette.onAccent,
             ),
         )
         Text(
             text = if (french) copy.CheckboxFr else copy.CheckboxEn,
-            color = AuthColors.TextPrimary,
+            color = palette.textPrimary,
             fontSize = 13.sp,
             lineHeight = 16.sp,
             modifier = Modifier.clickable(
@@ -685,7 +769,7 @@ fun AuthPrivacyConsentRow(
         Spacer(Modifier.width(8.dp))
         Text(
             text = if (french) copy.SeeMoreFr else copy.SeeMoreEn,
-            color = AuthColors.AccentBright,
+            color = palette.accent,
             fontWeight = FontWeight.Bold,
             fontSize = 13.sp,
             modifier = Modifier.clickable(
@@ -703,15 +787,16 @@ internal fun AuthFooterLink(
     action: String,
     onClick: () -> Unit = {},
 ) {
+    val palette = rememberAuthPalette()
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.Center
     ) {
-        Text(text = prefix, color = AuthColors.TextSecondary, fontSize = 14.sp)
+        Text(text = prefix, color = palette.textSecondary, fontSize = 14.sp)
         Spacer(Modifier.width(4.dp))
         Text(
             text = action,
-            color = AuthColors.AccentBright,
+            color = palette.accent,
             fontSize = 14.sp,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.clickable(
@@ -730,6 +815,7 @@ internal fun AuthOtpInput(
     length: Int = 6,
 ) {
     val digits = value.filter { it.isDigit() }.take(length)
+    val palette = rememberAuthPalette()
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(
@@ -743,17 +829,17 @@ internal fun AuthOtpInput(
                         .weight(1f)
                         .height(54.dp)
                         .clip(FieldShape)
-                        .background(AuthColors.Field)
+                        .background(palette.field)
                         .border(
                             width = 1.dp,
-                            color = if (digit.isNotEmpty()) AuthColors.AccentBright else AuthColors.Border,
+                            color = if (digit.isNotEmpty()) palette.accent else palette.border,
                             shape = FieldShape
                         ),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = digit,
-                        color = AuthColors.TextPrimary,
+                        color = palette.textPrimary,
                         fontSize = 22.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -769,17 +855,7 @@ internal fun AuthOtpInput(
             singleLine = true,
             shape = FieldShape,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedTextColor = AuthColors.TextPrimary,
-                unfocusedTextColor = AuthColors.TextPrimary,
-                focusedBorderColor = AuthColors.AccentBright,
-                unfocusedBorderColor = AuthColors.Border,
-                cursorColor = AuthColors.AccentBright,
-                focusedLabelColor = AuthColors.AccentBright,
-                unfocusedLabelColor = AuthColors.TextSecondary,
-                focusedContainerColor = AuthColors.Field,
-                unfocusedContainerColor = AuthColors.Field,
-            ),
+            colors = authFieldColors(palette),
             modifier = Modifier.fillMaxWidth()
         )
     }

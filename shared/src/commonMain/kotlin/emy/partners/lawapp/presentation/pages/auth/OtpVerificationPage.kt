@@ -19,7 +19,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -70,6 +69,7 @@ fun OtpVerificationBuild(
     var loadingMessage by remember { mutableStateOf("Verification en cours...") }
     var popup by remember { mutableStateOf<OtpPopup?>(null) }
     val scope = rememberCoroutineScope()
+    val palette = rememberAuthPalette()
 
     AuthLoadingDialog(visible = isLoading, message = loadingMessage)
     popup?.let { dialog ->
@@ -83,7 +83,7 @@ fun OtpVerificationBuild(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFFE8EEF7))
+            .background(palette.page)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 14.dp)
             .padding(top = 36.dp, bottom = 24.dp)
@@ -97,14 +97,14 @@ fun OtpVerificationBuild(
         AuthFormPanel {
             Text(
                 text = "Code de verification",
-                color = AuthColors.TextPrimary,
+                color = palette.textPrimary,
                 fontWeight = FontWeight.Bold,
                 fontSize = 15.sp
             )
             Spacer(Modifier.height(8.dp))
             Text(
                 text = "Le code a ete envoye automatiquement par email. Il peut arriver dans la boite de reception ou dans les spams.",
-                color = AuthColors.TextSecondary,
+                color = palette.textSecondary,
                 fontSize = 13.sp,
                 lineHeight = 18.sp
             )
@@ -151,7 +151,7 @@ fun OtpVerificationBuild(
             ) {
                 Text(
                     text = "Renvoyer le code",
-                    color = AuthColors.AccentBright,
+                    color = palette.accent,
                     fontWeight = FontWeight.Bold,
                     fontSize = 13.sp
                 )
