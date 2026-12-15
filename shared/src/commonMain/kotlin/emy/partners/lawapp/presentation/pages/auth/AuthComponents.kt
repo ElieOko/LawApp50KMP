@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,6 +25,11 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -61,6 +67,7 @@ internal object AuthColors {
     val Field = Color.White
     val Border = Color(0xFFCBD5E1)
     val AccentBright = Color(0xFF2563EB)
+    val Error = Color(0xFFDC2626)
 }
 
 private val ButtonShape = RoundedCornerShape(18.dp)
@@ -390,15 +397,28 @@ internal fun AuthTextField(
     modifier: Modifier = Modifier,
     keyboardType: KeyboardType = KeyboardType.Text,
     isPassword: Boolean = false,
+    error: String? = null,
 ) {
     var passwordVisible by remember { mutableStateOf(false) }
     val showPassword = isPassword && passwordVisible
+    val hasError = !error.isNullOrBlank()
 
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
         label = { Text(label) },
         singleLine = true,
+        isError = hasError,
+        supportingText = error?.takeIf { it.isNotBlank() }?.let { message ->
+            {
+                Text(
+                    text = message,
+                    color = AuthColors.Error,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+            }
+        },
         shape = FieldShape,
         visualTransformation = if (isPassword && !showPassword) {
             PasswordVisualTransformation()
@@ -426,20 +446,110 @@ internal fun AuthTextField(
         } else {
             null
         },
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedTextColor = AuthColors.TextPrimary,
-            unfocusedTextColor = AuthColors.TextPrimary,
-            focusedBorderColor = AuthColors.AccentBright,
-            unfocusedBorderColor = AuthColors.Border,
-            cursorColor = AuthColors.AccentBright,
-            focusedLabelColor = AuthColors.AccentBright,
-            unfocusedLabelColor = AuthColors.TextSecondary,
-            focusedContainerColor = AuthColors.Field,
-            unfocusedContainerColor = AuthColors.Field,
-        ),
+        colors = authFieldColors(),
         modifier = modifier.fillMaxWidth()
     )
 }
+
+@Composable
+internal fun AuthErrorText(text: String?) {
+    if (text.isNullOrBlank()) return
+    Spacer(Modifier.height(6.dp))
+    Text(
+        text = text,
+        color = AuthColors.Error,
+        fontSize = 12.sp,
+        fontWeight = FontWeight.Medium,
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun AuthCityField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    error: String? = null,
+    label: String = "Ville",
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val suggestions = remember(value) { RegisterForm.filterCities(value) }
+    val hasError = !error.isNullOrBlank()
+
+    ExposedDropdownMenuBox(
+        expanded = expanded && suggestions.isNotEmpty(),
+        onExpandedChange = { expanded = it },
+    ) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = {
+                onValueChange(it)
+                expanded = true
+            },
+            label = { Text(label) },
+            singleLine = true,
+            isError = hasError,
+            supportingText = error?.takeIf { it.isNotBlank() }?.let { message ->
+                {
+                    Text(
+                        text = message,
+                        color = AuthColors.Error,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
+            },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+            shape = FieldShape,
+            colors = authFieldColors(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .menuAnchor(
+                    type = ExposedDropdownMenuAnchorType.PrimaryEditable,
+                    enabled = true,
+                ),
+        )
+        ExposedDropdownMenu(
+            expanded = expanded && suggestions.isNotEmpty(),
+            onDismissRequest = { expanded = false },
+            modifier = Modifier.heightIn(max = 240.dp),
+        ) {
+            suggestions.take(12).forEach { city ->
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = city.label,
+                            color = AuthColors.TextPrimary,
+                            fontSize = 14.sp,
+                        )
+                    },
+                    onClick = {
+                        onValueChange(city.name)
+                        expanded = false
+                    },
+                    contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun authFieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedTextColor = AuthColors.TextPrimary,
+    unfocusedTextColor = AuthColors.TextPrimary,
+    focusedBorderColor = AuthColors.AccentBright,
+    unfocusedBorderColor = AuthColors.Border,
+    cursorColor = AuthColors.AccentBright,
+    focusedLabelColor = AuthColors.AccentBright,
+    unfocusedLabelColor = AuthColors.TextSecondary,
+    focusedContainerColor = AuthColors.Field,
+    unfocusedContainerColor = AuthColors.Field,
+    errorBorderColor = AuthColors.Error,
+    errorLabelColor = AuthColors.Error,
+    errorCursorColor = AuthColors.Error,
+    errorSupportingTextColor = AuthColors.Error,
+    errorTrailingIconColor = AuthColors.Error,
+)
 
 @Composable
 internal fun AuthChoiceChips(
@@ -552,7 +662,7 @@ fun AuthPrivacyConsentRow(
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.Start,
     ) {
         Checkbox(
             checked = checked,
@@ -562,31 +672,28 @@ fun AuthPrivacyConsentRow(
                 uncheckedColor = AuthColors.Border,
             ),
         )
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = if (french) copy.CheckboxFr else copy.CheckboxEn,
-                color = AuthColors.TextPrimary,
-                fontSize = 13.sp,
-                lineHeight = 18.sp,
-                modifier = Modifier.clickable(
-                    interactionSource = null,
-                    indication = null,
-                ) { onCheckedChange(!checked) },
-            )
-            Text(
-                text = if (french) copy.SeeMoreFr else copy.SeeMoreEn,
-                color = AuthColors.AccentBright,
-                fontWeight = FontWeight.Bold,
-                fontSize = 13.sp,
-                modifier = Modifier
-                    .clickable(
-                        interactionSource = null,
-                        indication = null,
-                        onClick = onSeeMore,
-                    )
-                    .padding(top = 4.dp, bottom = 2.dp),
-            )
-        }
+        Text(
+            text = if (french) copy.CheckboxFr else copy.CheckboxEn,
+            color = AuthColors.TextPrimary,
+            fontSize = 13.sp,
+            lineHeight = 16.sp,
+            modifier = Modifier.clickable(
+                interactionSource = null,
+                indication = null,
+            ) { onCheckedChange(!checked) },
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = if (french) copy.SeeMoreFr else copy.SeeMoreEn,
+            color = AuthColors.AccentBright,
+            fontWeight = FontWeight.Bold,
+            fontSize = 13.sp,
+            modifier = Modifier.clickable(
+                interactionSource = null,
+                indication = null,
+                onClick = onSeeMore,
+            ),
+        )
     }
 }
 

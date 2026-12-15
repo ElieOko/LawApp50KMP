@@ -55,12 +55,12 @@ data class PrivacyPolicySection(
 object AccountSecurityEngagementCopy {
     const val TitleFr = "Politique de confidentialité"
     const val TitleEn = "Privacy policy"
-    const val CheckboxFr = "J’accepte la politique de confidentialité."
-    const val CheckboxEn = "I accept the privacy policy."
+    const val CheckboxFr = "J’accepte"
+    const val CheckboxEn = "I agree"
     const val SummaryFr = "Vos données servent à créer le compte, sécuriser l’accès et faire fonctionner LawApp50."
     const val SummaryEn = "Your data is used to create the account, secure access and run LawApp50."
-    const val SeeMoreFr = "Voir plus"
-    const val SeeMoreEn = "See more"
+    const val SeeMoreFr = "Plus"
+    const val SeeMoreEn = "More"
     val Sections = listOf(
         PrivacyPolicySection(
             titleFr = "Données collectées",
