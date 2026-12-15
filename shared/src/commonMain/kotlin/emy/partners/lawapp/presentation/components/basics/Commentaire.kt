@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -243,27 +244,46 @@ fun Comment(
 @Composable
 fun OneComment(comment: Comment = Comment(0, "", User(1, "", ""))) {
     val colors = MaterialTheme.colorScheme
-    Column(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.Top,
     ) {
-        Text(
-            comment.user.username,
-            color = colors.onSurfaceVariant,
-            fontWeight = FontWeight.Bold,
-            fontSize = 15.sp,
+        InitialsAvatar(
+            initials = commentAuthorInitials(comment.user.username),
+            size = 45.dp,
         )
-        Text(
-            comment.comment,
-            fontSize = 13.sp,
-            color = colors.onSurface,
-        )
+        Spacer(Modifier.width(10.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                comment.user.username,
+                color = colors.onSurfaceVariant,
+                fontWeight = FontWeight.Bold,
+                fontSize = 15.sp,
+            )
+            Text(
+                comment.comment,
+                fontSize = 13.sp,
+                color = colors.onSurface,
+            )
+        }
     }
 }
 
-internal fun commentRowShowsProfilePhoto(): Boolean = false
+internal fun commentAuthorInitials(name: String): String {
+    val parts = name.trim()
+        .trimStart('@')
+        .split(Regex("\\s+"))
+        .map { part -> part.filter { it.isLetterOrDigit() } }
+        .filter { it.isNotEmpty() }
+    if (parts.isEmpty()) return "?"
+    return if (parts.size >= 2) {
+        "${parts.first().first().uppercaseChar()}${parts.last().first().uppercaseChar()}"
+    } else {
+        parts.first().take(2).uppercase()
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

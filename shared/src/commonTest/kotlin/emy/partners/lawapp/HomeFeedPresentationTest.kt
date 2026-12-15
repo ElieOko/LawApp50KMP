@@ -1,7 +1,7 @@
 package emy.partners.lawapp
 
 import emy.partners.lawapp.data.local.AppUiSettings
-import emy.partners.lawapp.presentation.components.basics.commentRowShowsProfilePhoto
+import emy.partners.lawapp.presentation.components.basics.commentAuthorInitials
 import emy.partners.lawapp.presentation.components.basics.formatEngagementCount
 import emy.partners.lawapp.presentation.components.basics.resolveTopBarChrome
 import emy.partners.lawapp.presentation.components.basics.shouldPlayFeedVideo
@@ -108,7 +108,12 @@ class HomeFeedPresentationTest {
     }
 
     @Test
-    fun commentRowsDoNotShowProfilePhotos() {
-        assertFalse(commentRowShowsProfilePhoto())
+    fun commentAuthorInitialsTakeTwoLettersFromTheName() {
+        assertEquals("EO", commentAuthorInitials("Elie Oko"))
+        assertEquals("EA", commentAuthorInitials("Elie A."))
+        assertEquals("UL", commentAuthorInitials("Utilisateur LawApp"))
+        assertEquals("JE", commentAuthorInitials("Jean"))
+        assertEquals("LA", commentAuthorInitials("@lawapp"))
+        assertEquals("?", commentAuthorInitials("   "))
     }
 }
