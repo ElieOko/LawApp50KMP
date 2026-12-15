@@ -53,6 +53,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -274,7 +275,6 @@ internal fun AuthPrimaryButton(
     enabled: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
-    val palette = rememberAuthPalette()
     Button(
         onClick = onClick,
         enabled = enabled,
@@ -283,10 +283,10 @@ internal fun AuthPrimaryButton(
             .height(52.dp),
         shape = ButtonShape,
         colors = ButtonDefaults.buttonColors(
-            containerColor = palette.accent,
-            contentColor = palette.onAccent,
-            disabledContainerColor = palette.accent.copy(alpha = 0.45f),
-            disabledContentColor = palette.onAccent.copy(alpha = 0.9f),
+            containerColor = AuthColors.AccentBright,
+            contentColor = Color.White,
+            disabledContainerColor = AuthColors.AccentBright.copy(alpha = 0.45f),
+            disabledContentColor = Color.White.copy(alpha = 0.9f),
         ),
         elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp)
     ) {
@@ -744,7 +744,7 @@ fun AuthPrivacyConsentRow(
     val palette = rememberAuthPalette()
     Row(
         modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = Alignment.Top,
         horizontalArrangement = Arrangement.Start,
     ) {
         Checkbox(
@@ -753,31 +753,39 @@ fun AuthPrivacyConsentRow(
             colors = CheckboxDefaults.colors(
                 checkedColor = palette.accent,
                 uncheckedColor = palette.border,
-                checkmarkColor = palette.onAccent,
+                checkmarkColor = Color.White,
             ),
         )
-        Text(
-            text = if (french) copy.CheckboxFr else copy.CheckboxEn,
-            color = palette.textPrimary,
-            fontSize = 13.sp,
-            lineHeight = 16.sp,
-            modifier = Modifier.clickable(
-                interactionSource = null,
-                indication = null,
-            ) { onCheckedChange(!checked) },
-        )
-        Spacer(Modifier.width(8.dp))
-        Text(
-            text = if (french) copy.SeeMoreFr else copy.SeeMoreEn,
-            color = palette.accent,
-            fontWeight = FontWeight.Bold,
-            fontSize = 13.sp,
-            modifier = Modifier.clickable(
-                interactionSource = null,
-                indication = null,
-                onClick = onSeeMore,
-            ),
-        )
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(top = 12.dp),
+        ) {
+            Text(
+                text = if (french) copy.CheckboxFr else copy.CheckboxEn,
+                color = palette.textPrimary,
+                fontSize = 13.sp,
+                lineHeight = 18.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.clickable(
+                    interactionSource = null,
+                    indication = null,
+                ) { onCheckedChange(!checked) },
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = if (french) copy.SeeMoreFr else copy.SeeMoreEn,
+                color = palette.accent,
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp,
+                textDecoration = TextDecoration.Underline,
+                modifier = Modifier.clickable(
+                    interactionSource = null,
+                    indication = null,
+                    onClick = onSeeMore,
+                ),
+            )
+        }
     }
 }
 

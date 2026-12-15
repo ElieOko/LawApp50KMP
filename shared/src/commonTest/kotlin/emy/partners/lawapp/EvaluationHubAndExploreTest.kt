@@ -170,8 +170,10 @@ class EvaluationHubAndExploreTest {
     fun securityEngagementCopyIsIndexedAndComplete() {
         val copy = AccountSecurityEngagementCopy
         assertTrue(copy.CheckboxFr.contains("accepte", ignoreCase = true))
+        assertTrue(copy.CheckboxFr.contains("politique de confidentialité", ignoreCase = true))
         assertTrue(copy.TitleFr.contains("confidential", ignoreCase = true))
-        assertEquals("Plus", copy.SeeMoreFr)
+        assertEquals("Lire la politique", copy.SeeMoreFr)
+        assertEquals("Read the policy", copy.SeeMoreEn)
         assertTrue(copy.DetailsFr.any { it.contains("SaaS") })
         assertTrue(copy.DetailsFr.any { it.contains("VPS") })
         assertTrue(copy.DetailsFr.any { it.contains("cloud", ignoreCase = true) })
