@@ -14,7 +14,6 @@
     <string name="action_resume">Reprendre</string>
     <string name="action_unlock">Débloquer</string>
     <string name="action_publish">Publier</string>
-    <string name="action_complete_profile">Compléter mon profil</string>
     <string name="action_sign_out">Se déconnecter</string>
     <string name="action_delete_account">Supprimer mon compte</string>
     <string name="action_cancel">Annuler</string>
@@ -137,7 +136,6 @@
 
     <string name="profile_guest_title">Connectez-vous</string>
     <string name="profile_guest_message">Connectez-vous pour accéder à votre profil.</string>
-    <string name="profile_completion">Complétez votre profil</string>
     <string name="profile_info">Informations</string>
     <string name="profile_settings">Paramètres</string>
     <string name="profile_theme">Mode d’affichage</string>

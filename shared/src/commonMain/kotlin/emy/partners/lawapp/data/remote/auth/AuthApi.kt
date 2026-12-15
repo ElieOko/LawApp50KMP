@@ -302,18 +302,25 @@ class AuthApi(
 
     suspend fun getSelectableAccounts(): Result<List<SelectableAccountDto>> {
         return runCatching {
-            val response = client.get("/api/v1/public/accounts/selectable")
+            val response = client.get(ApiConfig.SELECTABLE_ACCOUNTS_PATH)
             val bodyText = response.bodyAsText()
             if (!response.status.isSuccess()) {
                 throw AuthApiException(extractMessage(bodyText) ?: "Impossible de charger les types de compte")
             }
-            json.decodeFromString(SelectableAccountsResponse.serializer(), bodyText).accounts
+            parseSelectableAccounts(bodyText, json)
         }
     }
 
-    suspend fun selectAccount(userId: Long, accountId: Long): Result<SelectAccountOutcome> {
+    suspend fun selectAccount(
+        userId: Long,
+        accountId: Long,
+        accessToken: String,
+    ): Result<SelectAccountOutcome> {
         return runCatching {
-            val response = client.post("/api/v1/public/accounts/selectable") {
+            val response = client.post {
+                url.takeFrom("${ApiConfig.BASE_URL}${ApiConfig.SELECT_ACCOUNT_PATH}")
+                withBearerToken(accessToken)
+                contentType(ContentType.Application.Json)
                 setBody(SelectAccountRequest(userId = userId, accountId = accountId))
             }
             val bodyText = response.bodyAsText()
@@ -500,6 +507,10 @@ class AuthApi(
                 ?: obj.booleanOrNull("partner"),
             images = obj.stringOrNull("images"),
             image = obj.stringOrNull("image"),
+            accountId = obj.longOrNull("accountId")
+                ?: runCatching { obj["account"]?.jsonObject?.longOrNull("id") }.getOrNull(),
+            accountName = obj.stringOrNull("accountName")
+                ?: runCatching { obj["account"]?.jsonObject?.stringOrNull("name") }.getOrNull(),
         )
         return profile.takeUnless { it.isEmpty() }
     }
@@ -768,20 +779,15 @@ object AuthRepository {
             ?: return Result.failure(AuthApiException("Connectez-vous pour choisir un type de compte"))
         val userId = session.profile?.userId
             ?: return Result.failure(AuthApiException("Identifiant utilisateur manquant"))
-
-        val existingLocal = loadSelectedAccount(userId)
-            ?: session.profile?.takeIf { it.hasAccountType }?.let { profile ->
-                SelectedAccountLocal(
-                    userId = userId,
-                    accountId = profile.accountId ?: 0L,
-                    accountName = profile.accountName ?: "defined",
-                )
-            }
-        if (existingLocal != null) {
-            return Result.success(applySelectedAccount(session, existingLocal))
+        if (session.accessToken.isBlank()) {
+            return Result.failure(AuthApiException("Token manquant"))
         }
 
-        return api.selectAccount(userId = userId, accountId = account.id).map { outcome ->
+        return api.selectAccount(
+            userId = userId,
+            accountId = account.id,
+            accessToken = session.accessToken,
+        ).map { outcome ->
             when (outcome) {
                 SelectAccountOutcome.Created,
                 SelectAccountOutcome.AlreadySelectedSame -> {

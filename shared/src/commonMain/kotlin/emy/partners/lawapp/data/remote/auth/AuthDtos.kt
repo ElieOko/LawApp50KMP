@@ -1,9 +1,13 @@
 package emy.partners.lawapp.data.remote.auth
 
+import emy.partners.lawapp.data.remote.AppJson
+import emy.partners.lawapp.data.remote.extractArray
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNames
+import kotlinx.serialization.json.decodeFromJsonElement
 
 @Serializable
 data class UserAuthRequest(
@@ -132,6 +136,7 @@ data class AuthUserProfile(
         get() = when (accountName?.lowercase()) {
             "student", "etudiant", "étudiant" -> "Etudiant"
             "teacher", "enseignant" -> "Enseignant"
+            "professional", "professionnel" -> "Professionnel"
             "defined" -> "Defini"
             else -> accountName?.replaceFirstChar { it.uppercase() } ?: "—"
         }
@@ -168,16 +173,34 @@ data class SelectableAccountDto(
 ) {
     val displayLabel: String
         get() = when (name.lowercase()) {
-            "student" -> "Etudiant"
-            "teacher" -> "Enseignant"
+            "student", "etudiant", "étudiant" -> "Etudiant"
+            "teacher", "enseignant" -> "Enseignant"
+            "professional", "professionnel" -> "Professionnel"
             else -> name.replaceFirstChar { it.uppercase() }
+        }
+
+    val isClaimableServiceAccount: Boolean
+        get() = when (name.lowercase()) {
+            "student", "etudiant", "étudiant",
+            "teacher", "enseignant",
+            "professional", "professionnel",
+            -> true
+            else -> false
         }
 }
 
-@Serializable
-data class SelectableAccountsResponse(
-    val accounts: List<SelectableAccountDto> = emptyList(),
-)
+internal fun parseSelectableAccounts(
+    bodyText: String,
+    json: Json = AppJson,
+): List<SelectableAccountDto> {
+    return json.extractArray(bodyText, "accounts", "data", "content", "items")
+        .mapNotNull { element ->
+            runCatching {
+                json.decodeFromJsonElement(SelectableAccountDto.serializer(), element)
+            }.getOrNull()
+        }
+        .filter { it.id > 0L && it.name.isNotBlank() }
+}
 
 @Serializable
 data class SelectAccountRequest(

@@ -23,7 +23,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import emy.partners.lawapp.presentation.ui.components.AppProgressBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -76,12 +75,10 @@ import emy.partners.lawapp.presentation.ui.components.SkeletonList
 import emy.partners.lawapp.presentation.ui.components.appHorizontalSafeDrawing
 import emy.partners.lawapp.presentation.ui.components.appNavigationBars
 import emy.partners.lawapp.presentation.ui.joinMeta
-import emy.partners.lawapp.presentation.ui.profileCompletionPercent
 import kotlinx.coroutines.launch
 import lawapp.shared.generated.resources.Res
 import lawapp.shared.generated.resources.action_cancel
 import lawapp.shared.generated.resources.action_change_photo
-import lawapp.shared.generated.resources.action_complete_profile
 import lawapp.shared.generated.resources.action_confirm
 import lawapp.shared.generated.resources.action_confirm_account_type
 import lawapp.shared.generated.resources.action_edit
@@ -105,7 +102,6 @@ import lawapp.shared.generated.resources.profile_complete_student_hint
 import lawapp.shared.generated.resources.profile_complete_teacher
 import lawapp.shared.generated.resources.profile_complete_teacher_hint
 import lawapp.shared.generated.resources.profile_completed_title
-import lawapp.shared.generated.resources.profile_completion
 import lawapp.shared.generated.resources.profile_department
 import lawapp.shared.generated.resources.profile_email
 import lawapp.shared.generated.resources.profile_failed
@@ -207,12 +203,7 @@ fun ProfilBuild(
     val profile = currentSession?.profile.takeIf { isLoggedIn }
 
     var selectableAccounts by remember(profile?.userId) {
-        mutableStateOf(
-            AuthRepository.cachedSelectableAccounts().filter { account ->
-                account.name.equals("student", ignoreCase = true) ||
-                    account.name.equals("teacher", ignoreCase = true)
-            },
-        )
+        mutableStateOf(AuthRepository.cachedSelectableAccounts().filter { it.isClaimableServiceAccount })
     }
     var selectedAccountName by remember(profile?.userId) {
         mutableStateOf(selectableAccounts.firstOrNull()?.displayLabel.orEmpty())
@@ -346,10 +337,7 @@ fun ProfilBuild(
             loadingAccounts = false
             return@LaunchedEffect
         }
-        val cached = AuthRepository.cachedSelectableAccounts().filter {
-            it.name.equals("student", ignoreCase = true) ||
-                it.name.equals("teacher", ignoreCase = true)
-        }
+        val cached = AuthRepository.cachedSelectableAccounts().filter { it.isClaimableServiceAccount }
         if (cached.isNotEmpty()) {
             selectableAccounts = cached
             if (selectedAccountName.isBlank()) {
@@ -358,10 +346,7 @@ fun ProfilBuild(
         }
         loadingAccounts = selectableAccounts.isEmpty()
         AuthRepository.getSelectableAccounts().onSuccess { accounts ->
-            selectableAccounts = accounts.filter {
-                it.name.equals("student", ignoreCase = true) ||
-                    it.name.equals("teacher", ignoreCase = true)
-            }
+            selectableAccounts = accounts.filter { it.isClaimableServiceAccount }
             if (selectedAccountName.isBlank()) {
                 selectedAccountName = selectableAccounts.firstOrNull()?.displayLabel.orEmpty()
             }
@@ -562,19 +547,10 @@ fun ProfilBuild(
         }
     }
 
-    val completion = profileCompletionPercent(
-        values = listOf(email, firstName, lastName, phone, city, pseudo),
-        extraCompleted = listOfNotNull(
-            profile?.hasAccountType?.takeIf { it },
-            studentProfileDone.takeIf { profile?.isStudent == true && it },
-            teacherProfileDone.takeIf { profile?.isTeacher == true && it },
-        ).size,
-        extraTotal = 1 + (if (profile?.isStudent == true || profile?.isTeacher == true) 1 else 0),
-    )
     val roleLabel = when {
         profile?.isStudent == true -> stringResource(Res.string.profile_role_student)
         profile?.isTeacher == true -> stringResource(Res.string.profile_role_teacher)
-        else -> null
+        else -> profile?.accountTypeLabel?.takeIf { it.isNotBlank() && it != "—" }
     }
     val planLabel = if (subscriptionPremium == true || profile?.premium == true) {
         stringResource(Res.string.profile_plan_premium)
@@ -615,24 +591,6 @@ fun ProfilBuild(
             Spacer(Modifier.height(AppDimens.Space16))
 
             if (isLoggedIn) {
-                if (completion < 100) {
-                    AppCard {
-                        Text(
-                            text = stringResource(Res.string.profile_completion),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Spacer(Modifier.height(AppDimens.Space12))
-                        AppProgressBar(progress = (completion / 100f).coerceIn(0f, 1f))
-                        Spacer(Modifier.height(AppDimens.Space12))
-                        PrimaryButton(
-                            text = stringResource(Res.string.action_complete_profile),
-                            onClick = { isEditing = true },
-                        )
-                    }
-                    Spacer(Modifier.height(AppDimens.Space16))
-                }
-
                 AppCard(contentPadding = PaddingValues(AppDimens.Space8)) {
                     ExpandableProfileRow(
                         title = stringResource(Res.string.profile_details),
