@@ -1,8 +1,13 @@
 package emy.partners.lawapp
 
+import emy.partners.lawapp.data.local.AppUiSettings
 import emy.partners.lawapp.presentation.components.basics.formatEngagementCount
+import emy.partners.lawapp.presentation.components.basics.resolveTopBarChrome
+import emy.partners.lawapp.presentation.components.basics.shouldPlayFeedVideo
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class HomeFeedPresentationTest {
 
@@ -14,5 +19,52 @@ class HomeFeedPresentationTest {
         assertEquals("1.5k", formatEngagementCount(1500))
         assertEquals("12k", formatEngagementCount(12000))
         assertEquals("1M", formatEngagementCount(1_000_000))
+    }
+
+    @Test
+    fun pausesVideoWhenLeavingTheAppByDefault() {
+        assertFalse(AppUiSettings().playVideoInBackground)
+        assertFalse(
+            shouldPlayFeedVideo(
+                pageActive = true,
+                userPaused = false,
+                appInForeground = false,
+                playInBackground = false,
+            ),
+        )
+        assertTrue(
+            shouldPlayFeedVideo(
+                pageActive = true,
+                userPaused = false,
+                appInForeground = true,
+                playInBackground = false,
+            ),
+        )
+        assertTrue(
+            shouldPlayFeedVideo(
+                pageActive = true,
+                userPaused = false,
+                appInForeground = false,
+                playInBackground = true,
+            ),
+        )
+        assertFalse(
+            shouldPlayFeedVideo(
+                pageActive = false,
+                userPaused = false,
+                appInForeground = true,
+                playInBackground = true,
+            ),
+        )
+    }
+
+    @Test
+    fun exploreCreateButtonUsesDarkContainerInDarkMode() {
+        val dark = resolveTopBarChrome(frosted = true, isScrolled = false, darkMode = true)
+        val light = resolveTopBarChrome(frosted = true, isScrolled = false, darkMode = false)
+        assertTrue(dark.actionContainer.red + dark.actionContainer.green + dark.actionContainer.blue < 1.6f)
+        assertTrue(light.actionContainer.red + light.actionContainer.green + light.actionContainer.blue > 2.4f)
+        assertTrue(dark.icon.red > 0.8f)
+        assertTrue(light.icon.red < 0.2f)
     }
 }
