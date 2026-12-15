@@ -22,6 +22,7 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import io.ktor.http.takeFrom
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
@@ -588,6 +589,8 @@ object AuthRepository {
     private const val KEY_SESSION = "lawapp_auth_session"
     private const val KEY_PROFILE = "lawapp_auth_profile"
     private const val KEY_SELECTED_ACCOUNT_PREFIX = "lawapp_selected_account_"
+    private const val KEY_PENDING_ACCOUNT_IDS = "lawapp_pending_account_ids"
+    private const val KEY_PENDING_ACCOUNT_NAMES = "lawapp_pending_account_names"
 
     private val api = AuthApi()
     private val json = Json {
@@ -608,12 +611,14 @@ object AuthRepository {
     suspend fun login(identifiant: String, password: String): Result<AuthSession> {
         return api.login(identifiant, password).onSuccess { session ->
             persistSession(session)
+            applyPendingAccountTypes()
         }
     }
 
     suspend fun loginWithTokens(accessToken: String, refreshToken: String? = null): Result<AuthSession> {
         return api.sessionFromTokens(accessToken, refreshToken).onSuccess { session ->
             persistSession(session)
+            applyPendingAccountTypes()
         }
     }
 
@@ -622,6 +627,7 @@ object AuthRepository {
             // Ne pas considerer l'utilisateur connecte tant qu'il n'a pas de token.
             if (session.accessToken.isNotBlank()) {
                 persistSession(session)
+                applyPendingAccountTypes()
             } else {
                 // Conserve le profil saisi localement en attendant OTP / login.
                 session.profile?.let { persistProfileOnly(it) }
@@ -636,7 +642,23 @@ object AuthRepository {
                     profile = mergeProfiles(loadProfileOnly(), session.profile)
                 )
                 persistSession(merged)
+                applyPendingAccountTypes()
             }
+        }
+    }
+
+    fun rememberPendingAccountTypes(accountIds: List<Long>, accountNames: List<String> = emptyList()) {
+        pendingAccountIds = accountIds.filter { it > 0L }.distinct()
+        pendingAccountNames = accountNames.map { it.trim() }.filter { it.isNotBlank() }.distinct()
+        if (pendingAccountIds.isEmpty()) {
+            store.remove(KEY_PENDING_ACCOUNT_IDS)
+        } else {
+            store.putString(KEY_PENDING_ACCOUNT_IDS, pendingAccountIds.joinToString(","))
+        }
+        if (pendingAccountNames.isEmpty()) {
+            store.remove(KEY_PENDING_ACCOUNT_NAMES)
+        } else {
+            store.putString(KEY_PENDING_ACCOUNT_NAMES, pendingAccountNames.joinToString(","))
         }
     }
 
@@ -657,6 +679,8 @@ object AuthRepository {
     ): Result<Unit> = api.resetPassword(identifier, code, newPassword, confirmPassword)
 
     private var memorySelectableAccounts: List<SelectableAccountDto> = emptyList()
+    private var pendingAccountIds: List<Long> = emptyList()
+    private var pendingAccountNames: List<String> = emptyList()
 
     fun cachedSelectableAccounts(): List<SelectableAccountDto> = memorySelectableAccounts
 
@@ -774,7 +798,10 @@ object AuthRepository {
         }
     }
 
-    suspend fun selectAccountType(account: SelectableAccountDto): Result<AuthSession> {
+    suspend fun selectAccountType(account: SelectableAccountDto): Result<AuthSession> =
+        selectAccountTypes(listOf(account))
+
+    suspend fun selectAccountTypes(accounts: List<SelectableAccountDto>): Result<AuthSession> {
         val session = currentSession
             ?: return Result.failure(AuthApiException("Connectez-vous pour choisir un type de compte"))
         val userId = session.profile?.userId
@@ -782,57 +809,97 @@ object AuthRepository {
         if (session.accessToken.isBlank()) {
             return Result.failure(AuthApiException("Token manquant"))
         }
-
-        return api.selectAccount(
-            userId = userId,
-            accountId = account.id,
-            accessToken = session.accessToken,
-        ).map { outcome ->
-            when (outcome) {
-                SelectAccountOutcome.Created,
-                SelectAccountOutcome.AlreadySelectedSame -> {
-                    applySelectedAccount(
-                        session,
-                        SelectedAccountLocal(
-                            userId = userId,
-                            accountId = account.id,
-                            accountName = account.name,
-                        )
-                    )
-                }
-                SelectAccountOutcome.AlreadySelectedOther -> {
-                    applySelectedAccount(
-                        session,
-                        SelectedAccountLocal(
-                            userId = userId,
-                            accountId = 0L,
-                            accountName = "defined",
-                        )
-                    )
-                }
-            }
+        val unique = accounts.filter { it.id > 0L }.distinctBy { it.id }
+        if (unique.isEmpty()) {
+            return Result.failure(AuthApiException("Choisissez au moins un type de compte"))
         }
+
+        val accepted = mutableListOf<SelectedAccountLocal>()
+        var lastError: Throwable? = null
+        for (account in unique) {
+            api.selectAccount(
+                userId = userId,
+                accountId = account.id,
+                accessToken = session.accessToken,
+            ).fold(
+                onSuccess = {
+                    accepted += SelectedAccountLocal(
+                        userId = userId,
+                        accountId = account.id,
+                        accountName = account.name,
+                    )
+                },
+                onFailure = { lastError = it },
+            )
+        }
+        if (accepted.isEmpty()) {
+            return Result.failure(lastError ?: AuthApiException("Selection du compte impossible"))
+        }
+        return Result.success(applySelectedAccounts(session, accepted))
     }
 
     fun clearSession() {
         currentSession = null
         memorySelectableAccounts = emptyList()
+        pendingAccountIds = emptyList()
+        pendingAccountNames = emptyList()
         store.remove(KEY_SESSION)
         store.remove(KEY_PROFILE)
+        store.remove(KEY_PENDING_ACCOUNT_IDS)
+        store.remove(KEY_PENDING_ACCOUNT_NAMES)
         emy.partners.lawapp.data.remote.contenu.ContenuRepository.onAuthUserChanged()
         emy.partners.lawapp.data.remote.student.StudentRepository.clearCache()
         emy.partners.lawapp.data.remote.payment.PaymentRepository.clearCache()
         emy.partners.lawapp.data.remote.teacher.TeacherRepository.clearCache()
     }
 
-    private fun applySelectedAccount(
+    private suspend fun applyPendingAccountTypes() {
+        val ids = loadPendingAccountIds()
+        val names = loadPendingAccountNames()
+        if (ids.isEmpty() && names.isEmpty()) return
+        val session = currentSession ?: return
+        if (session.accessToken.isBlank()) return
+        val loaded = getSelectableAccounts().getOrNull().orEmpty()
+        val accounts = loaded.filter { account ->
+            account.id in ids || names.any { name ->
+                name.equals(account.name, ignoreCase = true) ||
+                    name.equals(account.displayLabel, ignoreCase = true)
+            }
+        }.distinctBy { it.id }
+        if (accounts.isEmpty()) return
+        selectAccountTypes(accounts).onSuccess { rememberPendingAccountTypes(emptyList()) }
+    }
+
+    private fun loadPendingAccountIds(): List<Long> {
+        if (pendingAccountIds.isNotEmpty()) return pendingAccountIds
+        return store.getString(KEY_PENDING_ACCOUNT_IDS)
+            ?.split(',')
+            ?.mapNotNull { it.trim().toLongOrNull() }
+            ?.filter { it > 0L }
+            .orEmpty()
+    }
+
+    private fun loadPendingAccountNames(): List<String> {
+        if (pendingAccountNames.isNotEmpty()) return pendingAccountNames
+        return store.getString(KEY_PENDING_ACCOUNT_NAMES)
+            ?.split(',')
+            ?.map { it.trim() }
+            ?.filter { it.isNotBlank() }
+            .orEmpty()
+    }
+
+    private fun applySelectedAccounts(
         session: AuthSession,
-        selected: SelectedAccountLocal,
+        selected: List<SelectedAccountLocal>,
     ): AuthSession {
-        persistSelectedAccount(selected)
-        val profile = (session.profile ?: AuthUserProfile(userId = selected.userId)).copy(
-            accountId = selected.accountId,
-            accountName = selected.accountName,
+        val userId = selected.firstOrNull()?.userId ?: session.profile?.userId ?: return session
+        val merged = (loadSelectedAccounts(userId) + selected)
+            .filter { it.accountId > 0L || it.accountName.isNotBlank() }
+            .distinctBy { if (it.accountId > 0L) it.accountId else it.accountName.lowercase() }
+        persistSelectedAccounts(userId, merged)
+        val profile = (session.profile ?: AuthUserProfile(userId = userId)).copy(
+            accountId = merged.firstOrNull { it.accountId > 0L }?.accountId,
+            accountName = merged.map { it.accountName }.distinct().joinToString(","),
         )
         val updated = session.copy(profile = profile)
         persistSession(updated)
@@ -854,11 +921,11 @@ object AuthRepository {
         var mergedProfile = mergeProfiles(previous, session.profile)
         val userId = mergedProfile?.userId
         if (userId != null) {
-            val selected = loadSelectedAccount(userId)
-            if (selected != null) {
+            val selected = loadSelectedAccounts(userId)
+            if (selected.isNotEmpty()) {
                 mergedProfile = (mergedProfile ?: AuthUserProfile(userId = userId)).copy(
-                    accountId = selected.accountId,
-                    accountName = selected.accountName,
+                    accountId = selected.firstOrNull { it.accountId > 0L }?.accountId,
+                    accountName = selected.map { it.accountName }.distinct().joinToString(","),
                 )
             }
         }
@@ -882,18 +949,21 @@ object AuthRepository {
         }.getOrNull()
     }
 
-    private fun persistSelectedAccount(selected: SelectedAccountLocal) {
+    private fun persistSelectedAccounts(userId: Long, selected: List<SelectedAccountLocal>) {
         store.putString(
-            KEY_SELECTED_ACCOUNT_PREFIX + selected.userId,
-            json.encodeToString(SelectedAccountLocal.serializer(), selected),
+            KEY_SELECTED_ACCOUNT_PREFIX + userId,
+            json.encodeToString(ListSerializer(SelectedAccountLocal.serializer()), selected),
         )
     }
 
-    private fun loadSelectedAccount(userId: Long): SelectedAccountLocal? {
-        val raw = store.getString(KEY_SELECTED_ACCOUNT_PREFIX + userId) ?: return null
+    private fun loadSelectedAccounts(userId: Long): List<SelectedAccountLocal> {
+        val raw = store.getString(KEY_SELECTED_ACCOUNT_PREFIX + userId) ?: return emptyList()
+        runCatching {
+            json.decodeFromString(ListSerializer(SelectedAccountLocal.serializer()), raw)
+        }.getOrNull()?.let { return it }
         return runCatching {
-            json.decodeFromString(SelectedAccountLocal.serializer(), raw)
-        }.getOrNull()
+            listOf(json.decodeFromString(SelectedAccountLocal.serializer(), raw))
+        }.getOrNull().orEmpty()
     }
 
     private fun loadSession(): AuthSession? {
@@ -903,11 +973,11 @@ object AuthRepository {
             var profile = mergeProfiles(loadProfileOnly(), session.profile)
             val userId = profile?.userId
             if (userId != null) {
-                val selected = loadSelectedAccount(userId)
-                if (selected != null) {
+                val selected = loadSelectedAccounts(userId)
+                if (selected.isNotEmpty()) {
                     profile = (profile ?: AuthUserProfile(userId = userId)).copy(
-                        accountId = selected.accountId,
-                        accountName = selected.accountName,
+                        accountId = selected.firstOrNull { it.accountId > 0L }?.accountId,
+                        accountName = selected.map { it.accountName }.distinct().joinToString(","),
                     )
                 }
             }

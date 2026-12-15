@@ -83,6 +83,7 @@ fun AppCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues(AppDimens.CardPadding),
+    contentFillsHeight: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(AppDimens.Radius16)
@@ -104,7 +105,10 @@ fun AppCard(
         shadowElevation = AppDimens.Space4,
     ) {
         Column(
-            modifier = Modifier.padding(contentPadding),
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(if (contentFillsHeight) Modifier.fillMaxHeight() else Modifier)
+                .padding(contentPadding),
             content = content,
         )
     }
