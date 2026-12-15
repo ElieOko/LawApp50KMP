@@ -81,7 +81,7 @@ fun FeedVideoPlayer(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(bottom = 18.dp)
+                .padding(bottom = 12.dp)
                 .clickable {
                     if (isActive) userPaused = !userPaused
                     onTap()
@@ -116,7 +116,8 @@ fun FeedVideoPlayer(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                    .padding(horizontal = 8.dp)
+                    .padding(bottom = 0.dp),
             )
         }
     }

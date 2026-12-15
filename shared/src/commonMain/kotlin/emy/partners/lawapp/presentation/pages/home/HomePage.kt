@@ -20,6 +20,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -72,11 +73,13 @@ fun HomePage(
     modifier: Modifier = Modifier,
     isActive: Boolean = true,
     createdContents: List<UserGeneratedContent> = emptyList(),
+    homeRefreshTick: Int = 0,
 ) {
     HomeBuild(
         modifier = modifier,
         isActive = isActive,
-        createdContents = createdContents
+        createdContents = createdContents,
+        homeRefreshTick = homeRefreshTick,
     )
 }
 
@@ -86,6 +89,7 @@ fun HomeBuild(
     modifier: Modifier = Modifier,
     isActive: Boolean = true,
     createdContents: List<UserGeneratedContent> = emptyList(),
+    homeRefreshTick: Int = 0,
 ) {
     var feed by remember { mutableStateOf(ContenuRepository.cachedFeed()) }
     var localLikeOverrides by remember { mutableStateOf<Map<Long, LikeOverride>>(emptyMap()) }
@@ -180,10 +184,24 @@ fun HomeBuild(
         }
     }
 
+    LaunchedEffect(homeRefreshTick) {
+        if (homeRefreshTick > 0) refreshFeed()
+    }
+
+    val pullColors = homePullRefreshColors()
     PullToRefreshBox(
         isRefreshing = isRefreshing,
         onRefresh = { refreshFeed() },
         state = pullState,
+        indicator = {
+            PullToRefreshDefaults.Indicator(
+                modifier = Modifier.align(Alignment.TopCenter),
+                isRefreshing = isRefreshing,
+                state = pullState,
+                containerColor = pullColors.container,
+                color = pullColors.indicator,
+            )
+        },
         modifier = modifier.fillMaxSize().background(Color.Black)
     ) {
         when {
@@ -226,6 +244,7 @@ fun HomeBuild(
                                 modifier = Modifier
                                     .align(Alignment.BottomStart)
                                     .fillMaxWidth()
+                                    .padding(bottom = 14.dp)
                                     .background(
                                         Brush.verticalGradient(
                                             listOf(
@@ -234,7 +253,7 @@ fun HomeBuild(
                                             )
                                         )
                                     )
-                                    .padding(start = 10.dp, end = 4.dp, top = 28.dp, bottom = 18.dp),
+                                    .padding(start = 10.dp, end = 4.dp, top = 28.dp, bottom = 8.dp),
                                 verticalAlignment = Alignment.Bottom,
                             ) {
                                 ContentPublication(
@@ -451,6 +470,22 @@ private fun ContenuMedia(
         }
     }
 }
+
+internal data class HomePullRefreshColors(
+    val container: Color,
+    val indicator: Color,
+)
+
+internal fun homePullRefreshColors(): HomePullRefreshColors = HomePullRefreshColors(
+    container = Color.White,
+    indicator = Color(0xFF0F172A),
+)
+
+internal fun isHomeTabReselect(
+    selectedId: String,
+    clickedId: String,
+    onTabRoot: Boolean,
+): Boolean = selectedId == "Home" && clickedId == "Home" && onTabRoot
 
 @Composable
 @Preview(showBackground = true)
