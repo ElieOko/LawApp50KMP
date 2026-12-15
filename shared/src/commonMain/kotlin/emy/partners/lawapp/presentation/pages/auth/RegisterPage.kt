@@ -41,7 +41,6 @@ fun RegisterPage(
     onBack: () -> Unit = {},
     onLoginClick: () -> Unit = {},
     onGoogleClick: () -> Unit = {},
-    onOpenPrivacyPolicy: () -> Unit = {},
     onRegisterSuccess: (email: String) -> Unit = {},
 ) {
     RegisterBuild(
@@ -49,7 +48,6 @@ fun RegisterPage(
         onBack = onBack,
         onLoginClick = onLoginClick,
         onGoogleClick = onGoogleClick,
-        onOpenPrivacyPolicy = onOpenPrivacyPolicy,
         onRegisterSuccess = onRegisterSuccess,
     )
 }
@@ -60,10 +58,10 @@ fun RegisterBuild(
     onBack: () -> Unit = {},
     onLoginClick: () -> Unit = {},
     onGoogleClick: () -> Unit = {},
-    onOpenPrivacyPolicy: () -> Unit = {},
     onRegisterSuccess: (email: String) -> Unit = {},
 ) {
     var currentStep by remember { mutableIntStateOf(0) }
+    var showPrivacyPolicy by remember { mutableStateOf(false) }
     var nom by remember { mutableStateOf("") }
     var prenom by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
@@ -110,6 +108,17 @@ fun RegisterBuild(
         AuthRepository.getSelectableAccounts().onSuccess { accounts ->
             selectableAccounts = accounts.filter { it.isClaimableServiceAccount }
         }
+    }
+
+    if (showPrivacyPolicy) {
+        PrivacyPolicyPage(
+            modifier = modifier,
+            onBack = {
+                showPrivacyPolicy = false
+                currentStep = RegisterForm.stepAfterClosingPrivacy(currentStep)
+            },
+        )
+        return
     }
 
     if (showGoogle) {
@@ -236,7 +245,7 @@ fun RegisterBuild(
                     AuthPrivacyConsentRow(
                         checked = securityAccepted,
                         onCheckedChange = { securityAccepted = it },
-                        onSeeMore = onOpenPrivacyPolicy,
+                        onSeeMore = { showPrivacyPolicy = true },
                     )
                     AuthErrorText(accountErrors.privacy)
                 }

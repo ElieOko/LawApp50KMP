@@ -75,7 +75,6 @@ fun AuthEntry(
             onBack = { state = state.copy(destination = AuthDestination.Login) },
             onLoginClick = { state = state.copy(destination = AuthDestination.Login) },
             onGoogleClick = onAuthenticated,
-            onOpenPrivacyPolicy = { state = state.copy(destination = AuthDestination.Privacy) },
             onRegisterSuccess = { email ->
                 state = state.copy(
                     destination = AuthDestination.Otp,

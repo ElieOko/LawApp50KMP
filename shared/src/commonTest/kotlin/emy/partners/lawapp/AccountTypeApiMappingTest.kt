@@ -131,6 +131,14 @@ class AccountTypeApiMappingTest {
     }
 
     @Test
+    fun closingPrivacyPolicyKeepsTheAccountStep() {
+        val accountStep = RegisterForm.stepLabels.lastIndex
+        assertEquals("Compte", RegisterForm.stepLabels[accountStep])
+        assertEquals(accountStep, RegisterForm.stepAfterClosingPrivacy(accountStep))
+        assertEquals(0, RegisterForm.stepAfterClosingPrivacy(0))
+    }
+
+    @Test
     fun registerShowsFieldErrorsInsteadOfBlockingOnEmptyCity() {
         val errors = RegisterForm.identityErrors(
             lastName = "",
