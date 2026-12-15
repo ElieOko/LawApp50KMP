@@ -145,8 +145,8 @@
     <string name="profile_video_background_off">Pause dès que vous quittez l’application</string>
     <string name="profile_security">Confidentialité</string>
     <string name="profile_account_type">Type de compte</string>
-    <string name="profile_account_type_hint">Choisissez Étudiant ou Enseignant. Ce choix est définitif.</string>
-    <string name="profile_account_type_confirm">Ce choix est définitif.</string>
+    <string name="profile_account_type_hint">Choisissez un ou plusieurs types : Étudiant, Enseignant, Professionnel.</string>
+    <string name="profile_account_type_confirm">Vous pouvez associer plusieurs types de compte.</string>
     <string name="profile_logout_title">Se déconnecter</string>
     <string name="profile_logout_message">Voulez-vous vraiment vous déconnecter ?</string>
     <string name="profile_delete_title">Supprimer le compte</string>
@@ -183,8 +183,8 @@
     <string name="profile_school">Établissement</string>
     <string name="profile_student_id">Matricule (optionnel)</string>
     <string name="profile_gender">Genre</string>
-    <string name="profile_gender_male">Masculin</string>
-    <string name="profile_gender_female">Féminin</string>
+    <string name="profile_gender_male">M</string>
+    <string name="profile_gender_female">F</string>
     <string name="profile_save_student">Enregistrer mon profil étudiant</string>
     <string name="profile_promotion_required_title">Promotion requise</string>
     <string name="profile_promotion_required_message">Sélectionnez une promotion avant d’enregistrer.</string>

@@ -147,8 +147,6 @@ fun ExploreBuild(
             typeOk && queryOk
         }
     }
-    val featuredDocuments = visibleDocuments.take(6)
-
     suspend fun reloadLibrary(force: Boolean) {
         DocumentRepository.loadTypes(force)
         DocumentRepository.loadDocuments(force)
@@ -250,14 +248,6 @@ fun ExploreBuild(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            if (featuredDocuments.isNotEmpty()) {
-                Spacer(Modifier.height(AppDimens.Space12))
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(AppDimens.Space12)) {
-                    items(featuredDocuments, key = { "doc-feat-${it.id}" }) { document ->
-                        LibraryDocumentCard(document = document, onClick = { onDocumentClick(document) })
-                    }
-                }
-            }
             if (exploreContents.isNotEmpty()) {
                 Spacer(Modifier.height(AppDimens.Space16))
                 Text(
@@ -277,9 +267,23 @@ fun ExploreBuild(
             }
             if (visibleDocuments.isNotEmpty()) {
                 Spacer(Modifier.height(AppDimens.Space16))
-                visibleDocuments.forEach { document ->
-                    LibraryDocumentRow(document = document, onClick = { onDocumentClick(document) })
-                    Spacer(Modifier.height(AppDimens.Space8))
+                visibleDocuments.chunked(2).forEach { pair ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(AppDimens.Space12),
+                    ) {
+                        pair.forEach { document ->
+                            LibraryDocumentCard(
+                                document = document,
+                                onClick = { onDocumentClick(document) },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        if (pair.size == 1) {
+                            Spacer(Modifier.weight(1f))
+                        }
+                    }
+                    Spacer(Modifier.height(AppDimens.Space12))
                 }
             } else if (loggedIn && libraryError == null) {
                 Spacer(Modifier.height(AppDimens.Space12))
@@ -430,77 +434,48 @@ private fun ExploreListRow(blog: Blog, onClick: () -> Unit) {
 }
 
 @Composable
-private fun LibraryDocumentCard(document: LibraryDocument, onClick: () -> Unit) {
+private fun LibraryDocumentCard(
+    document: LibraryDocument,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     AppCard(
         onClick = onClick,
-        modifier = Modifier.width(AppDimens.DropzoneHeight + AppDimens.Space32),
+        modifier = modifier.height(AppDimens.LibraryCardHeight),
         contentPadding = PaddingValues(0.dp),
+        contentFillsHeight = true,
     ) {
         DocumentCover(
             url = document.backgroundUrl,
             title = document.title,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(AppDimens.MediaPreviewHeight / 2 + AppDimens.Space16),
+                .height(AppDimens.LibraryCardCoverHeight),
         )
-        Column(Modifier.padding(AppDimens.Space12)) {
+        Column(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .padding(AppDimens.Space12),
+        ) {
             StatusBadge(text = document.typeTitle, tone = StatusBadgeTone.Info)
             Spacer(Modifier.height(AppDimens.Space8))
             Text(
                 text = document.title,
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurface,
+                minLines = 2,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (document.view) {
-                Spacer(Modifier.height(AppDimens.Space4))
-                Text(
-                    text = documentPriceLabel(document),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun LibraryDocumentRow(document: LibraryDocument, onClick: () -> Unit) {
-    AppCard(onClick = onClick) {
-        Row(horizontalArrangement = Arrangement.spacedBy(AppDimens.Space12)) {
-            DocumentCover(
-                url = document.backgroundUrl,
-                title = document.title,
-                modifier = Modifier
-                    .size(AppDimens.AvatarSize)
-                    .clip(RoundedCornerShape(AppDimens.Radius12)),
+            Spacer(Modifier.weight(1f))
+            Text(
+                text = if (document.view) documentPriceLabel(document) else "\u00A0",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
-            Column(Modifier.weight(1f)) {
-                Text(
-                    document.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.height(AppDimens.Space4))
-                Text(
-                    document.description.ifBlank { document.typeTitle },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (document.view) {
-                    Spacer(Modifier.height(AppDimens.Space4))
-                    Text(
-                        documentPriceLabel(document),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
-            }
         }
     }
 }

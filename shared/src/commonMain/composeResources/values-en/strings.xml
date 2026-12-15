@@ -145,8 +145,8 @@
     <string name="profile_video_background_off">Pause when you leave the app</string>
     <string name="profile_security">Privacy</string>
     <string name="profile_account_type">Account type</string>
-    <string name="profile_account_type_hint">Choose Student or Teacher. This choice is final.</string>
-    <string name="profile_account_type_confirm">This choice is final.</string>
+    <string name="profile_account_type_hint">Choose one or more types: Student, Teacher, Professional.</string>
+    <string name="profile_account_type_confirm">You can associate several account types.</string>
     <string name="profile_logout_title">Sign out</string>
     <string name="profile_logout_message">Do you really want to sign out?</string>
     <string name="profile_delete_title">Delete account</string>
@@ -183,8 +183,8 @@
     <string name="profile_school">School</string>
     <string name="profile_student_id">Student ID (optional)</string>
     <string name="profile_gender">Gender</string>
-    <string name="profile_gender_male">Male</string>
-    <string name="profile_gender_female">Female</string>
+    <string name="profile_gender_male">M</string>
+    <string name="profile_gender_female">F</string>
     <string name="profile_save_student">Save my student profile</string>
     <string name="profile_promotion_required_title">Class required</string>
     <string name="profile_promotion_required_message">Select a class before saving.</string>

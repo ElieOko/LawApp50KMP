@@ -139,8 +139,6 @@ import lawapp.shared.generated.resources.profile_refresh_failed
 import lawapp.shared.generated.resources.profile_refresh_title
 import lawapp.shared.generated.resources.profile_required_message
 import lawapp.shared.generated.resources.profile_required_title
-import lawapp.shared.generated.resources.profile_role_student
-import lawapp.shared.generated.resources.profile_role_teacher
 import lawapp.shared.generated.resources.profile_save_student
 import lawapp.shared.generated.resources.profile_save_teacher
 import lawapp.shared.generated.resources.profile_saving
@@ -205,8 +203,8 @@ fun ProfilBuild(
     var selectableAccounts by remember(profile?.userId) {
         mutableStateOf(AuthRepository.cachedSelectableAccounts().filter { it.isClaimableServiceAccount })
     }
-    var selectedAccountName by remember(profile?.userId) {
-        mutableStateOf(selectableAccounts.firstOrNull()?.displayLabel.orEmpty())
+    var selectedAccountIds by remember(profile?.userId) {
+        mutableStateOf(emptySet<Long>())
     }
     var loadingAccounts by remember(profile?.userId) {
         mutableStateOf(profile?.hasAccountType != true && selectableAccounts.isEmpty())
@@ -340,16 +338,10 @@ fun ProfilBuild(
         val cached = AuthRepository.cachedSelectableAccounts().filter { it.isClaimableServiceAccount }
         if (cached.isNotEmpty()) {
             selectableAccounts = cached
-            if (selectedAccountName.isBlank()) {
-                selectedAccountName = cached.first().displayLabel
-            }
         }
         loadingAccounts = selectableAccounts.isEmpty()
         AuthRepository.getSelectableAccounts().onSuccess { accounts ->
             selectableAccounts = accounts.filter { it.isClaimableServiceAccount }
-            if (selectedAccountName.isBlank()) {
-                selectedAccountName = selectableAccounts.firstOrNull()?.displayLabel.orEmpty()
-            }
         }
         loadingAccounts = false
     }
@@ -434,7 +426,7 @@ fun ProfilBuild(
                 AuthRepository.clearSession()
                 currentSession = null
                 selectableAccounts = emptyList()
-                selectedAccountName = ""
+                selectedAccountIds = emptySet()
                 academicPath = null
                 subscriptionPremium = null
                 promotions = emptyList()
@@ -460,7 +452,7 @@ fun ProfilBuild(
                         .onSuccess {
                             currentSession = null
                             selectableAccounts = emptyList()
-                            selectedAccountName = ""
+                            selectedAccountIds = emptySet()
                             academicPath = null
                             subscriptionPremium = null
                             promotions = emptyList()
@@ -487,12 +479,11 @@ fun ProfilBuild(
             confirmLabel = stringResource(Res.string.action_confirm),
             onConfirm = {
                 confirmAccountType = false
-                val account = selectableAccounts.firstOrNull {
-                    it.displayLabel.equals(selectedAccountName, ignoreCase = true)
-                } ?: return@AppConfirmDialog
+                val accounts = selectableAccounts.filter { it.id in selectedAccountIds }
+                if (accounts.isEmpty()) return@AppConfirmDialog
                 isSaving = true
                 scope.launch {
-                    val result = AuthRepository.selectAccountType(account)
+                    val result = AuthRepository.selectAccountTypes(accounts)
                     isSaving = false
                     result.onSuccess { updated ->
                         currentSession = updated
@@ -500,7 +491,8 @@ fun ProfilBuild(
                             title = getString(Res.string.profile_completed_title),
                             message = getString(
                                 Res.string.profile_account_saved,
-                                updated.profile?.accountTypeLabel ?: account.displayLabel,
+                                updated.profile?.accountTypeLabel
+                                    ?: accounts.joinToString(" · ") { it.displayLabel },
                             ),
                         )
                     }.onFailure { error ->
@@ -547,11 +539,7 @@ fun ProfilBuild(
         }
     }
 
-    val roleLabel = when {
-        profile?.isStudent == true -> stringResource(Res.string.profile_role_student)
-        profile?.isTeacher == true -> stringResource(Res.string.profile_role_teacher)
-        else -> profile?.accountTypeLabel?.takeIf { it.isNotBlank() && it != "—" }
-    }
+    val roleLabel = profile?.accountTypeLabel?.takeIf { it.isNotBlank() && it != "—" }
     val planLabel = if (subscriptionPremium == true || profile?.premium == true) {
         stringResource(Res.string.profile_plan_premium)
     } else {
@@ -731,13 +719,24 @@ fun ProfilBuild(
                             AuthChoiceChips(
                                 label = stringResource(Res.string.profile_account_type),
                                 options = selectableAccounts.map { it.displayLabel },
-                                selected = selectedAccountName.ifBlank { selectableAccounts.first().displayLabel },
-                                onSelected = { selectedAccountName = it },
+                                selected = selectableAccounts.filter { it.id in selectedAccountIds }
+                                    .map { it.displayLabel }
+                                    .toSet(),
+                                onToggle = { label ->
+                                    val account = selectableAccounts.firstOrNull {
+                                        it.displayLabel.equals(label, ignoreCase = true)
+                                    } ?: return@AuthChoiceChips
+                                    selectedAccountIds = if (account.id in selectedAccountIds) {
+                                        selectedAccountIds - account.id
+                                    } else {
+                                        selectedAccountIds + account.id
+                                    }
+                                },
                             )
                             Spacer(Modifier.height(AppDimens.Space12))
                             PrimaryButton(
                                 text = stringResource(Res.string.action_confirm_account_type),
-                                enabled = !isSaving && selectedAccountName.isNotBlank(),
+                                enabled = !isSaving && selectedAccountIds.isNotEmpty(),
                                 onClick = { confirmAccountType = true },
                             )
                         }
@@ -820,13 +819,8 @@ fun ProfilBuild(
                                         promotionId = promotion.id,
                                         etablissementId = school?.id,
                                         matricule = matricule,
-                                        gender = when {
-                                            studentGender.equals(genderMale, ignoreCase = true) ||
-                                                studentGender.equals("M", ignoreCase = true) -> "M"
-                                            studentGender.equals(genderFemale, ignoreCase = true) ||
-                                                studentGender.equals("F", ignoreCase = true) -> "F"
-                                            else -> studentGender.take(1).uppercase()
-                                        },
+                                        gender = emy.partners.lawapp.data.remote.normalizeAccountGender(studentGender)
+                                            ?: "M",
                                     )
                                     isSaving = false
                                     result.onSuccess {
@@ -928,7 +922,8 @@ fun ProfilBuild(
                                         typeTeacherId = type.id,
                                         departement = teacherDepartement,
                                         justificatif = teacherJustificatif,
-                                        gender = teacherGender,
+                                        gender = emy.partners.lawapp.data.remote.normalizeAccountGender(teacherGender)
+                                            ?: "M",
                                         etablissementId = school?.id,
                                     )
                                     isSaving = false

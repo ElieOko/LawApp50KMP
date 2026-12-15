@@ -2,9 +2,12 @@ package emy.partners.lawapp
 
 import emy.partners.lawapp.data.remote.ApiConfig
 import emy.partners.lawapp.data.remote.AppJson
+import emy.partners.lawapp.data.remote.auth.AuthUserProfile
 import emy.partners.lawapp.data.remote.auth.SelectAccountRequest
 import emy.partners.lawapp.data.remote.auth.SelectableAccountDto
 import emy.partners.lawapp.data.remote.auth.parseSelectableAccounts
+import emy.partners.lawapp.data.remote.normalizeAccountGender
+import emy.partners.lawapp.presentation.pages.auth.RegisterForm
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -93,5 +96,37 @@ class AccountTypeApiMappingTest {
         assertFalse(admin.isClaimableServiceAccount)
         assertTrue(student.isClaimableServiceAccount)
         assertEquals("Etudiant", student.displayLabel)
+    }
+
+    @Test
+    fun multipleAccountTypesAreJoinedAndDetected() {
+        val profile = AuthUserProfile(accountName = "student,professional")
+        assertTrue(profile.isStudent)
+        assertTrue(profile.isProfessional)
+        assertFalse(profile.isTeacher)
+        assertEquals("Etudiant · Professionnel", profile.accountTypeLabel)
+    }
+
+    @Test
+    fun genderKeepsOnlyMandF() {
+        assertEquals("M", normalizeAccountGender("Masculin"))
+        assertEquals("F", normalizeAccountGender("f"))
+        assertEquals(null, normalizeAccountGender("X"))
+        assertEquals(null, normalizeAccountGender("non-binaire"))
+        assertEquals(listOf("M", "F"), RegisterForm.genders)
+    }
+
+    @Test
+    fun registerFormGroupsFieldsIntoSteps() {
+        assertEquals(listOf("Infos", "Sécurité", "Compte"), RegisterForm.stepLabels)
+        assertFalse(RegisterForm.canContinueIdentity("", "Ada", "a@b.c", "Kinshasa"))
+        assertTrue(RegisterForm.canContinueIdentity("Okito", "Ada", "a@b.c", "Kinshasa"))
+        assertTrue(RegisterForm.canContinueSecurity("secret1", "secret1", "M"))
+        assertFalse(RegisterForm.canContinueSecurity("secret1", "secret2", "M"))
+        assertTrue(RegisterForm.canContinueAccount(setOf(2L, 7L), securityAccepted = true))
+        assertFalse(RegisterForm.canContinueAccount(setOf(2L), securityAccepted = false))
+        assertEquals(setOf(2L, 7L), RegisterForm.toggleSelection(setOf(2L), 7L))
+        assertEquals(setOf(2L), RegisterForm.toggleSelection(setOf(2L, 7L), 7L))
+        assertTrue(RegisterForm.fallbackAccountLabels.contains("Professionnel"))
     }
 }

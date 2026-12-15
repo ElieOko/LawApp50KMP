@@ -8,8 +8,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -211,11 +214,12 @@ internal fun AuthPrimaryButton(
     text: String,
     onClick: () -> Unit = {},
     enabled: Boolean = true,
+    modifier: Modifier = Modifier,
 ) {
     Button(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .height(52.dp),
         shape = ButtonShape,
@@ -226,6 +230,30 @@ internal fun AuthPrimaryButton(
             disabledContentColor = Color.White.copy(alpha = 0.9f),
         ),
         elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp)
+    ) {
+        Text(text = text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+internal fun AuthSecondaryButton(
+    text: String,
+    onClick: () -> Unit = {},
+    enabled: Boolean = true,
+    modifier: Modifier = Modifier,
+) {
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier
+            .fillMaxWidth()
+            .height(52.dp),
+        shape = ButtonShape,
+        border = BorderStroke(1.dp, AuthColors.Border),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = Color.White,
+            contentColor = AuthColors.TextPrimary,
+        ),
     ) {
         Text(text = text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
     }
@@ -420,6 +448,24 @@ internal fun AuthChoiceChips(
     selected: String,
     onSelected: (String) -> Unit,
 ) {
+    AuthChoiceChips(
+        label = label,
+        options = options,
+        selected = setOf(selected),
+        onToggle = onSelected,
+        multiSelect = false,
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun AuthChoiceChips(
+    label: String,
+    options: List<String>,
+    selected: Set<String>,
+    onToggle: (String) -> Unit,
+    multiSelect: Boolean = true,
+) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
             text = label,
@@ -427,38 +473,70 @@ internal fun AuthChoiceChips(
             fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold
         )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            options.forEach { option ->
-                val isSelected = option == selected
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(44.dp)
-                        .clip(ChipShape)
-                        .background(
-                            if (isSelected) AuthColors.AccentBright.copy(alpha = 0.12f)
-                            else Color.White
-                        )
-                        .border(
-                            width = 1.dp,
-                            color = if (isSelected) AuthColors.AccentBright else AuthColors.Border,
-                            shape = ChipShape
-                        )
-                        .clickable { onSelected(option) },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = option,
-                        color = if (isSelected) AuthColors.AccentBright else AuthColors.TextSecondary,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold
+        if (multiSelect) {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                options.forEach { option ->
+                    AuthChoiceChip(
+                        option = option,
+                        selected = selected.any { it.equals(option, ignoreCase = true) },
+                        onClick = { onToggle(option) },
+                        modifier = Modifier.defaultMinSize(minWidth = 96.dp),
+                    )
+                }
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                options.forEach { option ->
+                    val isSelected = selected.any { it.equals(option, ignoreCase = true) }
+                    AuthChoiceChip(
+                        option = option,
+                        selected = isSelected,
+                        onClick = { if (!isSelected) onToggle(option) },
+                        modifier = Modifier.weight(1f),
                     )
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun AuthChoiceChip(
+    option: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .height(44.dp)
+            .clip(ChipShape)
+            .background(
+                if (selected) AuthColors.AccentBright.copy(alpha = 0.12f)
+                else Color.White
+            )
+            .border(
+                width = 1.dp,
+                color = if (selected) AuthColors.AccentBright else AuthColors.Border,
+                shape = ChipShape
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = option,
+            color = if (selected) AuthColors.AccentBright else AuthColors.TextSecondary,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold
+        )
     }
 }
 

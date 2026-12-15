@@ -130,25 +130,34 @@ data class AuthUserProfile(
         ).joinToString(" ").ifBlank { displayName }
 
     val hasAccountType: Boolean
-        get() = accountId != null || !accountName.isNullOrBlank()
+        get() = accountId != null || accountNameTokens().isNotEmpty()
 
     val accountTypeLabel: String
-        get() = when (accountName?.lowercase()) {
-            "student", "etudiant", "étudiant" -> "Etudiant"
-            "teacher", "enseignant" -> "Enseignant"
-            "professional", "professionnel" -> "Professionnel"
-            "defined" -> "Defini"
-            else -> accountName?.replaceFirstChar { it.uppercase() } ?: "—"
+        get() {
+            val labels = accountNameTokens().map { token -> formatAccountTypeToken(token) }
+            return labels.joinToString(" · ").ifBlank { "—" }
         }
 
     val isStudent: Boolean
-        get() = accountName.equals("student", ignoreCase = true) ||
-            accountName.equals("etudiant", ignoreCase = true) ||
-            accountName.equals("étudiant", ignoreCase = true)
+        get() = accountNameTokens().any { token ->
+            token.equals("student", ignoreCase = true) ||
+                token.equals("etudiant", ignoreCase = true) ||
+                token.equals("étudiant", ignoreCase = true)
+        }
 
     val isTeacher: Boolean
-        get() = accountName.equals("teacher", ignoreCase = true) ||
-            accountName.equals("enseignant", ignoreCase = true)
+        get() = accountNameTokens().any { token ->
+            token.equals("teacher", ignoreCase = true) ||
+                token.equals("enseignant", ignoreCase = true)
+        }
+
+    val isProfessional: Boolean
+        get() = accountNameTokens().any { token ->
+            token.equals("professional", ignoreCase = true) ||
+                token.equals("professionnel", ignoreCase = true)
+        }
+
+    fun accountNameTokens(): List<String> = accountNameTokens(accountName)
 
     val isPartner: Boolean
         get() = partner == true
@@ -188,6 +197,21 @@ data class SelectableAccountDto(
             else -> false
         }
 }
+
+internal fun accountNameTokens(raw: String?): List<String> =
+    raw.orEmpty()
+        .split(',', '|', ';')
+        .map { it.trim() }
+        .filter { it.isNotBlank() }
+
+internal fun formatAccountTypeToken(token: String): String =
+    when (token.lowercase()) {
+        "student", "etudiant", "étudiant" -> "Etudiant"
+        "teacher", "enseignant" -> "Enseignant"
+        "professional", "professionnel" -> "Professionnel"
+        "defined" -> "Defini"
+        else -> token.replaceFirstChar { it.uppercase() }
+    }
 
 internal fun parseSelectableAccounts(
     bodyText: String,
