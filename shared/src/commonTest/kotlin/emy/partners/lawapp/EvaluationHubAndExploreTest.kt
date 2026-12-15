@@ -19,6 +19,7 @@ import emy.partners.lawapp.domain.models.classifyEvaluationHubBucket
 import emy.partners.lawapp.domain.models.defaultExploreTopics
 import emy.partners.lawapp.domain.models.filterExploreBlogs
 import emy.partners.lawapp.domain.models.isPlaceholderExploreStory
+import emy.partners.lawapp.presentation.pages.explore.ExploreCardLayout
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -111,6 +112,16 @@ class EvaluationHubAndExploreTest {
         assertEquals(0, catalog.featured.size)
         assertEquals(0, catalog.list.size)
         assertEquals(0, catalog.total)
+    }
+
+    @Test
+    fun exploreCardsStayCompactInsteadOfStretching() {
+        assertEquals(2, ExploreCardLayout.columns(360))
+        assertTrue(ExploreCardLayout.cardWidthDp(360) <= ExploreCardLayout.MaxWidthDp)
+        assertTrue(ExploreCardLayout.cardWidthDp(360) < 180)
+        assertTrue(ExploreCardLayout.columns(720) >= 3)
+        assertEquals(ExploreCardLayout.MaxWidthDp, ExploreCardLayout.cardWidthDp(900))
+        assertTrue(ExploreCardLayout.FeaturedWidthDp < 192)
     }
 
     @Test

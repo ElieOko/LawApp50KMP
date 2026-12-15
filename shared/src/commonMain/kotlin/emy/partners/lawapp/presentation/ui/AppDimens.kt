@@ -25,8 +25,10 @@ object AppDimens {
     val DashOff = 6.dp
     val DropzoneHeight = 160.dp
     val MediaPreviewHeight = 220.dp
-    val LibraryCardCoverHeight = 126.dp
-    val LibraryCardHeight = 268.dp
+    val LibraryCardCoverHeight = 96.dp
+    val LibraryCardHeight = 216.dp
+    val ExploreCardMaxWidth = 152.dp
+    val ExploreFeaturedCardWidth = 148.dp
     val BottomBarHeight = 56.dp
     val SkeletonLine = 12.dp
     val SkeletonCard = 96.dp

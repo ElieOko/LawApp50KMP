@@ -11,6 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -290,24 +291,10 @@ fun ExploreBuild(
                 LibraryLoadingGrid()
             } else if (visibleDocuments.isNotEmpty()) {
                 Spacer(Modifier.height(AppDimens.Space16))
-                visibleDocuments.chunked(2).forEach { pair ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(AppDimens.Space12),
-                    ) {
-                        pair.forEach { document ->
-                            LibraryDocumentCard(
-                                document = document,
-                                onClick = { onDocumentClick(document) },
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                        if (pair.size == 1) {
-                            Spacer(Modifier.weight(1f))
-                        }
-                    }
-                    Spacer(Modifier.height(AppDimens.Space12))
-                }
+                ExploreLibraryGrid(
+                    documents = visibleDocuments,
+                    onDocumentClick = onDocumentClick,
+                )
             } else if (loggedIn && libraryError == null) {
                 Spacer(Modifier.height(AppDimens.Space12))
                 EmptyState(
@@ -384,7 +371,7 @@ fun ExploreBuild(
 private fun ExploreStoryCard(blog: Blog, onClick: () -> Unit) {
     AppCard(
         onClick = onClick,
-        modifier = Modifier.width(AppDimens.DropzoneHeight + AppDimens.Space32),
+        modifier = Modifier.width(AppDimens.ExploreFeaturedCardWidth),
         contentPadding = PaddingValues(0.dp),
     ) {
         Image(
@@ -393,7 +380,7 @@ private fun ExploreStoryCard(blog: Blog, onClick: () -> Unit) {
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(AppDimens.MediaPreviewHeight / 2 + AppDimens.Space16),
+                .height(AppDimens.LibraryCardCoverHeight),
         )
         Column(Modifier.padding(AppDimens.Space12)) {
             StatusBadge(text = blog.type, tone = StatusBadgeTone.Info)
@@ -457,6 +444,36 @@ private fun ExploreListRow(blog: Blog, onClick: () -> Unit) {
 }
 
 @Composable
+private fun ExploreLibraryGrid(
+    documents: List<LibraryDocument>,
+    onDocumentClick: (LibraryDocument) -> Unit,
+) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val available = maxWidth.value.toInt()
+        val columns = ExploreCardLayout.columns(available)
+        val cardWidth = ExploreCardLayout.cardWidthDp(available, columns).dp
+        documents.chunked(columns).forEach { rowItems ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(
+                    AppDimens.Space12,
+                    Alignment.CenterHorizontally,
+                ),
+            ) {
+                rowItems.forEach { document ->
+                    LibraryDocumentCard(
+                        document = document,
+                        onClick = { onDocumentClick(document) },
+                        modifier = Modifier.width(cardWidth),
+                    )
+                }
+            }
+            Spacer(Modifier.height(AppDimens.Space12))
+        }
+    }
+}
+
+@Composable
 private fun LibraryLoadingGrid() {
     val pulse = rememberInfiniteTransition(label = "library-loading")
     val alpha by pulse.animateFloat(
@@ -478,23 +495,31 @@ private fun LibraryLoadingGrid() {
             color = MaterialTheme.colorScheme.primary,
         )
         Spacer(Modifier.height(AppDimens.Space12))
-        repeat(2) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(AppDimens.Space12),
-            ) {
-                repeat(2) {
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(AppDimens.LibraryCardHeight)
-                            .clip(RoundedCornerShape(AppDimens.Radius16))
-                            .alpha(alpha)
-                            .background(MaterialTheme.colorScheme.surfaceVariant),
-                    )
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val available = maxWidth.value.toInt()
+            val columns = ExploreCardLayout.columns(available)
+            val cardWidth = ExploreCardLayout.cardWidthDp(available, columns).dp
+            repeat(2) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(
+                        AppDimens.Space12,
+                        Alignment.CenterHorizontally,
+                    ),
+                ) {
+                    repeat(columns) {
+                        Box(
+                            modifier = Modifier
+                                .width(cardWidth)
+                                .height(AppDimens.LibraryCardHeight)
+                                .clip(RoundedCornerShape(AppDimens.Radius16))
+                                .alpha(alpha)
+                                .background(MaterialTheme.colorScheme.surfaceVariant),
+                        )
+                    }
                 }
+                Spacer(Modifier.height(AppDimens.Space12))
             }
-            Spacer(Modifier.height(AppDimens.Space12))
         }
     }
 }
@@ -589,7 +614,7 @@ private fun documentPriceLabel(document: LibraryDocument): String {
 
 @Composable
 private fun UserExploreCard(content: UserGeneratedContent) {
-    AppCard(modifier = Modifier.width(AppDimens.DropzoneHeight + AppDimens.Space32)) {
+    AppCard(modifier = Modifier.width(AppDimens.ExploreFeaturedCardWidth)) {
         StatusBadge(text = stringResource(Res.string.explore_new), tone = StatusBadgeTone.Info)
         Spacer(Modifier.height(AppDimens.Space8))
         Text(
