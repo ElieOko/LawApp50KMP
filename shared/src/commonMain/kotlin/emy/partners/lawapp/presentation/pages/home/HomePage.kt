@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -44,8 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
-import coil3.request.ImageRequest
-import coil3.request.crossfade
+import coil3.imageLoader
 import emy.partners.lawapp.data.remote.auth.AuthRepository
 import emy.partners.lawapp.data.remote.contenu.ContenuFeedItem
 import emy.partners.lawapp.data.remote.contenu.ContenuRepository
@@ -58,6 +58,7 @@ import emy.partners.lawapp.presentation.components.basics.FeedVideoPlayer
 import emy.partners.lawapp.presentation.pages.auth.LocalAuthActions
 import emy.partners.lawapp.presentation.components.basics.ContentPublication
 import emy.partners.lawapp.presentation.components.basics.IconColumnPub
+import emy.partners.lawapp.presentation.media.feedMediaImageRequest
 import emy.partners.lawapp.presentation.share.sharePublishedContent
 import io.github.fletchmckee.liquid.liquefiable
 import io.github.fletchmckee.liquid.rememberLiquidState
@@ -172,7 +173,10 @@ fun HomeBuild(
                     errorMessage = null
                     val nextFeed = buildDisplayFeed(it, localLikeOverrides)
                     if (nextFeed.isNotEmpty()) {
-                        pagerState.scrollToPage(ContenuRepository.indexOfLastViewed(nextFeed))
+                        nextFeed.firstOrNull()?.let { first ->
+                            ContenuRepository.rememberLastViewedContenuId(first.id)
+                        }
+                        pagerState.scrollToPage(homeRefreshTargetPage())
                     }
                 }
                 .onFailure {
@@ -186,6 +190,15 @@ fun HomeBuild(
 
     LaunchedEffect(homeRefreshTick) {
         if (homeRefreshTick > 0) refreshFeed()
+    }
+
+    val imageContext = LocalPlatformContext.current
+    LaunchedEffect(pagerState.currentPage, displayFeed) {
+        adjacentFeedIndexes(pagerState.currentPage, displayFeed.size).forEach { index ->
+            val item = displayFeed.getOrNull(index) ?: return@forEach
+            if (!item.hasMediaFile || item.isVideo) return@forEach
+            imageContext.imageLoader.enqueue(feedMediaImageRequest(imageContext, item.fileContent))
+        }
     }
 
     val pullColors = homePullRefreshColors()
@@ -226,7 +239,10 @@ fun HomeBuild(
                     horizontalAlignment = Alignment.End,
                     verticalArrangement = Arrangement.Bottom
                 ) {
-                    VerticalPager(state = pagerState) { pageIndex ->
+                    VerticalPager(
+                        state = pagerState,
+                        beyondViewportPageCount = homeFeedBeyondViewportPageCount(),
+                    ) { pageIndex ->
                         val item = displayFeed[pageIndex]
                         var showComments by remember(item.id) { mutableStateOf(false) }
                         val isRemote = feed.any { it.id == item.id }
@@ -238,66 +254,66 @@ fun HomeBuild(
                                 isActivePage = isActive && pagerState.currentPage == pageIndex,
                                 onMediaClick = { showComments = false },
                                 liquidModifier = Modifier.fillMaxSize().liquefiable(liquidState),
-                            )
-
-                            Row(
-                                modifier = Modifier
-                                    .align(Alignment.BottomStart)
-                                    .fillMaxWidth()
-                                    .padding(bottom = 14.dp)
-                                    .background(
-                                        Brush.verticalGradient(
-                                            listOf(
-                                                Color.Transparent,
-                                                Color.Black.copy(alpha = 0.58f),
+                                overlay = {
+                                    Row(
+                                        modifier = Modifier
+                                            .align(Alignment.BottomStart)
+                                            .fillMaxWidth()
+                                            .background(
+                                                Brush.verticalGradient(
+                                                    listOf(
+                                                        Color.Transparent,
+                                                        Color.Black.copy(alpha = 0.58f),
+                                                    )
+                                                )
                                             )
+                                            .padding(start = 10.dp, end = 4.dp, top = 28.dp, bottom = 8.dp),
+                                        verticalAlignment = Alignment.Bottom,
+                                    ) {
+                                        ContentPublication(
+                                            username = item.authorName,
+                                            member = item.authorUsername,
+                                            title = item.title.takeIf { it.isNotBlank() && it != "Sans titre" }.orEmpty(),
+                                            description = item.description,
+                                            expanded = captionExpanded,
+                                            onToggleExpand = { captionExpanded = !captionExpanded },
+                                            modifier = Modifier.weight(1f),
                                         )
-                                    )
-                                    .padding(start = 10.dp, end = 4.dp, top = 28.dp, bottom = 8.dp),
-                                verticalAlignment = Alignment.Bottom,
-                            ) {
-                                ContentPublication(
-                                    username = item.authorName,
-                                    member = item.authorUsername,
-                                    title = item.title.takeIf { it.isNotBlank() && it != "Sans titre" }.orEmpty(),
-                                    description = item.description,
-                                    expanded = captionExpanded,
-                                    onToggleExpand = { captionExpanded = !captionExpanded },
-                                    modifier = Modifier.weight(1f),
-                                )
-                                if (item.interactive) {
-                                    IconColumnPub(
-                                        extra = ExtraContent(
-                                            like = item.likeCount,
-                                            comment = item.commentCount,
-                                        ),
-                                        liked = item.likedByMe,
-                                        onLikeClick = {
-                                            if (!isLoggedIn) {
-                                                authActions.openLogin()
-                                            } else {
-                                                scope.launch {
-                                                    if (isRemote) {
-                                                        ContenuRepository.toggleLike(item.id)
-                                                            .onSuccess { updated -> feed = updated }
+                                        if (item.interactive) {
+                                            IconColumnPub(
+                                                extra = ExtraContent(
+                                                    like = item.likeCount,
+                                                    comment = item.commentCount,
+                                                ),
+                                                liked = item.likedByMe,
+                                                onLikeClick = {
+                                                    if (!isLoggedIn) {
+                                                        authActions.openLogin()
                                                     } else {
-                                                        localLikeOverrides = toggleLocalLike(localLikeOverrides, item)
+                                                        scope.launch {
+                                                            if (isRemote) {
+                                                                ContenuRepository.toggleLike(item.id)
+                                                                    .onSuccess { updated -> feed = updated }
+                                                            } else {
+                                                                localLikeOverrides = toggleLocalLike(localLikeOverrides, item)
+                                                            }
+                                                        }
                                                     }
-                                                }
-                                            }
-                                        },
-                                        eventComment = { showComments = true },
-                                        onShareClick = {
-                                            sharePublishedContent(
-                                                title = item.title,
-                                                description = item.description,
-                                                mediaUrl = item.fileContent,
-                                                shareImage = !item.isVideo && item.hasMediaFile,
+                                                },
+                                                eventComment = { showComments = true },
+                                                onShareClick = {
+                                                    sharePublishedContent(
+                                                        title = item.title,
+                                                        description = item.description,
+                                                        mediaUrl = item.fileContent,
+                                                        shareImage = !item.isVideo && item.hasMediaFile,
+                                                    )
+                                                },
                                             )
-                                        },
-                                    )
-                                }
-                            }
+                                        }
+                                    }
+                                },
+                            )
                         }
 
                         if (showComments) {
@@ -387,6 +403,7 @@ private fun ContenuMedia(
     isActivePage: Boolean,
     onMediaClick: () -> Unit,
     liquidModifier: Modifier,
+    overlay: @Composable BoxScope.() -> Unit = {},
 ) {
     when {
         item.isVideo && item.hasMediaFile -> {
@@ -395,21 +412,22 @@ private fun ContenuMedia(
                 isActive = isActivePage,
                 modifier = liquidModifier,
                 onTap = onMediaClick,
+                overlay = overlay,
             )
         }
         item.hasMediaFile -> {
-            AsyncImage(
-                model = ImageRequest.Builder(LocalPlatformContext.current)
-                    .data(item.fileContent)
-                    .crossfade(true)
-                    .build(),
-                contentDescription = item.title,
-                contentScale = ContentScale.Crop,
-                colorFilter = ColorFilter.colorMatrix(
-                    ColorMatrix().apply { setToSaturation(0.85f) }
-                ),
-                modifier = liquidModifier.clickable(onClick = onMediaClick),
-            )
+            Box(liquidModifier) {
+                AsyncImage(
+                    model = feedMediaImageRequest(LocalPlatformContext.current, item.fileContent),
+                    contentDescription = item.title,
+                    contentScale = ContentScale.Crop,
+                    colorFilter = ColorFilter.colorMatrix(
+                        ColorMatrix().apply { setToSaturation(0.85f) }
+                    ),
+                    modifier = Modifier.fillMaxSize().clickable(onClick = onMediaClick),
+                )
+                overlay()
+            }
         }
         else -> {
             Box(modifier = liquidModifier.clickable(onClick = onMediaClick)) {
@@ -466,10 +484,18 @@ private fun ContenuMedia(
                         textAlign = TextAlign.Center
                     )
                 }
+                overlay()
             }
         }
     }
 }
+
+internal fun homeRefreshTargetPage(): Int = 0
+
+internal fun homeFeedBeyondViewportPageCount(): Int = 1
+
+internal fun adjacentFeedIndexes(current: Int, size: Int): List<Int> =
+    listOf(current - 1, current, current + 1).filter { it in 0 until size }
 
 internal data class HomePullRefreshColors(
     val container: Color,

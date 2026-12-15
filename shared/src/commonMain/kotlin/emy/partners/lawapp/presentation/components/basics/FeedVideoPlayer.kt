@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -50,6 +51,7 @@ fun FeedVideoPlayer(
     isActive: Boolean,
     modifier: Modifier = Modifier,
     onTap: () -> Unit = {},
+    overlay: @Composable BoxScope.() -> Unit = {},
 ) {
     var userPaused by remember(url) { mutableStateOf(false) }
     var progress by remember(url) { mutableFloatStateOf(0f) }
@@ -81,7 +83,6 @@ fun FeedVideoPlayer(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(bottom = 12.dp)
                 .clickable {
                     if (isActive) userPaused = !userPaused
                     onTap()
@@ -104,6 +105,7 @@ fun FeedVideoPlayer(
                 )
             }
         }
+        overlay()
         if (isActive) {
             ThinVideoSeekBar(
                 progress = progress.coerceIn(0f, 1f),
@@ -116,8 +118,7 @@ fun FeedVideoPlayer(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp)
-                    .padding(bottom = 0.dp),
+                    .padding(horizontal = 8.dp),
             )
         }
     }
@@ -134,7 +135,7 @@ private fun ThinVideoSeekBar(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .height(16.dp)
+            .height(18.dp)
             .pointerInput(Unit) {
                 detectTapGestures { offset ->
                     val ratio = (offset.x / size.width.toFloat()).coerceIn(0f, 1f)
@@ -153,7 +154,7 @@ private fun ThinVideoSeekBar(
                     },
                 )
             },
-        contentAlignment = Alignment.CenterStart,
+        contentAlignment = Alignment.BottomStart,
     ) {
         Box(
             modifier = Modifier
