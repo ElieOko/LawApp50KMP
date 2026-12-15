@@ -1,6 +1,7 @@
 package emy.partners.lawapp
 
 import emy.partners.lawapp.data.local.AppUiSettings
+import emy.partners.lawapp.presentation.components.basics.commentRowShowsProfilePhoto
 import emy.partners.lawapp.presentation.components.basics.formatEngagementCount
 import emy.partners.lawapp.presentation.components.basics.resolveTopBarChrome
 import emy.partners.lawapp.presentation.components.basics.shouldPlayFeedVideo
@@ -104,5 +105,10 @@ class HomeFeedPresentationTest {
         assertEquals(listOf(0, 1, 2), adjacentFeedIndexes(current = 1, size = 3))
         assertEquals(listOf(1, 2, 3), adjacentFeedIndexes(current = 2, size = 4))
         assertEquals(emptyList(), adjacentFeedIndexes(current = 0, size = 0))
+    }
+
+    @Test
+    fun commentRowsDoNotShowProfilePhotos() {
+        assertFalse(commentRowShowsProfilePhoto())
     }
 }
