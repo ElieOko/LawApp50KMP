@@ -1,15 +1,14 @@
 package emy.partners.lawapp.presentation.components.basics
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -21,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -35,53 +35,56 @@ fun StepPager(
     modifier: Modifier = Modifier
 ) {
     val scheme = MaterialTheme.colorScheme
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        steps.forEachIndexed { index, label ->
-            val active = index == currentStep
-            val completed = index < currentStep
-            val nextCompleted = index < currentStep - 1
-
-            Column(
-                modifier = Modifier.weight(1f),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    StepItem(
-                        number = index + 1,
-                        active = active,
-                        completed = completed
+    val lastIndex = steps.lastIndex
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            steps.forEachIndexed { index, _ ->
+                val active = index == currentStep
+                val completed = index < currentStep
+                StepItem(
+                    number = index + 1,
+                    active = active,
+                    completed = completed,
+                )
+                if (index != lastIndex) {
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .padding(horizontal = 8.dp)
+                            .height(3.dp)
+                            .clip(RoundedCornerShape(50.dp))
+                            .background(
+                                if (index < currentStep) {
+                                    scheme.primary
+                                } else {
+                                    scheme.outlineVariant
+                                }
+                            )
                     )
-                    if (index != steps.lastIndex) {
-                        Box(
-                            Modifier
-                                .padding(horizontal = 6.dp)
-                                .width(30.dp)
-                                .height(3.dp)
-                                .clip(RoundedCornerShape(50.dp))
-                                .background(
-                                    if (completed || nextCompleted) {
-                                        scheme.primary.copy(alpha = 0.85f)
-                                    } else {
-                                        scheme.outlineVariant
-                                    }
-                                )
-                        )
-                    }
                 }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(modifier = Modifier.fillMaxWidth()) {
+            steps.forEachIndexed { index, label ->
+                val active = index == currentStep
+                val completed = index < currentStep
                 Text(
                     text = label,
                     color = if (active || completed) scheme.onBackground else scheme.onSurfaceVariant,
                     fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                     fontSize = 11.sp,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(top = 8.dp)
+                    textAlign = when (index) {
+                        0 -> TextAlign.Start
+                        lastIndex -> TextAlign.End
+                        else -> TextAlign.Center
+                    },
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
                 )
             }
         }
