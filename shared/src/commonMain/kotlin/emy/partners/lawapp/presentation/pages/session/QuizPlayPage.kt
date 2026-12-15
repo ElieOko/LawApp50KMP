@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import emy.partners.lawapp.data.remote.quiz.QuizPlayContent
 import emy.partners.lawapp.data.remote.quiz.QuizPlayLevel
 import emy.partners.lawapp.data.remote.quiz.QuizRepository
+import emy.partners.lawapp.data.remote.toUserMessage
 import emy.partners.lawapp.domain.models.QuizQuestion
 import emy.partners.lawapp.presentation.ui.AppDimens
 import emy.partners.lawapp.presentation.ui.LawAppPreview
@@ -101,7 +102,7 @@ fun QuizPlayPage(
                 errorMessage = null
             }
             .onFailure {
-                errorMessage = it.message ?: "Impossible d’ouvrir ce quiz"
+                errorMessage = it.toUserMessage("Impossible d’ouvrir ce quiz")
             }
         isLoading = false
     }
@@ -198,7 +199,7 @@ fun QuizPlayPage(
                                     completed = isLastLevel,
                                 ).onFailure {
                                     if (!isLastLevel) {
-                                        statusMessage = it.message
+                                        statusMessage = it.toUserMessage()
                                     }
                                 }
                                 if (isLastLevel) {

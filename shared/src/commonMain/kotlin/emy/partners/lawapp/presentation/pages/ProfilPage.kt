@@ -51,6 +51,7 @@ import emy.partners.lawapp.data.remote.auth.AuthSession
 import emy.partners.lawapp.data.remote.auth.AuthUserProfile
 import emy.partners.lawapp.data.remote.auth.SelectableAccountDto
 import emy.partners.lawapp.data.remote.auth.UserRequestChange
+import emy.partners.lawapp.data.remote.toUserMessage
 import emy.partners.lawapp.data.remote.student.NamedOption
 import emy.partners.lawapp.data.remote.payment.PaymentRepository
 import emy.partners.lawapp.data.remote.student.AcademicPathDto
@@ -312,7 +313,7 @@ fun ProfilBuild(
                     .onFailure { error ->
                         popup = ProfilePopup(
                             title = getString(Res.string.action_change_photo),
-                            message = error.message ?: getString(Res.string.profile_photo_failed),
+                            message = error.toUserMessage(getString(Res.string.profile_photo_failed)),
                         )
                     }
                 isSaving = false
@@ -485,7 +486,7 @@ fun ProfilBuild(
                         .onFailure { error ->
                             popup = ProfilePopup(
                                 title = getString(Res.string.profile_delete_title),
-                                message = error.message ?: getString(Res.string.profile_delete_failed),
+                                message = error.toUserMessage(getString(Res.string.profile_delete_failed)),
                             )
                         }
                     isSaving = false
@@ -521,7 +522,7 @@ fun ProfilBuild(
                         currentSession = AuthRepository.currentSession
                         popup = ProfilePopup(
                             title = getString(Res.string.profile_failed),
-                            message = error.message ?: getString(Res.string.profile_account_failed),
+                            message = error.toUserMessage(getString(Res.string.profile_account_failed)),
                         )
                     }
                 }
@@ -554,7 +555,7 @@ fun ProfilBuild(
                 .onFailure { error ->
                     popup = ProfilePopup(
                         title = getString(Res.string.profile_refresh_title),
-                        message = error.message ?: getString(Res.string.profile_refresh_failed),
+                        message = error.toUserMessage(getString(Res.string.profile_refresh_failed)),
                     )
                 }
             isRefreshing = false
@@ -733,7 +734,7 @@ fun ProfilBuild(
                                     }.onFailure { error ->
                                         popup = ProfilePopup(
                                             title = getString(Res.string.profile_failed),
-                                            message = error.message ?: getString(Res.string.profile_update_failed),
+                                            message = error.toUserMessage(getString(Res.string.profile_update_failed)),
                                         )
                                     }
                                 }
@@ -879,7 +880,7 @@ fun ProfilBuild(
                                     }.onFailure { error ->
                                         popup = ProfilePopup(
                                             title = getString(Res.string.profile_failed),
-                                            message = error.message ?: getString(Res.string.profile_student_failed),
+                                            message = error.toUserMessage(getString(Res.string.profile_student_failed)),
                                         )
                                     }
                                 }
@@ -982,7 +983,7 @@ fun ProfilBuild(
                                     }.onFailure { error ->
                                         popup = ProfilePopup(
                                             title = getString(Res.string.profile_failed),
-                                            message = error.message ?: getString(Res.string.profile_teacher_failed),
+                                            message = error.toUserMessage(getString(Res.string.profile_teacher_failed)),
                                         )
                                     }
                                 }

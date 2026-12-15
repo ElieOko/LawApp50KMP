@@ -36,6 +36,7 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import emy.partners.lawapp.data.remote.document.DocumentRepository
 import emy.partners.lawapp.data.remote.document.LibraryDocument
+import emy.partners.lawapp.data.remote.toUserMessage
 import emy.partners.lawapp.presentation.components.basics.PlatformPdfViewer
 import emy.partners.lawapp.presentation.ui.AppDimens
 import emy.partners.lawapp.presentation.ui.components.EmptyState
@@ -63,7 +64,7 @@ fun ExploreDocumentPage(
 
     LaunchedEffect(documentId) {
         val loaded = document ?: DocumentRepository.loadDocument(documentId).getOrElse { cause ->
-            error = cause.message ?: errorLabel
+            error = cause.toUserMessage(errorLabel)
             loading = false
             return@LaunchedEffect
         }
@@ -88,7 +89,7 @@ fun ExploreDocumentPage(
             }
             .onFailure { cause ->
                 localPdf = null
-                error = cause.message ?: errorLabel
+                error = cause.toUserMessage(errorLabel)
             }
         loading = false
     }

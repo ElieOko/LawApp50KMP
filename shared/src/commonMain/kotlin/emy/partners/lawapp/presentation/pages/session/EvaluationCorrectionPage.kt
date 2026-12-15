@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import emy.partners.lawapp.data.local.AppLanguage
 import emy.partners.lawapp.data.remote.evaluation.EvaluationRepository
+import emy.partners.lawapp.data.remote.toUserMessage
 import emy.partners.lawapp.data.remote.evaluation.EvaluationSubmissionSummaryDto
 import emy.partners.lawapp.domain.models.EvaluationSession
 import emy.partners.lawapp.presentation.settings.LocalAppUiController
@@ -71,7 +72,7 @@ fun EvaluationCorrectionPage(
                 copiesMessage = null
             }
             .onFailure { error ->
-                copiesMessage = error.message
+                copiesMessage = error.toUserMessage()
             }
     }
 

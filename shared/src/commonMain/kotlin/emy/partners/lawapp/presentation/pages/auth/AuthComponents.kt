@@ -28,6 +28,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import emy.partners.lawapp.data.local.AccountSecurityEngagementCopy
 import emy.partners.lawapp.data.local.AppLanguage
+import emy.partners.lawapp.data.remote.userFacingMessage
 import emy.partners.lawapp.presentation.settings.LocalAppUiController
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -323,6 +324,7 @@ internal fun AuthMessageDialog(
     confirmLabel: String = "OK",
     onConfirm: () -> Unit,
 ) {
+    val displayMessage = userFacingMessage(message)
     androidx.compose.ui.window.Dialog(onDismissRequest = onConfirm) {
         Column(
             modifier = Modifier
@@ -339,7 +341,7 @@ internal fun AuthMessageDialog(
                 fontSize = 18.sp
             )
             Text(
-                text = message,
+                text = displayMessage,
                 color = AuthColors.TextSecondary,
                 fontSize = 14.sp,
                 lineHeight = 19.sp

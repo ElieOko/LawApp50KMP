@@ -54,6 +54,8 @@ import emy.partners.lawapp.data.remote.evaluation.EvaluationAttemptProgress
 import emy.partners.lawapp.data.remote.evaluation.EvaluationOptionAnswerStore
 import emy.partners.lawapp.data.remote.evaluation.EvaluationQuestionKind
 import emy.partners.lawapp.data.remote.evaluation.EvaluationRepository
+import emy.partners.lawapp.data.remote.toUserMessage
+import emy.partners.lawapp.data.remote.userFacingMessage
 import emy.partners.lawapp.data.remote.evaluation.EvaluationTakeOption
 import emy.partners.lawapp.data.remote.evaluation.EvaluationTakeQuestion
 import emy.partners.lawapp.data.remote.evaluation.EvaluationTakeSheet
@@ -191,9 +193,10 @@ fun EvaluationTakePage(
                         allowExitAfterResult = true
                     }
                     resultTitle = if (timedOut) loc.t("Temps écoulé", "Time's up") else loc.t("Soumission impossible", "Unable to submit")
-                    resultMessage = message.ifBlank {
-                        if (timedOut) loc.t("Le chrono est terminé.", "Time is up.") else loc.t("La soumission a échoué", "Submission failed")
-                    }
+                    resultMessage = userFacingMessage(
+                        message,
+                        if (timedOut) loc.t("Le chrono est terminé.", "Time is up.") else loc.t("La soumission a échoué", "Submission failed"),
+                    )
                 }
             isSubmitting = false
         }
@@ -231,9 +234,11 @@ fun EvaluationTakePage(
                 }
             }
             .onFailure {
-                errorMessage = it.message ?: loc.t(
-                    "Impossible d’ouvrir cette évaluation",
-                    "Unable to open this evaluation",
+                errorMessage = it.toUserMessage(
+                    loc.t(
+                        "Impossible d’ouvrir cette évaluation",
+                        "Unable to open this evaluation",
+                    ),
                 )
             }
         isLoading = false

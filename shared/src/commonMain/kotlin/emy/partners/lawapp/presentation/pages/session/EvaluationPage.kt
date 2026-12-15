@@ -58,6 +58,8 @@ import androidx.compose.foundation.ScrollState
 import emy.partners.lawapp.data.Constants
 import emy.partners.lawapp.data.local.AppLanguage
 import emy.partners.lawapp.data.remote.evaluation.EvaluationRepository
+import emy.partners.lawapp.data.remote.toUserMessage
+import emy.partners.lawapp.data.remote.userFacingMessage
 import emy.partners.lawapp.domain.models.EvaluationHubFilter
 import emy.partners.lawapp.domain.models.EvaluationSession
 import emy.partners.lawapp.domain.models.EvaluationStatus
@@ -146,7 +148,7 @@ fun EvaluationPage(
             }
             .onFailure {
                 if (evaluations.isEmpty()) {
-                    errorMessage = it.message
+                    errorMessage = it.toUserMessage()
                 }
             }
         isInitialLoading = false
@@ -170,7 +172,7 @@ fun EvaluationPage(
                     }
                     .onFailure {
                         if (evaluations.isEmpty()) {
-                            errorMessage = it.message
+                            errorMessage = it.toUserMessage()
                         }
                     }
                 isRefreshing = false
@@ -197,7 +199,7 @@ fun EvaluationPage(
                         onEvaluationClick(it)
                     }
                     .onFailure {
-                        codeMessage = it.message
+                        codeMessage = it.toUserMessage("Impossible de débloquer cette évaluation.")
                     }
             }
         },
@@ -279,7 +281,10 @@ fun EvaluationBuild(
             errorMessage != null && sessions.isEmpty() -> {
                 EmptyState(
                     title = stringResource(Res.string.eval_error_title),
-                    message = errorMessage.ifBlank { stringResource(Res.string.eval_error_message) },
+                    message = userFacingMessage(
+                        errorMessage,
+                        stringResource(Res.string.eval_error_message),
+                    ),
                     actionLabel = stringResource(Res.string.action_retry),
                     onAction = onRetry,
                     modifier = Modifier.fillMaxSize(),

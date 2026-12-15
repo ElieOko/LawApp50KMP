@@ -16,6 +16,19 @@ fun defaultExploreTopics(): List<ExploreTopic> = listOf(
     ExploreTopic(5, "Articles", listOf("article")),
 )
 
+fun isPlaceholderExploreStory(title: String): Boolean {
+    val normalized = title.lowercase()
+        .replace('é', 'e')
+        .replace('è', 'e')
+        .replace('ê', 'e')
+        .trim()
+    return normalized.contains("droit du numerique") ||
+        normalized.contains("droit moderne en rdc") ||
+        normalized.contains("lawapp50") ||
+        normalized.contains("2.50") ||
+        normalized.contains("2,50")
+}
+
 fun matchesExploreQuery(blog: Blog, query: String): Boolean {
     val needle = query.trim().lowercase()
     if (needle.isEmpty()) return true
@@ -58,7 +71,11 @@ fun buildExploreCatalog(
     expanded: Boolean = false,
     previewLimit: Int = DefaultPreviewLimit,
 ): ExploreCatalogModel {
-    val filtered = filterExploreBlogs(blogs, topic, query)
+    val filtered = filterExploreBlogs(
+        blogs.filterNot { isPlaceholderExploreStory(it.title) },
+        topic,
+        query,
+    )
     val featuredLimit = 2
     val featured = filtered.take(featuredLimit)
     val rest = filtered.drop(featuredLimit)

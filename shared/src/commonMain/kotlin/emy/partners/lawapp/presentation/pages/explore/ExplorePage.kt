@@ -49,6 +49,7 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import emy.partners.lawapp.data.Constants.blog
 import emy.partners.lawapp.data.remote.auth.AuthRepository
+import emy.partners.lawapp.data.remote.toUserMessage
 import emy.partners.lawapp.data.remote.document.DocumentRepository
 import emy.partners.lawapp.data.remote.document.LibraryDocument
 import emy.partners.lawapp.domain.models.Blog
@@ -153,7 +154,7 @@ fun ExploreBuild(
         DocumentRepository.loadDocuments(force)
             .onSuccess { libraryError = null }
             .onFailure { cause ->
-                libraryError = cause.message
+                libraryError = cause.toUserMessage()
             }
     }
 
@@ -289,6 +290,7 @@ fun ExploreBuild(
                 )
             }
 
+            if (catalog.total > 0) {
             Spacer(Modifier.height(AppDimens.Space16))
             Text(
                 text = if (selectedTopicId == 0) {
@@ -345,6 +347,7 @@ fun ExploreBuild(
                 TextButton(onClick = { expanded = true }) {
                     Text(stringResource(Res.string.explore_see_more_count, catalog.hiddenCount))
                 }
+            }
             }
         }
     }

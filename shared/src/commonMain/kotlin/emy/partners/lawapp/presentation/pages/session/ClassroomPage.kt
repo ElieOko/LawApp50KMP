@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.sp
 import emy.partners.lawapp.data.remote.classroom.ClassroomMember
 import emy.partners.lawapp.data.remote.classroom.ClassroomRepository
 import emy.partners.lawapp.data.remote.classroom.ClassroomSummary
+import emy.partners.lawapp.data.remote.toUserMessage
 import emy.partners.lawapp.presentation.pages.auth.AuthColors
 import emy.partners.lawapp.presentation.pages.auth.AuthFormPanel
 import emy.partners.lawapp.presentation.pages.auth.AuthLoadingDialog
@@ -63,7 +64,7 @@ fun ClassroomPage(
                 .onSuccess { members = it }
                 .onFailure {
                     dialogTitle = "Presence"
-                    dialogMessage = it.message ?: "Impossible de charger les membres."
+                    dialogMessage = it.toUserMessage("Impossible de charger les membres.")
                 }
         }
     }
@@ -74,7 +75,7 @@ fun ClassroomPage(
             .onFailure {
                 if (classrooms.isEmpty()) {
                     dialogTitle = "Salles"
-                    dialogMessage = it.message ?: "Impossible de charger les salles."
+                    dialogMessage = it.toUserMessage("Impossible de charger les salles.")
                 }
             }
     }
@@ -126,7 +127,7 @@ fun ClassroomPage(
                             }
                             .onFailure {
                                 dialogTitle = "Creation impossible"
-                                dialogMessage = it.message
+                                dialogMessage = it.toUserMessage()
                             }
                         isWorking = false
                     }
@@ -210,7 +211,7 @@ fun ClassroomPage(
                                 }
                                 .onFailure {
                                     dialogTitle = "Ajout impossible"
-                                    dialogMessage = it.message
+                                    dialogMessage = it.toUserMessage()
                                 }
                             isWorking = false
                         }

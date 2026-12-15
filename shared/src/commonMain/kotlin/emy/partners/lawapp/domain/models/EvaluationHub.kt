@@ -97,7 +97,14 @@ fun buildEvaluationHub(
         created.isNotEmpty() -> EvaluationHubFilter.Created
         else -> EvaluationHubFilter.ForYou
     }
-    val active = selected ?: defaultFilter
+    val requested = selected ?: defaultFilter
+    val requestedPool = when (requested) {
+        EvaluationHubFilter.ForYou -> forYou
+        EvaluationHubFilter.InProgress -> inProgress
+        EvaluationHubFilter.Completed -> completed
+        EvaluationHubFilter.Created -> created
+    }
+    val active = if (query.isNotBlank() && requestedPool.isEmpty()) defaultFilter else requested
     val pool = when (active) {
         EvaluationHubFilter.ForYou -> forYou
         EvaluationHubFilter.InProgress -> inProgress

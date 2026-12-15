@@ -12,14 +12,20 @@ class ContenuErrorMappingTest {
             {"timestamp":"2026-12-12T09:10:57.190Z","status":405,"error":"Method Not Allowed","path":"/api/v1/public/contenu"}
         """.trimIndent()
         assertEquals(
-            "Method Not Allowed · /api/v1/public/contenu",
+            "Impossible de terminer cette action. Réessayez.",
             formatContenuError(body, 405),
         )
     }
 
     @Test
-    fun prefersServerMessageWhenPresent() {
+    fun prefersFriendlyMessageOverJwtAndPath() {
         val body = """{"status":401,"error":"Unauthorized","message":"Invalid or missing JWT token","path":"/api/v1/private/contenu"}"""
-        assertEquals("Invalid or missing JWT token", formatContenuError(body, 401))
+        assertEquals("Reconnectez-vous pour continuer.", formatContenuError(body, 401))
+    }
+
+    @Test
+    fun keepsBusinessMessageWhenItIsUserFacing() {
+        val body = """{"status":400,"message":"Le titre est obligatoire"}"""
+        assertEquals("Le titre est obligatoire", formatContenuError(body, 400))
     }
 }

@@ -47,6 +47,7 @@ import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.imageLoader
 import emy.partners.lawapp.data.remote.auth.AuthRepository
+import emy.partners.lawapp.data.remote.toUserMessage
 import emy.partners.lawapp.data.remote.contenu.ContenuFeedItem
 import emy.partners.lawapp.data.remote.contenu.ContenuRepository
 import emy.partners.lawapp.domain.models.Comment
@@ -158,7 +159,7 @@ fun HomeBuild(
                 errorMessage = null
             }
             .onFailure {
-                errorMessage = it.message ?: "Impossible de charger les contenus"
+                errorMessage = it.toUserMessage("Impossible de charger les contenus")
             }
         isInitialLoading = false
     }
@@ -181,7 +182,7 @@ fun HomeBuild(
                 }
                 .onFailure {
                     if (feed.isEmpty()) {
-                        errorMessage = it.message ?: "Impossible de rafraichir les contenus"
+                        errorMessage = it.toUserMessage("Impossible de rafraichir les contenus")
                     }
                 }
             isRefreshing = false
@@ -354,8 +355,7 @@ fun HomeBuild(
                                                 feed = updated
                                             }
                                             .onFailure { error ->
-                                                commentError = error.message
-                                                    ?: "Impossible d'envoyer le commentaire"
+                                                commentError = error.toUserMessage("Impossible d'envoyer le commentaire")
                                             }
                                         isSubmittingComment = false
                                     }

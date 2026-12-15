@@ -58,8 +58,11 @@
     <string name="quiz_filter_done">Completed</string>
     <string name="quiz_empty_title">No quiz</string>
     <string name="quiz_empty_message">No quiz is available for this filter.</string>
+    <string name="quiz_empty_search">No quiz matches your search.</string>
+    <string name="quiz_search">Search a quiz</string>
     <string name="quiz_error_title">Unable to load quizzes</string>
     <string name="quiz_error_message">Check your connection and try again.</string>
+    <string name="error_generic">Unable to complete this action. Try again.</string>
     <string name="quiz_levels">%1$d levels</string>
     <string name="quiz_questions">%1$d questions</string>
     <string name="quiz_duration">%1$d min</string>

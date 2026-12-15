@@ -26,6 +26,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import emy.partners.lawapp.data.remote.auth.AuthRepository
+import emy.partners.lawapp.data.remote.toUserMessage
 import kotlinx.coroutines.launch
 
 private data class AuthPopup(
@@ -155,7 +156,7 @@ fun LoginBuild(
                         }.onFailure { error ->
                             popup = AuthPopup(
                                 title = "Échec de connexion",
-                                message = error.message ?: "Connexion impossible"
+                                message = error.toUserMessage("Connexion impossible")
                             )
                         }
                     }

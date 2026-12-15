@@ -18,6 +18,7 @@ import emy.partners.lawapp.domain.models.buildExploreCatalog
 import emy.partners.lawapp.domain.models.classifyEvaluationHubBucket
 import emy.partners.lawapp.domain.models.defaultExploreTopics
 import emy.partners.lawapp.domain.models.filterExploreBlogs
+import emy.partners.lawapp.domain.models.isPlaceholderExploreStory
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -106,11 +107,10 @@ class EvaluationHubAndExploreTest {
             expanded = false,
             previewLimit = 1,
         )
-        assertEquals(2, catalog.featured.size)
-        assertEquals(1, catalog.list.size)
-        assertTrue(catalog.hiddenCount >= 0)
-        assertEquals(Constants.blog.size, catalog.total)
-        assertEquals(catalog.featured.size + catalog.list.size + catalog.hiddenCount, catalog.total)
+        assertTrue(Constants.blog.all { isPlaceholderExploreStory(it.title) })
+        assertEquals(0, catalog.featured.size)
+        assertEquals(0, catalog.list.size)
+        assertEquals(0, catalog.total)
     }
 
     @Test
