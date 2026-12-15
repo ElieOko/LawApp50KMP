@@ -139,6 +139,9 @@
     <string name="profile_settings">Paramètres</string>
     <string name="profile_theme">Mode d’affichage</string>
     <string name="profile_language">Langue</string>
+    <string name="profile_video_background">Lecture en arrière-plan</string>
+    <string name="profile_video_background_on">Les vidéos continuent hors de l’application</string>
+    <string name="profile_video_background_off">Pause dès que vous quittez l’application</string>
     <string name="profile_security">Confidentialité</string>
     <string name="profile_account_type">Type de compte</string>
     <string name="profile_account_type_hint">Choisissez Étudiant ou Enseignant. Ce choix est définitif.</string>
@@ -292,6 +295,7 @@
     <string name="comment_send">Envoyer</string>
     <string name="comment_login">Connectez-vous pour commenter</string>
     <string name="comment_empty">Aucun commentaire pour le moment.</string>
+    <string name="comment_count">%1$d commentaires</string>
     <string name="action_previous">Précédente</string>
     <string name="eval_answer_placeholder">Votre réponse</string>
     <string name="pdf_loading">Chargement du PDF…</string>

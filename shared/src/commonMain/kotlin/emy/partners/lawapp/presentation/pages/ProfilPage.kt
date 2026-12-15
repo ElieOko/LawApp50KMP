@@ -25,6 +25,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import emy.partners.lawapp.presentation.ui.components.AppProgressBar
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -118,6 +120,9 @@ import lawapp.shared.generated.resources.profile_language_english
 import lawapp.shared.generated.resources.profile_language_french
 import lawapp.shared.generated.resources.profile_theme_dark
 import lawapp.shared.generated.resources.profile_theme_light
+import lawapp.shared.generated.resources.profile_video_background
+import lawapp.shared.generated.resources.profile_video_background_off
+import lawapp.shared.generated.resources.profile_video_background_on
 import lawapp.shared.generated.resources.profile_justificatif
 import lawapp.shared.generated.resources.profile_language
 import lawapp.shared.generated.resources.profile_last_name
@@ -1173,6 +1178,41 @@ private fun ProfileSettingsCard(
                         ),
                     )
                 },
+            )
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = AppDimens.Space12, vertical = AppDimens.Space8),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(AppDimens.Space12),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(Res.string.profile_video_background),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(Modifier.height(AppDimens.Space4))
+                Text(
+                    text = if (ui.settings.playVideoInBackground) {
+                        stringResource(Res.string.profile_video_background_on)
+                    } else {
+                        stringResource(Res.string.profile_video_background_off)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Switch(
+                checked = ui.settings.playVideoInBackground,
+                onCheckedChange = { enabled ->
+                    ui.updateSettings(ui.settings.copy(playVideoInBackground = enabled))
+                },
+                colors = SwitchDefaults.colors(
+                    checkedTrackColor = MaterialTheme.colorScheme.primary,
+                    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                ),
             )
         }
         ListRow(
