@@ -63,35 +63,42 @@ fun ExploreDocumentPage(
     val errorLabel = stringResource(Res.string.explore_pdf_error)
 
     LaunchedEffect(documentId) {
-        val loaded = document ?: DocumentRepository.loadDocument(documentId).getOrElse { cause ->
+        try {
+            val loaded = document ?: DocumentRepository.loadDocument(documentId).getOrElse { cause ->
+                error = cause.toUserMessage(errorLabel)
+                loading = false
+                return@LaunchedEffect
+            }
+            document = loaded
+            val fileUrl = loaded.fileUrl
+            if (fileUrl.isNullOrBlank()) {
+                loading = false
+                error = errorLabel
+                return@LaunchedEffect
+            }
+            if (loaded.isImage && !loaded.isPdf) {
+                localPdf = null
+                loading = false
+                error = null
+                return@LaunchedEffect
+            }
+            loading = true
+            DocumentRepository.prepareLocalPdf(fileUrl)
+                .onSuccess {
+                    localPdf = it
+                    error = null
+                }
+                .onFailure { cause ->
+                    localPdf = null
+                    error = cause.toUserMessage(errorLabel)
+                }
+            loading = false
+        } catch (error: kotlin.coroutines.cancellation.CancellationException) {
+            throw error
+        } catch (cause: Throwable) {
             error = cause.toUserMessage(errorLabel)
             loading = false
-            return@LaunchedEffect
         }
-        document = loaded
-        val fileUrl = loaded.fileUrl
-        if (fileUrl.isNullOrBlank()) {
-            loading = false
-            error = errorLabel
-            return@LaunchedEffect
-        }
-        if (loaded.isImage && !loaded.isPdf) {
-            localPdf = null
-            loading = false
-            error = null
-            return@LaunchedEffect
-        }
-        loading = true
-        DocumentRepository.prepareLocalPdf(fileUrl)
-            .onSuccess {
-                localPdf = it
-                error = null
-            }
-            .onFailure { cause ->
-                localPdf = null
-                error = cause.toUserMessage(errorLabel)
-            }
-        loading = false
     }
 
     Column(

@@ -62,6 +62,8 @@
     <string name="quiz_error_title">Unable to load quizzes</string>
     <string name="quiz_error_message">Check your connection and try again.</string>
     <string name="error_generic">Unable to complete this action. Try again.</string>
+    <string name="error_reconnect">Sign in again to continue.</string>
+    <string name="error_unexpected_title">Something went wrong</string>
     <string name="quiz_levels">%1$d levels</string>
     <string name="quiz_questions">%1$d questions</string>
     <string name="quiz_duration">%1$d min</string>

@@ -6,7 +6,10 @@ import emy.partners.lawapp.data.remote.ApiConfig
 import emy.partners.lawapp.data.remote.AppJson
 import emy.partners.lawapp.data.remote.auth.AuthRepository
 import emy.partners.lawapp.data.remote.extractArray
-import emy.partners.lawapp.data.remote.userFacingMessage
+import emy.partners.lawapp.data.remote.AUTH_RECONNECT_MESSAGE
+import emy.partners.lawapp.data.remote.USER_FACING_ERROR_FALLBACK
+import emy.partners.lawapp.data.remote.formatApiError
+import emy.partners.lawapp.data.remote.sanitizeApiMessage
 import emy.partners.lawapp.data.remote.withBearerToken
 import emy.partners.lawapp.data.remote.createHttpClient
 import io.ktor.client.HttpClient
@@ -166,14 +169,15 @@ class ContenuApi(
 
     private fun extractMessage(bodyText: String): String? {
         if (bodyText.isBlank()) return null
-        return runCatching {
+        val raw = runCatching {
             json.parseToJsonElement(bodyText).jsonObject["message"]?.jsonPrimitive?.content
         }.getOrNull()
+        return sanitizeApiMessage(raw)
     }
 
     private fun HttpRequestBuilder.withBearerToken(token: String) {
         val clean = token.trim().removePrefix("Bearer").removePrefix("bearer").trim()
-        require(clean.isNotBlank()) { "Token Bearer manquant" }
+        if (clean.isBlank()) return
         headers.remove(HttpHeaders.Authorization)
         headers.append(HttpHeaders.Authorization, "Bearer $clean")
     }
@@ -196,14 +200,12 @@ internal fun parseTypeContenuList(bodyText: String): List<TypeContenuDto> {
 }
 
 internal fun formatContenuError(bodyText: String, statusCode: Int): String {
-    val obj = runCatching { AppJson.parseToJsonElement(bodyText).jsonObject }.getOrNull()
-    val message = obj?.get("message")?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }
     val fallback = when (statusCode) {
-        401, 403 -> "Reconnectez-vous pour continuer."
+        401, 403 -> AUTH_RECONNECT_MESSAGE
         404 -> "Contenu introuvable."
-        else -> "Impossible de terminer cette action. Réessayez."
+        else -> USER_FACING_ERROR_FALLBACK
     }
-    return userFacingMessage(message, fallback)
+    return formatApiError(bodyText, statusCode, fallback)
 }
 
 object ContenuRepository {

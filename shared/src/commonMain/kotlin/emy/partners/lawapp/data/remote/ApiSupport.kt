@@ -23,17 +23,40 @@ internal fun HttpRequestBuilder.withBearerToken(token: String) {
         .removePrefix("Bearer")
         .removePrefix("bearer")
         .trim()
-    require(clean.isNotBlank()) { "Token Bearer manquant" }
+    if (clean.isBlank()) return
     headers.remove(HttpHeaders.Authorization)
     headers.append(HttpHeaders.Authorization, "Bearer $clean")
 }
 
+internal fun sanitizeApiMessage(raw: String?): String? {
+    val text = raw?.trim()?.takeIf { it.isNotBlank() } ?: return null
+    if (isAuthErrorMessage(text)) return AUTH_RECONNECT_MESSAGE
+    if (isTechnicalErrorMessage(text)) return null
+    return text
+}
+
+internal fun formatApiError(
+    bodyText: String,
+    statusCode: Int,
+    fallback: String,
+): String {
+    val obj = runCatching { AppJson.parseToJsonElement(bodyText).jsonObject }.getOrNull()
+    val message = obj?.get("message")?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }
+    val statusFallback = when (statusCode) {
+        401 -> AUTH_RECONNECT_MESSAGE
+        403 -> AUTH_RECONNECT_MESSAGE
+        else -> fallback
+    }
+    return userFacingMessage(message, statusFallback)
+}
+
 internal fun Json.extractMessage(bodyText: String): String? {
     if (bodyText.isBlank()) return null
-    return runCatching {
+    val raw = runCatching {
         parseToJsonElement(bodyText).jsonObject["message"]?.jsonPrimitive?.content
             ?.takeIf { it.isNotBlank() }
     }.getOrNull()
+    return sanitizeApiMessage(raw)
 }
 
 internal fun Json.extractArray(

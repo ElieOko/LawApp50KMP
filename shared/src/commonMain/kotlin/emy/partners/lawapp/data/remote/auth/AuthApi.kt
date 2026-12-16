@@ -24,6 +24,7 @@ import io.ktor.http.isSuccess
 import io.ktor.http.takeFrom
 import kotlinx.serialization.builtins.ListSerializer
 import emy.partners.lawapp.data.remote.AppJson
+import emy.partners.lawapp.data.remote.sanitizeApiMessage
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
@@ -556,11 +557,12 @@ class AuthApi(
 
     private fun extractMessage(bodyText: String): String? {
         if (bodyText.isBlank()) return null
-        return runCatching {
+        val raw = runCatching {
             json.decodeFromString(ApiMessage.serializer(), bodyText).message
         }.getOrNull() ?: runCatching {
             json.parseToJsonElement(bodyText).jsonObject.stringOrNull("message")
         }.getOrNull()
+        return sanitizeApiMessage(raw)
     }
 
     private fun HttpRequestBuilder.withBearerToken(token: String) {
@@ -569,7 +571,7 @@ class AuthApi(
             .removePrefix("Bearer")
             .removePrefix("bearer")
             .trim()
-        require(clean.isNotBlank()) { "Token Bearer manquant" }
+        if (clean.isBlank()) return
         headers.remove(HttpHeaders.Authorization)
         headers.append(HttpHeaders.Authorization, "Bearer $clean")
     }

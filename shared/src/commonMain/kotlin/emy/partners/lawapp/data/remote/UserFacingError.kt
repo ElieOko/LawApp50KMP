@@ -1,15 +1,54 @@
 package emy.partners.lawapp.data.remote
 
-const val USER_FACING_ERROR_FALLBACK = "Impossible de terminer cette action. Réessayez."
+import kotlin.coroutines.cancellation.CancellationException
 
-fun Throwable.toUserMessage(fallback: String = USER_FACING_ERROR_FALLBACK): String =
-    userFacingMessage(message, fallback)
+const val USER_FACING_ERROR_FALLBACK = "Impossible de terminer cette action. Réessayez."
+const val AUTH_RECONNECT_MESSAGE = "Reconnectez-vous pour continuer."
+
+fun Throwable.toUserMessage(fallback: String = USER_FACING_ERROR_FALLBACK): String {
+    if (isAuthFailure()) return AUTH_RECONNECT_MESSAGE
+    return userFacingMessage(message, fallback)
+}
 
 fun userFacingMessage(raw: String?, fallback: String = USER_FACING_ERROR_FALLBACK): String {
     val text = raw?.trim().orEmpty()
-    if (text.isEmpty() || isTechnicalErrorMessage(text)) return fallback
+    if (text.isEmpty()) return fallback
+    if (isAuthErrorMessage(text)) return AUTH_RECONNECT_MESSAGE
+    if (isTechnicalErrorMessage(text)) return fallback
     return text
 }
+
+fun isAuthErrorMessage(raw: String): Boolean {
+    val lower = raw.trim().lowercase()
+    if (lower.isEmpty()) return false
+    return lower.contains("jwt") ||
+        lower.contains("bearer") ||
+        lower.contains("unauthorized") ||
+        lower.contains("token manquant") ||
+        lower.contains("missing jwt") ||
+        lower.contains("invalid token") ||
+        lower.contains("expired token") ||
+        (lower.contains("invalid") && lower.contains("token"))
+}
+
+fun Throwable.isAuthFailure(): Boolean {
+    var current: Throwable? = this
+    while (current != null) {
+        val text = current.message.orEmpty()
+        if (isAuthErrorMessage(text)) return true
+        current = current.cause
+    }
+    return false
+}
+
+internal inline fun <T> runCatchingExceptCancellation(block: () -> T): Result<T> =
+    try {
+        Result.success(block())
+    } catch (error: CancellationException) {
+        throw error
+    } catch (error: Throwable) {
+        Result.failure(error)
+    }
 
 fun isTechnicalErrorMessage(raw: String): Boolean {
     val text = raw.trim()
