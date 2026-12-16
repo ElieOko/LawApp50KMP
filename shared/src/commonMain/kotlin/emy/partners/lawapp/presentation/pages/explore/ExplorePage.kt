@@ -59,6 +59,7 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import emy.partners.lawapp.data.Constants.blog
 import emy.partners.lawapp.data.remote.auth.AuthRepository
+import emy.partners.lawapp.data.session.UserDataScope
 import emy.partners.lawapp.data.remote.toUserMessage
 import emy.partners.lawapp.data.remote.document.DocumentRepository
 import emy.partners.lawapp.data.remote.document.LibraryDocument
@@ -130,7 +131,9 @@ fun ExploreBuild(
     val documentTypes by DocumentRepository.observeTypes().collectAsState()
     var libraryError by remember { mutableStateOf<String?>(null) }
     var refreshing by remember { mutableStateOf(false) }
-    val loggedIn = AuthRepository.currentSession?.accessToken?.isNotBlank() == true
+    val sessionEpoch by UserDataScope.epoch.collectAsState()
+    val loggedIn = sessionEpoch.userId != null &&
+        AuthRepository.currentSession?.accessToken?.isNotBlank() == true
     var libraryLoading by remember { mutableStateOf(loggedIn && documents.isEmpty()) }
     val scope = rememberCoroutineScope()
     val pullState = rememberPullToRefreshState()
@@ -174,9 +177,10 @@ fun ExploreBuild(
         }
     }
 
-    LaunchedEffect(loggedIn) {
+    LaunchedEffect(sessionEpoch.generation) {
         if (!loggedIn) {
             libraryLoading = false
+            libraryError = null
             return@LaunchedEffect
         }
         if (documents.isNotEmpty()) {

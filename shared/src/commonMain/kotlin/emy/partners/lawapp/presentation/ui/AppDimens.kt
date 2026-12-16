@@ -36,6 +36,6 @@ object AppDimens {
     val StatusIcon = 34.dp
 
     val ScreenHorizontal = Space16
-    val CardPadding = Space16
+    val CardPadding = Space12
     val ListBottomExtra = Space16
 }

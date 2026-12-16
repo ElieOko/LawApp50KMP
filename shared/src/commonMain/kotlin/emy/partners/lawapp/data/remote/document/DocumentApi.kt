@@ -3,6 +3,7 @@ package emy.partners.lawapp.data.remote.document
 import emy.partners.lawapp.data.remote.ApiConfig
 import emy.partners.lawapp.data.remote.AppJson
 import emy.partners.lawapp.data.remote.auth.AuthRepository
+import emy.partners.lawapp.data.session.UserDataScope
 import emy.partners.lawapp.data.remote.createFileHttpClient
 import emy.partners.lawapp.data.remote.createHttpClient
 import emy.partners.lawapp.data.remote.extractArray
@@ -270,6 +271,10 @@ object DocumentRepository {
 
     fun documentById(id: Long): LibraryDocument? = documentsState.value.firstOrNull { it.id == id }
 
+    fun clearSessionData() {
+        documentsState.value = emptyList()
+    }
+
     suspend fun loadTypes(forceRefresh: Boolean = false): Result<List<TypeDocumentDto>> {
         if (!forceRefresh) {
             typesState.value.takeIf { it.isNotEmpty() }?.let { return Result.success(it) }
@@ -288,6 +293,7 @@ object DocumentRepository {
     }
 
     suspend fun loadDocuments(forceRefresh: Boolean = false): Result<List<LibraryDocument>> {
+        val epoch = UserDataScope.snapshot()
         return runCatchingExceptCancellation {
             if (!forceRefresh) {
                 documentsState.value.takeIf { it.isNotEmpty() }?.let { return Result.success(it) }
@@ -312,8 +318,12 @@ object DocumentRepository {
             }
             val mapped = entities.mapNotNull { it.toLibraryDocument(types, devises) }
                 .sortedByDescending { it.publishedAt.orEmpty() }
-            documentsState.value = mapped
+            if (UserDataScope.isCurrent(epoch)) {
+                documentsState.value = mapped
+            }
             mapped
+        }.onFailure { error ->
+            AuthRepository.clearSessionIfAuthFailure(error)
         }
     }
 

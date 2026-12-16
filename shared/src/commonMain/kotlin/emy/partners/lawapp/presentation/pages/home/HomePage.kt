@@ -25,6 +25,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,6 +48,7 @@ import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.imageLoader
 import emy.partners.lawapp.data.remote.auth.AuthRepository
+import emy.partners.lawapp.data.session.UserDataScope
 import emy.partners.lawapp.data.remote.toUserMessage
 import emy.partners.lawapp.data.remote.contenu.ContenuFeedItem
 import emy.partners.lawapp.data.remote.contenu.ContenuRepository
@@ -93,25 +95,40 @@ fun HomeBuild(
     createdContents: List<UserGeneratedContent> = emptyList(),
     homeRefreshTick: Int = 0,
 ) {
-    var feed by remember { mutableStateOf(ContenuRepository.cachedFeed()) }
-    var localLikeOverrides by remember { mutableStateOf<Map<Long, LikeOverride>>(emptyMap()) }
-    var isInitialLoading by remember { mutableStateOf(feed.isEmpty()) }
+    val sessionEpoch by UserDataScope.epoch.collectAsState()
+    var feed by remember(sessionEpoch.generation) { mutableStateOf(ContenuRepository.cachedFeed()) }
+    var localLikeOverrides by remember(sessionEpoch.generation) { mutableStateOf<Map<Long, LikeOverride>>(emptyMap()) }
+    var isInitialLoading by remember(sessionEpoch.generation) { mutableStateOf(feed.isEmpty()) }
     var isRefreshing by remember { mutableStateOf(false) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var errorMessage by remember(sessionEpoch.generation) { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val authActions = LocalAuthActions.current
-    val isLoggedIn = !AuthRepository.currentSession?.accessToken.isNullOrBlank()
-    val currentUserId = AuthRepository.currentSession?.profile?.userId
-    var isSubmittingComment by remember { mutableStateOf(false) }
-    var commentError by remember { mutableStateOf<String?>(null) }
+    val isLoggedIn = sessionEpoch.userId != null &&
+        !AuthRepository.currentSession?.accessToken.isNullOrBlank()
+    var isSubmittingComment by remember(sessionEpoch.generation) { mutableStateOf(false) }
+    var commentError by remember(sessionEpoch.generation) { mutableStateOf<String?>(null) }
     val liquidState = rememberLiquidState()
     val pullState = rememberPullToRefreshState()
 
-    // Recalcule les likes affiches quand le profil connecte change.
-    LaunchedEffect(currentUserId) {
-        ContenuRepository.onAuthUserChanged()
-        feed = ContenuRepository.cachedFeed()
+    // Recalcule le feed quand le compte connecte change (sans flash de l'ancien profil).
+    LaunchedEffect(sessionEpoch.generation) {
         localLikeOverrides = emptyMap()
+        val cached = ContenuRepository.cachedFeed()
+        feed = cached
+        isInitialLoading = cached.isEmpty()
+        if (cached.isNotEmpty()) {
+            isInitialLoading = false
+            return@LaunchedEffect
+        }
+        ContenuRepository.loadHomeFeed()
+            .onSuccess {
+                feed = it
+                errorMessage = null
+            }
+            .onFailure {
+                errorMessage = it.toUserMessage("Impossible de charger les contenus")
+            }
+        isInitialLoading = false
     }
 
     val displayFeed = remember(feed, localLikeOverrides) {
@@ -125,7 +142,7 @@ fun HomeBuild(
         initialPage = initialPage,
         pageCount = { displayFeed.size.coerceAtLeast(1) },
     )
-    var didRestorePage by remember { mutableStateOf(displayFeed.isNotEmpty()) }
+    var didRestorePage by remember(sessionEpoch.generation) { mutableStateOf(false) }
 
     // Conserve le contenu en cours quand on quitte Home (autre onglet / page).
     LaunchedEffect(pagerState.currentPage, displayFeed) {
@@ -144,25 +161,6 @@ fun HomeBuild(
         didRestorePage = true
     }
 
-    // Cache d'abord ; reseau uniquement si le cache est vide (pas de reload a chaque visite/scroll).
-    LaunchedEffect(Unit) {
-        val cached = ContenuRepository.cachedFeed()
-        if (cached.isNotEmpty()) {
-            feed = cached
-            isInitialLoading = false
-            return@LaunchedEffect
-        }
-        isInitialLoading = true
-        ContenuRepository.loadHomeFeed()
-            .onSuccess {
-                feed = it
-                errorMessage = null
-            }
-            .onFailure {
-                errorMessage = it.toUserMessage("Impossible de charger les contenus")
-            }
-        isInitialLoading = false
-    }
 
     fun refreshFeed() {
         if (isRefreshing) return

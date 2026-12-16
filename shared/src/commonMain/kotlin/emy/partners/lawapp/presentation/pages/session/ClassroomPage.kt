@@ -17,6 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,6 +30,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import emy.partners.lawapp.data.session.UserDataScope
 import emy.partners.lawapp.data.remote.classroom.ClassroomMember
 import emy.partners.lawapp.data.remote.classroom.ClassroomRepository
 import emy.partners.lawapp.data.remote.classroom.ClassroomSummary
@@ -48,9 +50,10 @@ fun ClassroomPage(
     scrollVertical: ScrollState = rememberScrollState(),
 ) {
     val scope = rememberCoroutineScope()
-    var classrooms by remember { mutableStateOf(ClassroomRepository.cachedMine()) }
-    var selected by remember { mutableStateOf<ClassroomSummary?>(null) }
-    var members by remember { mutableStateOf<List<ClassroomMember>>(emptyList()) }
+    val sessionEpoch by UserDataScope.epoch.collectAsState()
+    var classrooms by remember(sessionEpoch.generation) { mutableStateOf(ClassroomRepository.cachedMine()) }
+    var selected by remember(sessionEpoch.generation) { mutableStateOf<ClassroomSummary?>(null) }
+    var members by remember(sessionEpoch.generation) { mutableStateOf<List<ClassroomMember>>(emptyList()) }
     var name by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
     var memberUserId by remember { mutableStateOf("") }
@@ -69,7 +72,11 @@ fun ClassroomPage(
         }
     }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(sessionEpoch.generation) {
+        classrooms = ClassroomRepository.cachedMine()
+        selected = null
+        members = emptyList()
+        if (sessionEpoch.userId == null) return@LaunchedEffect
         ClassroomRepository.loadMine(forceRefresh = true)
             .onSuccess { classrooms = it }
             .onFailure {

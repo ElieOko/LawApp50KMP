@@ -6,6 +6,8 @@ import emy.partners.lawapp.data.remote.ApiConfig
 import emy.partners.lawapp.data.remote.AppJson
 import emy.partners.lawapp.data.remote.auth.AuthRepository
 import emy.partners.lawapp.data.remote.createHttpClient
+import emy.partners.lawapp.data.session.UserDataScope
+import emy.partners.lawapp.data.session.UserSessionEpoch
 import emy.partners.lawapp.data.remote.extractArray
 import emy.partners.lawapp.data.remote.extractMessage
 import emy.partners.lawapp.data.remote.extractObject
@@ -453,6 +455,15 @@ object EvaluationRepository {
 
     fun cachedTypeEvaluations(): List<TypeEvaluationDto> = memoryTypeEvaluations.orEmpty()
 
+    fun clearSessionData() {
+        memorySessions = null
+        memoryDetails = emptyMap()
+        memoryForMeIds = emptySet()
+        memoryMineIds = emptySet()
+        memoryMySubmissions = emptyMap()
+        store.remove(KEY_EVAL_CACHE)
+    }
+
     suspend fun loadTypeEvaluations(forceRefresh: Boolean = false): Result<List<TypeEvaluationDto>> {
         if (!forceRefresh) {
             memoryTypeEvaluations?.takeIf { it.isNotEmpty() }?.let { return Result.success(it) }
@@ -462,6 +473,7 @@ object EvaluationRepository {
     }
 
     suspend fun loadEvaluations(forceRefresh: Boolean = false): Result<List<EvaluationSession>> {
+        val epoch = UserDataScope.snapshot()
         if (!forceRefresh) {
             val cached = cachedSessions()
             if (cached.isNotEmpty()) return Result.success(cached)
@@ -480,18 +492,20 @@ object EvaluationRepository {
         val answerable = answerableResult.getOrDefault(emptyList())
         val mine = mineResult?.getOrDefault(emptyList()).orEmpty()
 
+        if (!UserDataScope.isCurrent(epoch)) {
+            return Result.success(cachedSessions())
+        }
+
         val forMeIds = forMe.mapNotNull { it.id }.toSet()
         val mineIds = mine.mapNotNull { it.id }.toSet()
-        memoryMineIds = mineIds
 
         val details = memoryDetails.toMutableMap()
         mine.forEach { dto ->
             dto.id?.let { details[it] = dto }
         }
-        memoryDetails = details
 
         val candidateIds = (forMe + answerable).mapNotNull { it.id }.toSet()
-        val submitted = discoverSubmittedIds(token, candidateIds)
+        val submitted = discoverSubmittedIds(token, candidateIds, epoch)
         val unlocked = loadUnlockedIds()
         val merged = linkedMapOf<Long, EvaluationSession>()
 
@@ -550,18 +564,24 @@ object EvaluationRepository {
 
         val remoteSucceeded = forMeResult.isSuccess || answerableResult.isSuccess || mineResult?.isSuccess == true
         if (merged.isEmpty() && !remoteSucceeded) {
-            return Result.failure(
-                forMeResult.exceptionOrNull()
-                    ?: answerableResult.exceptionOrNull()
-                    ?: mineResult?.exceptionOrNull()
-                    ?: EvaluationApiException("Chargement des evaluations impossible")
-            )
+            val error = forMeResult.exceptionOrNull()
+                ?: answerableResult.exceptionOrNull()
+                ?: mineResult?.exceptionOrNull()
+                ?: EvaluationApiException("Chargement des evaluations impossible")
+            AuthRepository.clearSessionIfAuthFailure(error)
+            return Result.failure(error)
         }
 
+        if (!UserDataScope.isCurrent(epoch)) {
+            return Result.success(cachedSessions())
+        }
+
+        memoryMineIds = mineIds
+        memoryDetails = details
         memoryForMeIds = forMeIds.filterNot { submitted.contains(it) }.toSet()
         val mapped = merged.values.sortedByDescending { it.id }
         memorySessions = mapped
-        persistCache(mapped)
+        persistCache(mapped, epoch.userId)
         return Result.success(mapped)
     }
 
@@ -569,37 +589,41 @@ object EvaluationRepository {
         loadEvaluations(forceRefresh = true)
 
     suspend fun getEvaluation(id: Long): Result<EvaluationSession> {
+        val epoch = UserDataScope.snapshot()
         val token = AuthRepository.currentSession?.accessToken?.takeIf { it.isNotBlank() }
         val submitted = if (token != null) {
-            discoverSubmittedIds(token, setOf(id))
+            discoverSubmittedIds(token, setOf(id), epoch)
         } else {
             loadSubmittedIds()
         }
         cachedSession(id)?.let { cached ->
             if (memoryDetails.containsKey(id)) {
                 val session = if (submitted.contains(id)) cached.markedFinished() else cached
-                if (session.alreadySubmitted != cached.alreadySubmitted) {
+                if (session.alreadySubmitted != cached.alreadySubmitted && UserDataScope.isCurrent(epoch)) {
                     replaceCachedSession(session)
                 }
                 return Result.success(session)
             }
         }
         return api.getPublicEvaluation(id).mapCatching { dto ->
-            dto.id?.let { memoryDetails = memoryDetails + (it to dto) }
-            dto.toSession(
+            val session = dto.toSession(
                 canAnswer = !submitted.contains(dto.id),
                 alreadySubmitted = submitted.contains(dto.id),
                 unlocked = loadUnlockedIds().contains(dto.id) || !dto.requiresAccessCode,
             )?.let(::applyAttemptProgress) ?: throw EvaluationApiException("Evaluation invalide")
-        }.onSuccess { session ->
-            replaceCachedSession(session)
+            if (UserDataScope.isCurrent(epoch)) {
+                dto.id?.let { memoryDetails = memoryDetails + (it to dto) }
+                replaceCachedSession(session)
+            }
+            session
         }
     }
 
     suspend fun getTakeSheet(id: Long): Result<EvaluationTakeSheet> {
+        val epoch = UserDataScope.snapshot()
         val token = AuthRepository.currentSession?.accessToken?.takeIf { it.isNotBlank() }
         val submitted = if (token != null) {
-            discoverSubmittedIds(token, setOf(id))
+            discoverSubmittedIds(token, setOf(id), epoch)
         } else {
             loadSubmittedIds()
         }
@@ -760,9 +784,13 @@ object EvaluationRepository {
     }
 
     suspend fun loadMySubmission(evaluationId: Long): Result<EvaluationSubmissionDetailDto> {
+        val epoch = UserDataScope.snapshot()
         val token = AuthRepository.currentSession?.accessToken?.takeIf { it.isNotBlank() }
             ?: return Result.failure(EvaluationApiException("Connectez-vous pour voir votre soumission."))
-        return api.getMySubmission(token, evaluationId).onSuccess { detail ->
+        return api.getMySubmission(token, evaluationId).onFailure { error ->
+            AuthRepository.clearSessionIfAuthFailure(error)
+        }.onSuccess { detail ->
+            if (!UserDataScope.isCurrent(epoch)) return@onSuccess
             val key = detail.evaluationId ?: evaluationId
             memoryMySubmissions = memoryMySubmissions + (key to detail)
             if (detail.hasRecordedSubmission()) {
@@ -779,6 +807,7 @@ object EvaluationRepository {
     }
 
     suspend fun createEvaluation(dao: EvaluationDAO): Result<EvaluationSession> {
+        val epoch = UserDataScope.snapshot()
         val token = AuthRepository.currentSession?.accessToken?.takeIf { it.isNotBlank() }
             ?: return Result.failure(EvaluationApiException("Connectez-vous pour creer une evaluation."))
         val request = dao.toCreateRequest(
@@ -805,13 +834,14 @@ object EvaluationRepository {
                 typeEvaluationName = dao.typeEvaluation ?: created.typeEvaluationName,
             )
         }.onSuccess { session ->
+            if (!UserDataScope.isCurrent(epoch)) return@onSuccess
             val current = cachedSessions().toMutableList()
             if (current.none { it.id == session.id }) {
                 current.add(0, session)
             }
             memoryMineIds = memoryMineIds + session.id
             memorySessions = current
-            persistCache(current)
+            persistCache(current, epoch.userId)
         }
     }
 
@@ -912,7 +942,11 @@ object EvaluationRepository {
     private fun attemptKey(userId: Long, evaluationId: Long): String =
         KEY_ATTEMPT_PREFIX + userId + "_e" + evaluationId
 
-    private suspend fun discoverSubmittedIds(token: String, candidateIds: Set<Long>): Set<Long> {
+    private suspend fun discoverSubmittedIds(
+        token: String,
+        candidateIds: Set<Long>,
+        epoch: UserSessionEpoch = UserDataScope.snapshot(),
+    ): Set<Long> {
         val known = loadSubmittedIds().toMutableSet()
         cachedSessions().forEach { session ->
             if (session.alreadySubmitted || session.status == EvaluationStatus.Completed) {
@@ -934,6 +968,7 @@ object EvaluationRepository {
                 }.awaitAll()
             }.filterNotNull()
         }
+        if (!UserDataScope.isCurrent(epoch)) return known
         found.forEach { (id, submission) ->
             memoryMySubmissions = memoryMySubmissions + (id to submission)
             markSubmitted(id)
@@ -1011,15 +1046,17 @@ object EvaluationRepository {
             cachedSession(id)?.compteurMinutes,
         )
 
-    private fun persistCache(items: List<EvaluationSession>) {
+    private fun persistCache(items: List<EvaluationSession>, userId: Long? = UserDataScope.currentUserId()) {
+        val key = UserDataScope.diskKey(KEY_EVAL_CACHE, userId) ?: return
         store.putString(
-            KEY_EVAL_CACHE,
+            key,
             json.encodeToString(EvaluationCache.serializer(), EvaluationCache(items = items.map { it.toCacheItem() })),
         )
     }
 
     private fun loadCache(): List<EvaluationSession> {
-        val raw = store.getString(KEY_EVAL_CACHE) ?: return emptyList()
+        val key = UserDataScope.diskKey(KEY_EVAL_CACHE) ?: return emptyList()
+        val raw = store.getString(key) ?: return emptyList()
         return runCatching {
             json.decodeFromString(EvaluationCache.serializer(), raw).items.map { it.toSession() }
         }.getOrDefault(emptyList())

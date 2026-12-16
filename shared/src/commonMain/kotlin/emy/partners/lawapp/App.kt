@@ -41,6 +41,7 @@ import emy.partners.lawapp.data.Constants
 import emy.partners.lawapp.data.local.AppPreferences
 import emy.partners.lawapp.data.remote.AppFailureReporter
 import emy.partners.lawapp.data.remote.auth.AuthRepository
+import emy.partners.lawapp.data.session.UserDataScope
 import emy.partners.lawapp.data.remote.evaluation.EvaluationRepository
 import emy.partners.lawapp.data.remote.quiz.QuizSummary
 import emy.partners.lawapp.domain.models.ContentDestination
@@ -546,10 +547,12 @@ private class ProfileScreen : UniqueLawAppScreen() {
         val navigator = LocalNavigator.currentOrThrow
         val scrollVertical = rememberPageScrollState(pageStateKey, topLevelDestinationKind)
 
+        val sessionEpoch by UserDataScope.epoch.collectAsState()
+        val session = remember(sessionEpoch.generation) { AuthRepository.currentSession }
         ProfilPage(
             modifier = Modifier.padding(top = context.contentPadding.calculateTopPadding()),
             scrollVertical = scrollVertical,
-            session = AuthRepository.currentSession,
+            session = session,
             onConnectClick = authActions.openLogin,
             onOpenSecurityEngagement = { navigator.push(SecurityEngagementScreen()) },
             onOpenPartnerRequest = { navigator.push(PartnerRequestScreen()) },
@@ -817,6 +820,11 @@ fun App() {
     val liquidState = rememberLiquidState()
     val createdEvaluations = remember { mutableStateListOf<EvaluationSession>() }
     val createdContents = remember { mutableStateListOf<UserGeneratedContent>() }
+    val sessionEpoch by UserDataScope.epoch.collectAsState()
+    LaunchedEffect(sessionEpoch.generation) {
+        createdEvaluations.clear()
+        createdContents.clear()
+    }
     val appState = remember(createdEvaluations, createdContents) {
         LawAppState(createdEvaluations, createdContents)
     }

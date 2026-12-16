@@ -20,6 +20,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import emy.partners.lawapp.data.local.AppLanguage
+import emy.partners.lawapp.data.session.UserDataScope
 import emy.partners.lawapp.data.remote.evaluation.EvaluationRepository
 import emy.partners.lawapp.data.remote.toUserMessage
 import emy.partners.lawapp.data.remote.evaluation.SubmissionHistoryItem
@@ -97,7 +99,8 @@ fun SessionHistoryBuild(
     scrollVertical: ScrollState = rememberScrollState(),
 ) {
     val english = LocalAppUiController.current.settings.language == AppLanguage.English
-    var evaluationItems by remember {
+    val sessionEpoch by UserDataScope.epoch.collectAsState()
+    var evaluationItems by remember(sessionEpoch.generation) {
         mutableStateOf(
             EvaluationRepository.submittedHistory().map { session ->
                 SubmissionHistoryItem(
@@ -107,7 +110,7 @@ fun SessionHistoryBuild(
             },
         )
     }
-    var quizzes by remember { mutableStateOf(QuizRepository.history()) }
+    var quizzes by remember(sessionEpoch.generation) { mutableStateOf(QuizRepository.history()) }
     var loading by remember { mutableStateOf(evaluationItems.isEmpty()) }
     var refreshing by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -133,8 +136,14 @@ fun SessionHistoryBuild(
             .onFailure { applyQuizzes() }
     }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(sessionEpoch.generation) {
         loading = evaluationItems.isEmpty()
+        if (sessionEpoch.userId == null) {
+            evaluationItems = emptyList()
+            quizzes = emptyList()
+            loading = false
+            return@LaunchedEffect
+        }
         refresh(force = evaluationItems.isEmpty())
         loading = false
     }

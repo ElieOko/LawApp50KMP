@@ -44,6 +44,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,6 +59,7 @@ import androidx.compose.foundation.ScrollState
 import emy.partners.lawapp.data.Constants
 import emy.partners.lawapp.data.local.AppLanguage
 import emy.partners.lawapp.data.remote.evaluation.EvaluationRepository
+import emy.partners.lawapp.data.session.UserDataScope
 import emy.partners.lawapp.data.remote.toUserMessage
 import emy.partners.lawapp.data.remote.userFacingMessage
 import emy.partners.lawapp.domain.models.EvaluationHubFilter
@@ -122,18 +124,27 @@ fun EvaluationPage(
     scrollVertical: ScrollState = rememberScrollState(),
 ) {
     val scope = rememberCoroutineScope()
-    var evaluations by remember { mutableStateOf(EvaluationRepository.cachedSessions()) }
-    var isInitialLoading by remember { mutableStateOf(evaluations.isEmpty()) }
+    val sessionEpoch by UserDataScope.epoch.collectAsState()
+    var evaluations by remember(sessionEpoch.generation) {
+        mutableStateOf(EvaluationRepository.cachedSessions())
+    }
+    var isInitialLoading by remember(sessionEpoch.generation) { mutableStateOf(evaluations.isEmpty()) }
     var isRefreshing by remember { mutableStateOf(false) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
-    var accessCode by remember { mutableStateOf("") }
-    var codeMessage by remember { mutableStateOf<String?>(null) }
+    var errorMessage by remember(sessionEpoch.generation) { mutableStateOf<String?>(null) }
+    var accessCode by remember(sessionEpoch.generation) { mutableStateOf("") }
+    var codeMessage by remember(sessionEpoch.generation) { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(sessionEpoch.generation) {
         val cached = EvaluationRepository.cachedSessions()
+        evaluations = cached
         if (cached.isNotEmpty()) {
-            evaluations = cached
             isInitialLoading = false
+        } else {
+            isInitialLoading = true
+        }
+        if (sessionEpoch.userId == null) {
+            isInitialLoading = false
+            return@LaunchedEffect
         }
         val loader = if (cached.isEmpty()) {
             EvaluationRepository.loadEvaluations()

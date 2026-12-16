@@ -5,6 +5,7 @@ import emy.partners.lawapp.data.local.createLocalStore
 import emy.partners.lawapp.data.remote.ApiConfig
 import emy.partners.lawapp.data.remote.AppJson
 import emy.partners.lawapp.data.remote.auth.AuthRepository
+import emy.partners.lawapp.data.session.UserDataScope
 import emy.partners.lawapp.data.remote.extractArray
 import emy.partners.lawapp.data.remote.AUTH_RECONNECT_MESSAGE
 import emy.partners.lawapp.data.remote.USER_FACING_ERROR_FALLBACK
@@ -248,22 +249,16 @@ object ContenuRepository {
         return disk
     }
 
+    fun clearSessionData() {
+        memoryCache = null
+        memoryLikedForUserId = null
+        lastViewedContenuId = null
+        store.remove(KEY_FEED_CACHE)
+    }
+
     /** Appele apres login/logout pour recalculer likedByMe selon le profil. */
     fun onAuthUserChanged() {
-        val userId = currentUserId()
-        if (memoryCache != null && memoryLikedForUserId == userId) {
-            return
-        }
-        val current = memoryCache ?: loadFeedCache()
-        if (current.isEmpty()) {
-            memoryCache = null
-            memoryLikedForUserId = userId
-            return
-        }
-        val reconciled = reconcileLikesForCurrentUser(current)
-        memoryCache = reconciled
-        memoryLikedForUserId = userId
-        persistFeedCache(reconciled)
+        clearSessionData()
     }
 
     fun lastViewedContenuId(): Long? = lastViewedContenuId
@@ -279,22 +274,27 @@ object ContenuRepository {
     }
 
     suspend fun loadHomeFeed(forceRefresh: Boolean = false): Result<List<ContenuFeedItem>> {
+        val epoch = UserDataScope.snapshot()
         if (!forceRefresh) {
             val cached = cachedFeed()
             if (cached.isNotEmpty()) {
                 return Result.success(cached)
             }
         }
-        val currentUserId = AuthRepository.currentSession?.profile?.userId
+        val currentUserId = epoch.userId
         return api.getPublicContenus().map { items ->
             val mapped = items.mapNotNull { it.toFeedItem(currentUserId) }
                 .sortedByDescending { it.createdAt.orEmpty() }
             val merged = applyLocalLikes(mapped, currentUserId)
-            persistFeedCache(merged)
-            memoryCache = merged
-            memoryLikedForUserId = currentUserId
-            retryPendingLikes()
+            if (UserDataScope.isCurrent(epoch)) {
+                persistFeedCache(merged, currentUserId)
+                memoryCache = merged
+                memoryLikedForUserId = currentUserId
+                retryPendingLikes()
+            }
             merged
+        }.onFailure { error ->
+            AuthRepository.clearSessionIfAuthFailure(error)
         }
     }
 
@@ -530,13 +530,17 @@ object ContenuRepository {
         )
     }
 
-    private fun persistFeedCache(items: List<ContenuFeedItem>) {
+    private fun persistFeedCache(
+        items: List<ContenuFeedItem>,
+        userId: Long? = currentUserId(),
+    ) {
+        val key = UserDataScope.diskKey(KEY_FEED_CACHE, userId) ?: return
         store.putString(
-            KEY_FEED_CACHE,
+            key,
             json.encodeToString(
                 ContenuFeedCache.serializer(),
                 ContenuFeedCache(
-                    likedForUserId = currentUserId(),
+                    likedForUserId = userId,
                     items = items,
                 ),
             ),
@@ -544,7 +548,8 @@ object ContenuRepository {
     }
 
     private fun loadFeedCache(): List<ContenuFeedItem> {
-        val raw = store.getString(KEY_FEED_CACHE) ?: return emptyList()
+        val key = UserDataScope.diskKey(KEY_FEED_CACHE) ?: return emptyList()
+        val raw = store.getString(key) ?: return emptyList()
         return runCatching {
             val cache = json.decodeFromString(ContenuFeedCache.serializer(), raw)
             val userId = currentUserId()

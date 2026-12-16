@@ -24,7 +24,10 @@ import io.ktor.http.isSuccess
 import io.ktor.http.takeFrom
 import kotlinx.serialization.builtins.ListSerializer
 import emy.partners.lawapp.data.remote.AppJson
+import emy.partners.lawapp.data.remote.isAuthFailure
 import emy.partners.lawapp.data.remote.sanitizeApiMessage
+import emy.partners.lawapp.data.session.UserDataScope
+import emy.partners.lawapp.data.session.resetUserScopedMemories
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
@@ -616,6 +619,9 @@ object AuthRepository {
 
     init {
         currentSession = loadSession()
+        if (UserDataScope.bind(currentSession?.profile?.userId)) {
+            resetUserScopedMemories()
+        }
     }
 
     suspend fun login(identifiant: String, password: String): Result<AuthSession> {
@@ -892,10 +898,16 @@ object AuthRepository {
         store.remove(KEY_PROFILE)
         store.remove(KEY_PENDING_ACCOUNT_IDS)
         store.remove(KEY_PENDING_ACCOUNT_NAMES)
-        emy.partners.lawapp.data.remote.contenu.ContenuRepository.onAuthUserChanged()
-        emy.partners.lawapp.data.remote.student.StudentRepository.clearCache()
-        emy.partners.lawapp.data.remote.payment.PaymentRepository.clearCache()
-        emy.partners.lawapp.data.remote.teacher.TeacherRepository.clearCache()
+        if (UserDataScope.bind(null)) {
+            resetUserScopedMemories()
+        }
+    }
+
+    fun clearSessionIfAuthFailure(error: Throwable) {
+        if (currentSession == null) return
+        if (error.isAuthFailure()) {
+            clearSession()
+        }
     }
 
     private suspend fun applyPendingAccountTypes() {
@@ -954,14 +966,7 @@ object AuthRepository {
     private fun persistSession(session: AuthSession) {
         val previousUserId = currentSession?.profile?.userId
         val previous = loadProfileOnly()?.takeIf { saved ->
-            val email = session.profile?.email
-            val userId = session.profile?.userId
-            when {
-                userId != null && saved.userId != null -> saved.userId == userId
-                !email.isNullOrBlank() && !saved.email.isNullOrBlank() ->
-                    saved.email.equals(email, ignoreCase = true)
-                else -> true
-            }
+            profileEligibleForMerge(saved, session.profile)
         }
         var mergedProfile = mergeProfiles(previous, session.profile)
         val userId = mergedProfile?.userId
@@ -979,7 +984,9 @@ object AuthRepository {
         store.putString(KEY_SESSION, json.encodeToString(AuthSession.serializer(), toStore))
         mergedProfile?.let { persistProfileOnly(it) }
         if (previousUserId != toStore.profile?.userId) {
-            emy.partners.lawapp.data.remote.contenu.ContenuRepository.onAuthUserChanged()
+            if (UserDataScope.bind(toStore.profile?.userId)) {
+                resetUserScopedMemories()
+            }
         }
     }
 
@@ -1101,6 +1108,20 @@ private fun mapProfileObject(obj: JsonObject): AuthUserProfile? {
             ?: runCatching { obj["account"]?.jsonObject?.stringOrNull("name") }.getOrNull(),
     )
     return profile.takeUnless { it.isEmpty() }
+}
+
+internal fun profileEligibleForMerge(
+    saved: AuthUserProfile,
+    incoming: AuthUserProfile?,
+): Boolean {
+    val email = incoming?.email
+    val userId = incoming?.userId
+    return when {
+        userId != null && saved.userId != null -> saved.userId == userId
+        !email.isNullOrBlank() && !saved.email.isNullOrBlank() ->
+            saved.email.equals(email, ignoreCase = true)
+        else -> false
+    }
 }
 
 internal fun mergeProfiles(
