@@ -101,6 +101,10 @@ data class AuthUserProfile(
     val avatarUri: String? = null,
     @JsonNames("is_partner", "isPartner")
     val partner: Boolean? = null,
+    @JsonNames("isAdmin", "admin")
+    val admin: Boolean? = null,
+    @JsonNames("isSuperAdmin", "superAdmin")
+    val superAdmin: Boolean? = null,
     val images: String? = null,
     val image: String? = null,
 ) {
@@ -161,6 +165,15 @@ data class AuthUserProfile(
 
     val isPartner: Boolean
         get() = partner == true
+
+    val isAdmin: Boolean
+        get() = admin == true
+
+    val isSuperAdmin: Boolean
+        get() = superAdmin == true
+
+    val canPublishContent: Boolean
+        get() = isPartner
 
     val resolvedAvatarUri: String?
         get() = avatarUri?.takeIf { it.isNotBlank() }

@@ -3,6 +3,7 @@ package emy.partners.lawapp
 import emy.partners.lawapp.data.remote.AppJson
 import emy.partners.lawapp.data.remote.auth.AuthUserProfile
 import emy.partners.lawapp.data.remote.auth.mergeProfiles
+import emy.partners.lawapp.data.remote.auth.parseAuthUserProfile
 import emy.partners.lawapp.data.remote.contenu.ContenuEntityDto
 import emy.partners.lawapp.data.remote.contenu.ContenuFeedItemDto
 import emy.partners.lawapp.data.remote.contenu.toFeedItem
@@ -126,5 +127,51 @@ class PartnerInteractiveMappingTest {
         val merged = mergeProfiles(guest, profile)!!
         assertTrue(merged.isPartner)
         assertEquals("https://cdn.lawapp50.com/a.png", merged.resolvedAvatarUri)
+        assertTrue(profile.canPublishContent)
+        assertFalse(guest.canPublishContent)
+    }
+
+    @Test
+    fun parsesMePayloadPartnerAdminAndSuperAdmin() {
+        val me = parseAuthUserProfile(
+            """
+            {
+              "user": {
+                "userId": 8,
+                "email": "partner@law.app",
+                "firstName": "Ada",
+                "lastName": "Okito",
+                "phone": "099",
+                "city": "Kinshasa",
+                "certified": true,
+                "premium": false,
+                "isPartner": true,
+                "isAdmin": true,
+                "isSuperAdmin": false,
+                "images": "https://cdn.lawapp50.com/a.png",
+                "image": "https://cdn.lawapp50.com/a.png"
+              },
+              "teacher": null,
+              "student": null
+            }
+            """.trimIndent(),
+        )
+        assertEquals(8L, me?.userId)
+        assertEquals("Ada", me?.firstName)
+        assertEquals("Okito", me?.lastName)
+        assertEquals("partner@law.app", me?.email)
+        assertTrue(me?.isPartner == true)
+        assertTrue(me?.isAdmin == true)
+        assertFalse(me?.isSuperAdmin == true)
+        assertTrue(me?.canPublishContent == true)
+        assertEquals("https://cdn.lawapp50.com/a.png", me?.resolvedAvatarUri)
+
+        val login = parseAuthUserProfile(
+            """{"member":{"user":{"userId":3,"email":"a@b.c","isPartner":false,"isAdmin":false,"isSuperAdmin":true}}}""",
+        )
+        assertEquals(3L, login?.userId)
+        assertFalse(login?.isPartner == true)
+        assertFalse(login?.canPublishContent == true)
+        assertTrue(login?.isSuperAdmin == true)
     }
 }

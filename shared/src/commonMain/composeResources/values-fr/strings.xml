@@ -159,6 +159,7 @@
     <string name="profile_role_teacher">Enseignant</string>
     <string name="profile_plan_standard">Standard</string>
     <string name="profile_plan_premium">Premium</string>
+    <string name="profile_partner_account">Compte partner</string>
     <string name="profile_email">E-mail</string>
     <string name="profile_username">Pseudo</string>
     <string name="profile_phone">Téléphone</string>

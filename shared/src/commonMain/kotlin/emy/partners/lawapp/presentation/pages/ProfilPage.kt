@@ -22,7 +22,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Handshake
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -129,6 +132,7 @@ import lawapp.shared.generated.resources.profile_delete_title
 import lawapp.shared.generated.resources.profile_logout_message
 import lawapp.shared.generated.resources.profile_logout_title
 import lawapp.shared.generated.resources.profile_photo_failed
+import lawapp.shared.generated.resources.profile_partner_account
 import lawapp.shared.generated.resources.profile_phone
 import lawapp.shared.generated.resources.profile_plan_premium
 import lawapp.shared.generated.resources.profile_plan_standard
@@ -278,8 +282,19 @@ fun ProfilBuild(
     var firstName by remember(profile?.firstName) { mutableStateOf(profile?.firstName.orEmpty()) }
     var lastName by remember(profile?.lastName) { mutableStateOf(profile?.lastName.orEmpty()) }
 
+    val partnerAccountLabel = stringResource(Res.string.profile_partner_account)
     val scope = rememberCoroutineScope()
     val pullState = rememberPullToRefreshState()
+
+    fun applyUpdatedSession(updated: AuthSession) {
+        currentSession = updated
+        email = updated.profile?.email.orEmpty()
+        pseudo = updated.profile?.username?.trimStart('@').orEmpty()
+        phone = updated.profile?.phone.orEmpty()
+        city = updated.profile?.city.orEmpty()
+        firstName = updated.profile?.firstName.orEmpty()
+        lastName = updated.profile?.lastName.orEmpty()
+    }
     val notSpecified = stringResource(Res.string.common_not_specified)
     val fallbackName = stringResource(Res.string.profile_user_fallback)
     val strRequiredTitle = stringResource(Res.string.profile_required_title)
@@ -307,6 +322,15 @@ fun ProfilBuild(
                     }
                 isSaving = false
             }
+        }
+    }
+
+    LaunchedEffect(isLoggedIn) {
+        if (!isLoggedIn) return@LaunchedEffect
+        AuthRepository.refreshProfile().onSuccess { updated ->
+            applyUpdatedSession(updated)
+            subscriptionPremium = PaymentRepository.isPremium(forceRefresh = true)
+                ?: updated.profile?.premium
         }
     }
 
@@ -514,13 +538,7 @@ fun ProfilBuild(
         scope.launch {
             AuthRepository.refreshProfile()
                 .onSuccess { updated ->
-                    currentSession = updated
-                    email = updated.profile?.email.orEmpty()
-                    pseudo = updated.profile?.username?.trimStart('@').orEmpty()
-                    phone = updated.profile?.phone.orEmpty()
-                    city = updated.profile?.city.orEmpty()
-                    firstName = updated.profile?.firstName.orEmpty()
-                    lastName = updated.profile?.lastName.orEmpty()
+                    applyUpdatedSession(updated)
                     subscriptionPremium = PaymentRepository.isPremium(forceRefresh = true)
                         ?: updated.profile?.premium
                     if (updated.profile?.isStudent == true) {
@@ -544,6 +562,15 @@ fun ProfilBuild(
         stringResource(Res.string.profile_plan_premium)
     } else {
         stringResource(Res.string.profile_plan_standard)
+    }
+    val headerSubtitle = if (isLoggedIn) {
+        joinMeta(
+            roleLabel,
+            partnerAccountLabel.takeIf { profile?.isPartner == true },
+            planLabel,
+        )
+    } else {
+        stringResource(Res.string.profile_guest_message)
     }
 
     PullToRefreshBox(
@@ -572,7 +599,9 @@ fun ProfilBuild(
                 } else {
                     stringResource(Res.string.profile_guest_title)
                 },
-                subtitle = if (isLoggedIn) joinMeta(roleLabel, planLabel) else stringResource(Res.string.profile_guest_message),
+                subtitle = headerSubtitle,
+                isPartner = profile?.isPartner == true,
+                partnerLabel = partnerAccountLabel,
                 onChangePhoto = if (isLoggedIn) pickPhoto else null,
                 changePhotoLabel = stringResource(Res.string.action_change_photo),
             )
@@ -1013,6 +1042,8 @@ private fun ProfileHeader(
     isLoggedIn: Boolean,
     displayName: String,
     subtitle: String,
+    isPartner: Boolean = false,
+    partnerLabel: String = "",
     onChangePhoto: (() -> Unit)?,
     changePhotoLabel: String,
 ) {
@@ -1070,6 +1101,35 @@ private fun ProfileHeader(
                 style = MaterialTheme.typography.bodyMedium,
                 color = Color.White.copy(alpha = 0.82f),
             )
+            if (isPartner) {
+                Spacer(Modifier.height(AppDimens.Space8))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(AppDimens.Space8),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(AppDimens.Radius12))
+                        .background(Color.White.copy(alpha = 0.16f))
+                        .padding(horizontal = AppDimens.Space12, vertical = AppDimens.Space4),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(AppDimens.StatusDot)
+                            .clip(CircleShape)
+                            .background(Color(0xFF3B82F6)),
+                    )
+                    Icon(
+                        imageVector = Icons.Outlined.Handshake,
+                        contentDescription = partnerLabel,
+                        tint = Color(0xFF93C5FD),
+                        modifier = Modifier.size(AppDimens.IconSizeSmall),
+                    )
+                    Text(
+                        text = partnerLabel,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Color.White,
+                    )
+                }
+            }
             if (onChangePhoto != null) {
                 Spacer(Modifier.height(AppDimens.Space4))
                 Text(
