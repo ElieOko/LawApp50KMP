@@ -12,17 +12,17 @@ import emy.partners.lawapp.data.remote.extractObject
 import emy.partners.lawapp.data.remote.formatApiError
 import emy.partners.lawapp.data.remote.runCatchingExceptCancellation
 import emy.partners.lawapp.data.remote.withBearerToken
-import emy.partners.lawapp.data.remote.withMultipartBearerToken
 import io.ktor.client.HttpClient
-import io.ktor.client.request.forms.formData
-import io.ktor.client.request.forms.submitFormWithBinaryData
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsBytes
 import io.ktor.client.statement.bodyAsText
-import io.ktor.http.Headers
+import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
+import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import io.ktor.http.takeFrom
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -106,50 +106,15 @@ class DocumentApi(
         json.decodeFromJsonElement(DocumentEntityDto.serializer(), obj)
     }
 
-    suspend fun uploadDocument(
+    suspend fun createDocument(
         accessToken: String,
         payload: PublishDocumentPayload,
     ): Result<DocumentEntityDto> = runCatching {
-        val response = client.submitFormWithBinaryData(
-            url = "${ApiConfig.BASE_URL}/api/v1/private/document/upload",
-            formData = formData {
-                append("title", payload.title)
-                append("description", payload.description)
-                append("typeDocument", payload.typeDocumentId.toString())
-                append("resourceKind", payload.resourceKind)
-                append("price", payload.price.toString())
-                payload.deviseId?.let { append("deviseId", it.toString()) }
-                append("commissionPercent", payload.commissionPercent.toString())
-                append("is_view", payload.view.toString())
-                append("view", payload.view.toString())
-                append(
-                    key = "fileBook",
-                    value = payload.fileBytes,
-                    headers = Headers.build {
-                        append(HttpHeaders.ContentType, payload.fileMimeType)
-                        append(HttpHeaders.ContentDisposition, "filename=\"${payload.fileName}\"")
-                    },
-                )
-                val backgroundBytes = payload.backgroundBytes
-                if (backgroundBytes != null && backgroundBytes.isNotEmpty()) {
-                    append(
-                        key = "backGroundImage",
-                        value = backgroundBytes,
-                        headers = Headers.build {
-                            append(
-                                HttpHeaders.ContentType,
-                                payload.backgroundMimeType?.takeIf { it.isNotBlank() } ?: "image/jpeg",
-                            )
-                            append(
-                                HttpHeaders.ContentDisposition,
-                                "filename=\"${payload.backgroundFileName ?: "cover.jpg"}\"",
-                            )
-                        },
-                    )
-                }
-            },
-        ) {
-            withMultipartBearerToken(accessToken)
+        val response = client.post {
+            url.takeFrom("${ApiConfig.BASE_URL}/api/v1/private/document")
+            withBearerToken(accessToken)
+            contentType(ContentType.Application.Json)
+            setBody(payload.toCreateRequest())
         }
         val body = response.bodyAsText()
         if (!response.status.isSuccess()) {
@@ -167,6 +132,7 @@ class DocumentApi(
     }
 
     suspend fun downloadBytes(url: String, accessToken: String?): ByteArray {
+        decodeDocumentDataUrl(url)?.takeIf { it.isNotEmpty() }?.let { return it }
         val visited = mutableSetOf<String>()
         var current = resolveDocumentUrl(url)
         var lastError: String? = null
@@ -377,24 +343,30 @@ object DocumentRepository {
         val backgroundBytes = backgroundUri?.takeIf { it.isNotBlank() }?.let { uri ->
             emy.partners.lawapp.data.remote.contenu.readUriBytes(uri)
         }
+        val safePrice = price.coerceAtLeast(0L)
         val payload = PublishDocumentPayload(
             title = title.trim(),
             description = description.trim(),
             typeDocumentId = typeDocumentId,
-            price = price.coerceAtLeast(0L),
+            price = safePrice,
             deviseId = deviseId,
-            commissionPercent = if (price > 0L) DOCUMENT_COMMISSION_PERCENT else 0.0,
-            fileName = prepared.first,
-            fileMimeType = prepared.second,
-            fileBytes = prepared.third,
-            backgroundFileName = backgroundFileName,
-            backgroundMimeType = backgroundMimeType,
-            backgroundBytes = backgroundBytes,
+            commissionPercent = DOCUMENT_COMMISSION_PERCENT.takeIf { safePrice > 0L },
+            fileBook = documentFileReference(fileUri, prepared.second, prepared.third),
+            backGroundImage = backgroundBytes
+                ?.takeIf { it.isNotEmpty() }
+                ?.let { bytes ->
+                    documentFileReference(
+                        sourceUri = backgroundUri.orEmpty(),
+                        mimeType = backgroundMimeType?.takeIf { it.isNotBlank() } ?: "image/jpeg",
+                        bytes = bytes,
+                    )
+                },
             view = view,
+            userId = AuthRepository.currentSession?.profile?.userId,
         )
         val types = typesState.value.ifEmpty { loadTypes().getOrDefault(emptyList()) }
         val devises = devisesState.value.ifEmpty { loadDevises().getOrDefault(emptyList()) }
-        return api.uploadDocument(token, payload).mapCatching { dto ->
+        return api.createDocument(token, payload).mapCatching { dto ->
             dto.toLibraryDocument(types, devises) ?: LibraryDocument(
                 id = dto.id ?: 0L,
                 userId = dto.userId,
@@ -424,6 +396,11 @@ object DocumentRepository {
         val value = url.trim()
         if (value.startsWith("content:") || value.startsWith("file:") || value.startsWith("/")) {
             return@runCatchingExceptCancellation value
+        }
+        decodeDocumentDataUrl(value)?.takeIf { it.isNotEmpty() }?.let { bytes ->
+            val suffix = if (bytes.looksLikePdf()) "pdf" else "bin"
+            return@runCatchingExceptCancellation writeCacheFile(bytes, "explore-data.${value.hashCode()}.$suffix")
+                ?: throw DocumentApiException("Impossible d’enregistrer le PDF localement.")
         }
         val token = AuthRepository.liveAccessToken()
         val bytes = api.downloadBytes(resolveDocumentUrl(value), token)
