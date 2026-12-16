@@ -145,7 +145,10 @@ import lawapp.shared.generated.resources.publish_interactive
 import lawapp.shared.generated.resources.publish_interactive_hint
 import lawapp.shared.generated.resources.publish_show_price
 import lawapp.shared.generated.resources.publish_show_price_hint
+import lawapp.shared.generated.resources.action_ok
+import lawapp.shared.generated.resources.partner_request_cta
 import lawapp.shared.generated.resources.partner_required_message
+import lawapp.shared.generated.resources.partner_required_pending_message
 import lawapp.shared.generated.resources.partner_required_title
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.painterResource
@@ -163,10 +166,19 @@ fun ContentCreatePage(
     modifier: Modifier = Modifier,
     initialDestination: ContentDestination = ContentDestination.Home,
     onBack: () -> Unit = {},
+    onRequestPartnership: () -> Unit = {},
     onPublish: (UserGeneratedContentDraft) -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val session = AuthRepository.currentSession
+    var partnerRequest by remember { mutableStateOf(AuthRepository.cachedPartnerRequest()) }
+    LaunchedEffect(session?.accessToken) {
+        if (!session?.accessToken.isNullOrBlank()) {
+            AuthRepository.loadPartnerRequest(forceRefresh = true).onSuccess { current ->
+                partnerRequest = current
+            }
+        }
+    }
     val authorMe = stringResource(Res.string.publish_author_me)
     val authorName = remember(session, authorMe) {
         session?.profile?.let { profile ->
@@ -289,10 +301,25 @@ fun ContentCreatePage(
     }
 
     if (session != null && session.profile?.canPublishContent != true) {
+        val pendingRequest = partnerRequest?.isPending == true
         AuthMessageDialog(
             title = stringResource(Res.string.partner_required_title),
-            message = stringResource(Res.string.partner_required_message),
-            onConfirm = onBack,
+            message = stringResource(
+                if (pendingRequest) {
+                    Res.string.partner_required_pending_message
+                } else {
+                    Res.string.partner_required_message
+                }
+            ),
+            confirmLabel = if (pendingRequest) {
+                stringResource(Res.string.action_ok)
+            } else {
+                stringResource(Res.string.partner_request_cta)
+            },
+            onConfirm = if (pendingRequest) onBack else onRequestPartnership,
+            secondaryLabel = stringResource(Res.string.action_ok).takeUnless { pendingRequest },
+            onSecondary = onBack.takeUnless { pendingRequest },
+            onDismiss = onBack,
         )
     }
     popup?.let { dialog ->

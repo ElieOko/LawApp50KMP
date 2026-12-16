@@ -412,10 +412,13 @@ internal fun AuthMessageDialog(
     message: String,
     confirmLabel: String = "OK",
     onConfirm: () -> Unit,
+    secondaryLabel: String? = null,
+    onSecondary: (() -> Unit)? = null,
+    onDismiss: () -> Unit = onConfirm,
 ) {
     val displayMessage = userFacingMessage(message)
     val palette = rememberAuthPalette()
-    androidx.compose.ui.window.Dialog(onDismissRequest = onConfirm) {
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -440,6 +443,12 @@ internal fun AuthMessageDialog(
                 text = confirmLabel,
                 onClick = onConfirm
             )
+            if (!secondaryLabel.isNullOrBlank() && onSecondary != null) {
+                AuthSecondaryButton(
+                    text = secondaryLabel,
+                    onClick = onSecondary,
+                )
+            }
         }
     }
 }

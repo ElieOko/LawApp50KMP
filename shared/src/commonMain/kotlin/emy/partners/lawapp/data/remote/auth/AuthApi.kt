@@ -185,6 +185,10 @@ class AuthApi(
     }
 
     suspend fun fetchMyProfile(accessToken: String): Result<AuthUserProfile> {
+        return fetchMeSnapshot(accessToken).map { it.profile }
+    }
+
+    internal suspend fun fetchMeSnapshot(accessToken: String): Result<MeSnapshot> {
         return runCatching {
             val response = client.get {
                 url.takeFrom("${ApiConfig.BASE_URL}/api/v1/protected/me")
@@ -196,7 +200,56 @@ class AuthApi(
                     extractMessage(bodyText) ?: "Profil indisponible (${response.status.value})"
                 )
             }
-            parseAuthUserProfile(bodyText, json) ?: throw AuthApiException("Reponse profil invalide")
+            val profile = parseAuthUserProfile(bodyText, json)
+                ?: throw AuthApiException("Reponse profil invalide")
+            MeSnapshot(
+                profile = profile,
+                partnerRequest = parsePartnerRequest(bodyText, json),
+            )
+        }
+    }
+
+    suspend fun fetchPartnerRequest(accessToken: String): Result<PartnerRequestDto?> {
+        return runCatching {
+            val response = client.get {
+                url.takeFrom("${ApiConfig.BASE_URL}/api/v1/protected/me/partner-request")
+                withBearerToken(accessToken)
+            }
+            val bodyText = response.bodyAsText()
+            if (!response.status.isSuccess()) {
+                throw AuthApiException(
+                    extractMessage(bodyText)
+                        ?: "Demande de partenariat indisponible (${response.status.value})"
+                )
+            }
+            parsePartnerRequest(bodyText, json)
+        }
+    }
+
+    suspend fun submitPartnerRequest(
+        accessToken: String,
+        message: String?,
+    ): Result<PartnerRequestDto> {
+        return runCatching {
+            val response = client.post {
+                url.takeFrom("${ApiConfig.BASE_URL}/api/v1/protected/me/partner-request")
+                withBearerToken(accessToken)
+                contentType(ContentType.Application.Json)
+                setBody(
+                    PartnerRequestSubmitRequest(
+                        message = message?.trim()?.takeIf { it.isNotBlank() },
+                    )
+                )
+            }
+            val bodyText = response.bodyAsText()
+            if (!response.status.isSuccess()) {
+                throw AuthApiException(
+                    extractMessage(bodyText)
+                        ?: "Demande de partenariat impossible (${response.status.value})"
+                )
+            }
+            parsePartnerRequest(bodyText, json)
+                ?: throw AuthApiException("Reponse de demande de partenariat invalide")
         }
     }
 
@@ -375,7 +428,11 @@ class AuthApi(
 
         val userId = profile?.userId ?: jwtProfile?.userId
         if (session.accessToken.isNotBlank()) {
-            val me = fetchMyProfile(session.accessToken).getOrNull()
+            val meSnapshot = fetchMeSnapshot(session.accessToken).getOrNull()
+            val me = meSnapshot?.profile
+            if (meSnapshot != null) {
+                AuthRepository.rememberPartnerRequest(meSnapshot.partnerRequest)
+            }
             profile = mergeProfiles(profile, me)
             if (userId != null) {
                 val remote = fetchUserProfile(userId, session.accessToken).getOrNull()
@@ -545,6 +602,16 @@ object AuthRepository {
     var currentSession: AuthSession? = null
         private set
 
+    private var memoryPartnerRequest: PartnerRequestDto? = null
+    private var partnerRequestLoaded: Boolean = false
+
+    fun cachedPartnerRequest(): PartnerRequestDto? = memoryPartnerRequest
+
+    fun rememberPartnerRequest(request: PartnerRequestDto?) {
+        memoryPartnerRequest = request
+        partnerRequestLoaded = true
+    }
+
     init {
         currentSession = loadSession()
     }
@@ -638,8 +705,12 @@ object AuthRepository {
         if (session.accessToken.isBlank()) {
             return Result.failure(AuthApiException("Token manquant"))
         }
-        val meResult = api.fetchMyProfile(session.accessToken)
-        val me = meResult.getOrNull()
+        val meResult = api.fetchMeSnapshot(session.accessToken)
+        val meSnapshot = meResult.getOrNull()
+        if (meSnapshot != null) {
+            rememberPartnerRequest(meSnapshot.partnerRequest)
+        }
+        val me = meSnapshot?.profile
         val userId = me?.userId ?: session.profile?.userId
         val remote = if (userId != null) {
             api.fetchUserProfile(userId, session.accessToken).getOrNull()
@@ -665,6 +736,31 @@ object AuthRepository {
         )
         persistSession(merged)
         return Result.success(merged)
+    }
+
+    suspend fun loadPartnerRequest(forceRefresh: Boolean = false): Result<PartnerRequestDto?> {
+        val session = currentSession
+            ?: return Result.failure(AuthApiException("Session absente"))
+        if (session.accessToken.isBlank()) {
+            return Result.failure(AuthApiException("Token manquant"))
+        }
+        if (!forceRefresh && partnerRequestLoaded) {
+            return Result.success(memoryPartnerRequest)
+        }
+        return api.fetchPartnerRequest(session.accessToken).onSuccess { request ->
+            rememberPartnerRequest(request)
+        }
+    }
+
+    suspend fun submitPartnerRequest(message: String?): Result<PartnerRequestDto> {
+        val session = currentSession
+            ?: return Result.failure(AuthApiException("Session absente"))
+        if (session.accessToken.isBlank()) {
+            return Result.failure(AuthApiException("Token manquant"))
+        }
+        return api.submitPartnerRequest(session.accessToken, message).onSuccess { request ->
+            rememberPartnerRequest(request)
+        }
     }
 
     suspend fun updateProfile(request: UserRequestChange): Result<AuthSession> {
@@ -785,6 +881,8 @@ object AuthRepository {
 
     fun clearSession() {
         currentSession = null
+        memoryPartnerRequest = null
+        partnerRequestLoaded = false
         memorySelectableAccounts = emptyList()
         pendingAccountIds = emptyList()
         pendingAccountNames = emptyList()

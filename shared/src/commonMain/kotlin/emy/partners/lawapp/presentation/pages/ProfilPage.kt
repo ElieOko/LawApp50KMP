@@ -51,6 +51,7 @@ import emy.partners.lawapp.data.local.AppLanguage
 import emy.partners.lawapp.data.remote.auth.AuthRepository
 import emy.partners.lawapp.data.remote.auth.AuthSession
 import emy.partners.lawapp.data.remote.auth.AuthUserProfile
+import emy.partners.lawapp.data.remote.auth.PartnerRequestDto
 import emy.partners.lawapp.data.remote.auth.SelectableAccountDto
 import emy.partners.lawapp.data.remote.auth.UserRequestChange
 import emy.partners.lawapp.data.remote.toUserMessage
@@ -132,6 +133,9 @@ import lawapp.shared.generated.resources.profile_delete_title
 import lawapp.shared.generated.resources.profile_logout_message
 import lawapp.shared.generated.resources.profile_logout_title
 import lawapp.shared.generated.resources.profile_photo_failed
+import lawapp.shared.generated.resources.partner_request_cta
+import lawapp.shared.generated.resources.partner_request_new
+import lawapp.shared.generated.resources.partner_request_pending
 import lawapp.shared.generated.resources.profile_partner_account
 import lawapp.shared.generated.resources.profile_phone
 import lawapp.shared.generated.resources.profile_plan_premium
@@ -181,6 +185,7 @@ fun ProfilPage(
     session: AuthSession? = AuthRepository.currentSession,
     onConnectClick: () -> Unit = {},
     onOpenSecurityEngagement: () -> Unit = {},
+    onOpenPartnerRequest: () -> Unit = {},
 ) {
     ProfilBuild(
         modifier = modifier,
@@ -188,6 +193,7 @@ fun ProfilPage(
         session = session,
         onConnectClick = onConnectClick,
         onOpenSecurityEngagement = onOpenSecurityEngagement,
+        onOpenPartnerRequest = onOpenPartnerRequest,
     )
 }
 
@@ -199,6 +205,7 @@ fun ProfilBuild(
     session: AuthSession? = AuthRepository.currentSession,
     onConnectClick: () -> Unit = {},
     onOpenSecurityEngagement: () -> Unit = {},
+    onOpenPartnerRequest: () -> Unit = {},
 ) {
     var currentSession by remember(session) { mutableStateOf(session) }
     val isLoggedIn = !currentSession?.accessToken.isNullOrBlank()
@@ -274,6 +281,9 @@ fun ProfilBuild(
     var teacherProfileDone by remember(profile?.userId) {
         mutableStateOf(TeacherRepository.isTeacherProfileCompleted(profile?.userId))
     }
+    var partnerRequest by remember(profile?.userId) {
+        mutableStateOf(AuthRepository.cachedPartnerRequest())
+    }
 
     var email by remember(profile?.email) { mutableStateOf(profile?.email.orEmpty()) }
     var pseudo by remember(profile?.username) { mutableStateOf(profile?.username?.trimStart('@').orEmpty()) }
@@ -329,8 +339,12 @@ fun ProfilBuild(
         if (!isLoggedIn) return@LaunchedEffect
         AuthRepository.refreshProfile().onSuccess { updated ->
             applyUpdatedSession(updated)
+            partnerRequest = AuthRepository.cachedPartnerRequest()
             subscriptionPremium = PaymentRepository.isPremium(forceRefresh = true)
                 ?: updated.profile?.premium
+        }
+        AuthRepository.loadPartnerRequest(forceRefresh = true).onSuccess { current ->
+            partnerRequest = current
         }
     }
 
@@ -539,12 +553,16 @@ fun ProfilBuild(
             AuthRepository.refreshProfile()
                 .onSuccess { updated ->
                     applyUpdatedSession(updated)
+                    partnerRequest = AuthRepository.cachedPartnerRequest()
                     subscriptionPremium = PaymentRepository.isPremium(forceRefresh = true)
                         ?: updated.profile?.premium
                     if (updated.profile?.isStudent == true) {
                         StudentRepository.loadMyAcademicPath(forceRefresh = true).onSuccess { path ->
                             academicPath = path
                         }
+                    }
+                    AuthRepository.loadPartnerRequest(forceRefresh = true).onSuccess { current ->
+                        partnerRequest = current
                     }
                 }
                 .onFailure { error ->
@@ -975,6 +993,12 @@ fun ProfilBuild(
                 }
 
                 Spacer(Modifier.height(AppDimens.Space12))
+                PartnerRequestCta(
+                    isPartner = profile?.isPartner == true,
+                    request = partnerRequest,
+                    onClick = onOpenPartnerRequest,
+                )
+                Spacer(Modifier.height(AppDimens.Space12))
                 ProfileSettingsCard(
                     themeOpen = themeOpen,
                     languageOpen = languageOpen,
@@ -1389,6 +1413,27 @@ private fun ProfileInfoRow(
             color = MaterialTheme.colorScheme.onSurface,
         )
     }
+}
+
+@Composable
+private fun PartnerRequestCta(
+    isPartner: Boolean,
+    request: PartnerRequestDto?,
+    onClick: () -> Unit,
+) {
+    val label = when {
+        isPartner -> stringResource(Res.string.profile_partner_account)
+        request?.isPending == true -> stringResource(Res.string.partner_request_pending)
+        request?.isRejected == true -> stringResource(Res.string.partner_request_new)
+        else -> stringResource(Res.string.partner_request_cta)
+    }
+    val grayed = isPartner || request?.isPending == true
+    PrimaryButton(
+        text = label,
+        onClick = onClick,
+        enabled = !isPartner,
+        visuallyEnabled = !grayed,
+    )
 }
 
 private fun profileInitials(profile: AuthUserProfile?): String {

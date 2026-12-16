@@ -2,8 +2,10 @@ package emy.partners.lawapp
 
 import emy.partners.lawapp.data.remote.AppJson
 import emy.partners.lawapp.data.remote.auth.AuthUserProfile
+import emy.partners.lawapp.data.remote.auth.canSubmit
 import emy.partners.lawapp.data.remote.auth.mergeProfiles
 import emy.partners.lawapp.data.remote.auth.parseAuthUserProfile
+import emy.partners.lawapp.data.remote.auth.parsePartnerRequest
 import emy.partners.lawapp.data.remote.contenu.ContenuEntityDto
 import emy.partners.lawapp.data.remote.contenu.ContenuFeedItemDto
 import emy.partners.lawapp.data.remote.contenu.toFeedItem
@@ -173,5 +175,54 @@ class PartnerInteractiveMappingTest {
         assertFalse(login?.isPartner == true)
         assertFalse(login?.canPublishContent == true)
         assertTrue(login?.isSuperAdmin == true)
+    }
+
+    @Test
+    fun parsesPartnerRequestFromMeAndCurrentEndpoints() {
+        val pending = parsePartnerRequest(
+            """
+            {
+              "user": { "userId": 8, "email": "a@b.c", "isPartner": false },
+              "partnerRequest": {
+                "id": 12,
+                "userId": 8,
+                "status": "pending",
+                "message": "Je veux publier",
+                "createdAt": "2026-12-16T10:00:00Z"
+              }
+            }
+            """.trimIndent(),
+        )
+        assertEquals(12L, pending?.id)
+        assertTrue(pending?.isPending == true)
+        assertEquals("Je veux publier", pending?.message)
+        assertFalse(pending.canSubmit(isPartner = false))
+        assertFalse(pending.canSubmit(isPartner = true))
+
+        val none = parsePartnerRequest(
+            """{"user":{"userId":8,"isPartner":false},"partnerRequest":null}""",
+        )
+        assertEquals(null, none)
+        assertTrue(none.canSubmit(isPartner = false))
+        assertFalse(none.canSubmit(isPartner = true))
+
+        val current = parsePartnerRequest(
+            """{"request":{"id":4,"status":"rejected","rejectionReason":"Dossier incomplet"}}""",
+        )
+        assertTrue(current?.isRejected == true)
+        assertEquals("Dossier incomplet", current?.rejectionReason)
+        assertTrue(current.canSubmit(isPartner = false))
+
+        val submitted = parsePartnerRequest(
+            """{"message":"Demande enregistree","request":{"id":9,"status":"pending"}}""",
+        )
+        assertTrue(submitted?.isPending == true)
+        assertEquals(9L, submitted?.id)
+
+        val accepted = parsePartnerRequest(
+            """{"request":{"id":2,"status":"accepted"}}""",
+        )
+        assertTrue(accepted?.isAccepted == true)
+        assertFalse(accepted.canSubmit(isPartner = true))
     }
 }
