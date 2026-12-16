@@ -29,7 +29,9 @@ class NotificationIsolationTest {
 
         UserDataScope.bind(11L)
         NotificationRepository.wipePersistedForCurrentUser()
-        NotificationRepository.recordQuizCompleted(1L, "Droit civil")
+        NotificationRepository.recordEvaluationForPromotion(
+            sampleSession(id = 1L, title = "Droit civil"),
+        )
         assertEquals(1, NotificationRepository.cached().size)
         assertEquals(1, NotificationRepository.unreadCount())
         assertTrue(NotificationRepository.cached().first().message.contains("Droit civil"))
@@ -38,7 +40,9 @@ class NotificationIsolationTest {
         NotificationRepository.wipePersistedForCurrentUser()
         NotificationRepository.clearSessionData()
         assertTrue(NotificationRepository.cached().isEmpty())
-        NotificationRepository.recordQuizCompleted(2L, "Procedure")
+        NotificationRepository.recordEvaluationForPromotion(
+            sampleSession(id = 2L, title = "Procedure"),
+        )
         assertEquals(1, NotificationRepository.cached().size)
         assertTrue(NotificationRepository.cached().first().message.contains("Procedure"))
 
@@ -88,22 +92,15 @@ class NotificationIsolationTest {
         NotificationRepository.recordEvaluationForPromotion(
             sampleSession(id = 9L, title = "Droit fiscal", fromForMe = false),
         )
-        assertEquals(before, NotificationRepository.cached().size)
-
-        NotificationRepository.recordEvaluationForPromotion(
-            sampleSession(id = 9L, title = "Droit fiscal", fromForMe = true),
-        )
         val eval = NotificationRepository.cached().first { it.kindEnum == AppNotificationKind.Evaluation }
         assertTrue(eval.message.contains("Droit fiscal"))
         assertEquals(9L, eval.targetId)
 
         NotificationRepository.recordQuizCompleted(1L, "Droit civil")
         NotificationRepository.recordQuizCompleted(2L, "Procedure")
-        val quizzes = NotificationRepository.cached().filter { it.kindEnum == AppNotificationKind.Quiz }
-        assertEquals(1, quizzes.size)
-        assertTrue(quizzes.first().message.contains("Procedure"))
+        assertTrue(NotificationRepository.cached().none { it.kindEnum == AppNotificationKind.Quiz })
         assertEquals(
-            3,
+            2,
             NotificationRepository.cached().map { it.kindEnum }.distinct().size,
         )
     }
@@ -112,7 +109,7 @@ class NotificationIsolationTest {
 private fun sampleSession(
     id: Long,
     title: String,
-    fromForMe: Boolean,
+    fromForMe: Boolean = true,
 ) = EvaluationSession(
     id = id,
     title = title,

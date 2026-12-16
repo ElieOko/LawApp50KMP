@@ -62,7 +62,7 @@ import emy.partners.lawapp.presentation.pages.auth.LocalAuthActions
 import emy.partners.lawapp.presentation.components.basics.ContentPublication
 import emy.partners.lawapp.presentation.components.basics.IconColumnPub
 import emy.partners.lawapp.presentation.media.feedMediaImageRequest
-import emy.partners.lawapp.presentation.share.shareLawAppInvite
+import emy.partners.lawapp.presentation.share.shareLawAppInviteWithPoster
 import io.github.fletchmckee.liquid.liquefiable
 import io.github.fletchmckee.liquid.rememberLiquidState
 import kotlinx.coroutines.launch
@@ -301,12 +301,7 @@ fun HomeBuild(
                                                 },
                                                 eventComment = { showComments = true },
                                                 onShareClick = {
-                                                    scope.launch {
-                                                        val logo = runCatching {
-                                                            Res.readBytes("drawable/app_.png")
-                                                        }.getOrNull()
-                                                        shareLawAppInvite(logo)
-                                                    }
+                                                    scope.launch { shareLawAppInviteWithPoster() }
                                                 },
                                             )
                                         }

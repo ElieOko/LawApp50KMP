@@ -51,7 +51,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import emy.partners.lawapp.data.session.UserDataScope
-import emy.partners.lawapp.data.remote.notification.NotificationRepository
 import emy.partners.lawapp.data.remote.quiz.QuizRepository
 import emy.partners.lawapp.data.remote.quiz.QuizSummary
 import emy.partners.lawapp.data.remote.quiz.matchesQuizQuery
@@ -70,7 +69,6 @@ import kotlinx.coroutines.launch
 import lawapp.shared.generated.resources.Res
 import lawapp.shared.generated.resources.action_create_quiz
 import lawapp.shared.generated.resources.common_dot_separator
-import lawapp.shared.generated.resources.eval_badge_ungraded
 import lawapp.shared.generated.resources.quiz_empty_message
 import lawapp.shared.generated.resources.quiz_empty_search
 import lawapp.shared.generated.resources.quiz_empty_title
@@ -89,6 +87,7 @@ import lawapp.shared.generated.resources.quiz_stats_none_done
 import lawapp.shared.generated.resources.quiz_stats_none_todo
 import lawapp.shared.generated.resources.quiz_stats_one_done
 import lawapp.shared.generated.resources.quiz_stats_one_todo
+import lawapp.shared.generated.resources.quiz_redo
 import lawapp.shared.generated.resources.quiz_status_done
 import lawapp.shared.generated.resources.quiz_status_progress
 import lawapp.shared.generated.resources.quiz_title
@@ -135,9 +134,6 @@ fun QuizPage(
         loader
             .onSuccess {
                 quizzes = it
-                quizzes.filter { quiz -> quiz.completed }.forEach { quiz ->
-                    NotificationRepository.recordQuizCompleted(quiz.id, quiz.title)
-                }
                 errorMessage = null
             }
             .onFailure {
@@ -160,9 +156,6 @@ fun QuizPage(
                 QuizRepository.refreshQuizzes()
                     .onSuccess {
                         quizzes = it
-                        quizzes.filter { quiz -> quiz.completed }.forEach { quiz ->
-                            NotificationRepository.recordQuizCompleted(quiz.id, quiz.title)
-                        }
                         errorMessage = null
                     }
                     .onFailure {
@@ -559,12 +552,12 @@ private fun QuizListCard(
                 }
             }
             when {
-                score != null -> StatusBadge(
-                    text = "$score %",
+                quiz.completed -> StatusBadge(
+                    text = stringResource(Res.string.quiz_redo),
                     tone = StatusBadgeTone.Neutral,
                 )
-                quiz.completed -> StatusBadge(
-                    text = stringResource(Res.string.eval_badge_ungraded),
+                score != null -> StatusBadge(
+                    text = "$score %",
                     tone = StatusBadgeTone.Neutral,
                 )
             }

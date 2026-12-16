@@ -51,13 +51,13 @@ import androidx.compose.ui.unit.dp
 import emy.partners.lawapp.data.remote.quiz.QuizAnswerItemRequest
 import emy.partners.lawapp.data.remote.quiz.QuizPlayContent
 import emy.partners.lawapp.data.remote.quiz.QuizPlayLevel
-import emy.partners.lawapp.data.remote.notification.NotificationRepository
 import emy.partners.lawapp.data.remote.quiz.QuizRepository
 import emy.partners.lawapp.data.remote.toUserMessage
 import emy.partners.lawapp.domain.models.QuizQuestion
 import emy.partners.lawapp.presentation.ui.AppDimens
 import emy.partners.lawapp.presentation.ui.LawAppPreview
 import emy.partners.lawapp.presentation.ui.components.AppProgressBar
+import emy.partners.lawapp.presentation.ui.components.PrimaryButton
 import emy.partners.lawapp.presentation.ui.components.ScoreBlock
 import emy.partners.lawapp.presentation.ui.components.StatusBadge
 import emy.partners.lawapp.presentation.ui.components.StatusBadgeTone
@@ -77,6 +77,8 @@ import lawapp.shared.generated.resources.quiz_passed
 import lawapp.shared.generated.resources.quiz_your_answer
 import lawapp.shared.generated.resources.quiz_next_level
 import lawapp.shared.generated.resources.quiz_next_question
+import lawapp.shared.generated.resources.quiz_redo
+import lawapp.shared.generated.resources.quiz_redo_message
 import lawapp.shared.generated.resources.quiz_status_done
 import org.jetbrains.compose.resources.stringResource
 
@@ -98,6 +100,10 @@ fun QuizPlayPage(
     val answers = remember { mutableStateMapOf<Long, Int>() }
     var finished by remember { mutableStateOf<QuizFinishResult?>(null) }
     var isSubmitting by remember { mutableStateOf(false) }
+    var retake by remember { mutableStateOf(false) }
+    val alreadyCompleted = remember(quizId) {
+        QuizRepository.cachedQuizzes().firstOrNull { it.id == quizId }?.completed == true
+    }
 
     LaunchedEffect(quizId) {
         isLoading = true
@@ -140,10 +146,30 @@ fun QuizPlayPage(
                     onBack = onBack,
                 )
             }
+            alreadyCompleted && !retake && finished == null -> {
+                PlayMessage(
+                    message = stringResource(Res.string.quiz_redo_message),
+                    action = stringResource(Res.string.quiz_redo),
+                    onAction = {
+                        answers.clear()
+                        currentLevelIndex.intValue = 0
+                        currentQuestionIndex.intValue = 0
+                        retake = true
+                    },
+                    onBack = onBack,
+                )
+            }
             finished != null -> {
                 QuizFinishedPanel(
                     result = finished!!,
                     onBack = onBack,
+                    onRetake = {
+                        answers.clear()
+                        currentLevelIndex.intValue = 0
+                        currentQuestionIndex.intValue = 0
+                        finished = null
+                        retake = true
+                    },
                 )
             }
             else -> {
@@ -254,7 +280,6 @@ fun QuizPlayPage(
                                         ?: quizScorePercent(correctCount, totalQuestions)
                                     val passed = submitted.getOrNull()?.passed ?: (percent >= 50)
                                     submitted.onFailure { statusMessage = it.toUserMessage() }
-                                    NotificationRepository.recordQuizCompleted(source.id, source.title)
                                     finished = QuizFinishResult(
                                         title = source.title,
                                         correct = correctCount,
@@ -295,6 +320,7 @@ private data class QuizCorrectionItem(
 private fun QuizFinishedPanel(
     result: QuizFinishResult,
     onBack: () -> Unit,
+    onRetake: () -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
     Column(
@@ -393,6 +419,11 @@ private fun QuizFinishedPanel(
                 }
             }
         }
+        Spacer(Modifier.height(AppDimens.Space16))
+        PrimaryButton(
+            text = stringResource(Res.string.quiz_redo),
+            onClick = onRetake,
+        )
         Spacer(Modifier.height(AppDimens.Space16))
     }
 }
