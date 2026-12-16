@@ -6,6 +6,7 @@ import emy.partners.lawapp.data.remote.ApiConfig
 import emy.partners.lawapp.data.remote.AppJson
 import emy.partners.lawapp.data.remote.auth.AuthRepository
 import emy.partners.lawapp.data.remote.createHttpClient
+import emy.partners.lawapp.data.session.UserDataScope
 import emy.partners.lawapp.data.remote.extractMessage
 import emy.partners.lawapp.data.remote.extractObject
 import emy.partners.lawapp.data.remote.withBearerToken
@@ -156,7 +157,14 @@ object QuizRepository {
         return disk
     }
 
+    fun clearSessionData() {
+        memoryCache = null
+        memoryNotionProgress = emptyList()
+        store.remove(KEY_QUIZ_CACHE)
+    }
+
     suspend fun loadQuizzes(forceRefresh: Boolean = false): Result<List<QuizSummary>> {
+        val epoch = UserDataScope.snapshot()
         if (!forceRefresh) {
             val cached = cachedQuizzes()
             if (cached.isNotEmpty()) return Result.success(cached)
@@ -165,14 +173,19 @@ object QuizRepository {
             ?: return Result.failure(QuizApiException("Connectez-vous pour charger les quiz."))
         val listResult = api.listQuizzes(token)
         if (listResult.isFailure) {
-            return Result.failure(listResult.exceptionOrNull() ?: QuizApiException("Chargement des quiz impossible"))
+            val error = listResult.exceptionOrNull() ?: QuizApiException("Chargement des quiz impossible")
+            AuthRepository.clearSessionIfAuthFailure(error)
+            return Result.failure(error)
         }
         val overview = api.getProgression(token).getOrNull()
+        if (!UserDataScope.isCurrent(epoch)) {
+            return Result.success(cachedQuizzes())
+        }
         memoryNotionProgress = overview?.notionTypes.orEmpty()
         val progress = overview?.progressByQuizId().orEmpty()
         val mapped = listResult.getOrDefault(emptyList())
             .mapNotNull { dto -> dto.toSummary(progress[dto.id]) }
-        persistCache(mapped)
+        persistCache(mapped, epoch.userId)
         memoryCache = mapped
         return Result.success(mapped)
     }
@@ -200,6 +213,7 @@ object QuizRepository {
         notionLabel: String?,
         levels: List<QuizLevelRequestDto>,
     ): Result<QuizSummary> {
+        val epoch = UserDataScope.snapshot()
         val token = requireToken()
             ?: return Result.failure(QuizApiException("Connectez-vous pour creer un quiz."))
         if (title.isBlank()) {
@@ -237,9 +251,9 @@ object QuizRepository {
                 totalLevels = levels.size,
             )
         }.onSuccess { created ->
-            if (created.id > 0L) {
+            if (created.id > 0L && UserDataScope.isCurrent(epoch)) {
                 memoryCache = listOf(created) + cachedQuizzes().filter { it.id != created.id }
-                persistCache(cachedQuizzes())
+                persistCache(cachedQuizzes(), epoch.userId)
             }
         }
     }
@@ -295,15 +309,17 @@ object QuizRepository {
     private fun requireToken(): String? =
         AuthRepository.currentSession?.accessToken?.takeIf { it.isNotBlank() }
 
-    private fun persistCache(items: List<QuizSummary>) {
+    private fun persistCache(items: List<QuizSummary>, userId: Long? = UserDataScope.currentUserId()) {
+        val key = UserDataScope.diskKey(KEY_QUIZ_CACHE, userId) ?: return
         store.putString(
-            KEY_QUIZ_CACHE,
+            key,
             json.encodeToString(QuizCache.serializer(), QuizCache(items = items.map { it.toCacheItem() })),
         )
     }
 
     private fun loadCache(): List<QuizSummary> {
-        val raw = store.getString(KEY_QUIZ_CACHE) ?: return emptyList()
+        val key = UserDataScope.diskKey(KEY_QUIZ_CACHE) ?: return emptyList()
+        val raw = store.getString(key) ?: return emptyList()
         return runCatching {
             json.decodeFromString(QuizCache.serializer(), raw).items.map { it.toSummary() }
         }.getOrDefault(emptyList())

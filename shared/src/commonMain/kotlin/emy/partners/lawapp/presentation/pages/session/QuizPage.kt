@@ -39,6 +39,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,6 +50,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import emy.partners.lawapp.data.session.UserDataScope
 import emy.partners.lawapp.data.remote.quiz.QuizNotionTypeProgressDto
 import emy.partners.lawapp.data.remote.quiz.QuizRepository
 import emy.partners.lawapp.data.remote.quiz.QuizSummary
@@ -104,17 +106,29 @@ fun QuizPage(
     scrollVertical: ScrollState = rememberScrollState(),
 ) {
     val scope = rememberCoroutineScope()
-    var quizzes by remember { mutableStateOf(QuizRepository.cachedQuizzes()) }
-    var notionProgress by remember { mutableStateOf(QuizRepository.cachedNotionProgress()) }
-    var isInitialLoading by remember { mutableStateOf(quizzes.isEmpty()) }
+    val sessionEpoch by UserDataScope.epoch.collectAsState()
+    var quizzes by remember(sessionEpoch.generation) {
+        mutableStateOf(QuizRepository.cachedQuizzes())
+    }
+    var notionProgress by remember(sessionEpoch.generation) {
+        mutableStateOf(QuizRepository.cachedNotionProgress())
+    }
+    var isInitialLoading by remember(sessionEpoch.generation) { mutableStateOf(quizzes.isEmpty()) }
     var isRefreshing by remember { mutableStateOf(false) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var errorMessage by remember(sessionEpoch.generation) { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(sessionEpoch.generation) {
         val cached = QuizRepository.cachedQuizzes()
+        quizzes = cached
+        notionProgress = QuizRepository.cachedNotionProgress()
         if (cached.isNotEmpty()) {
-            quizzes = cached
             isInitialLoading = false
+        } else {
+            isInitialLoading = true
+        }
+        if (sessionEpoch.userId == null) {
+            isInitialLoading = false
+            return@LaunchedEffect
         }
         val loader = if (cached.isEmpty()) {
             QuizRepository.loadQuizzes()

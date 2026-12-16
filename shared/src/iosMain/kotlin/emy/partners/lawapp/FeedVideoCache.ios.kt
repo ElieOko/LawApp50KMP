@@ -45,4 +45,13 @@ internal object FeedAvPlayerCache {
             pooled.remove(entry.key)
         }
     }
+
+    fun releaseAll() {
+        pooled.values.forEach { it.player.pause() }
+        pooled.clear()
+    }
+}
+
+internal actual fun resetFeedMediaCache() {
+    FeedAvPlayerCache.releaseAll()
 }

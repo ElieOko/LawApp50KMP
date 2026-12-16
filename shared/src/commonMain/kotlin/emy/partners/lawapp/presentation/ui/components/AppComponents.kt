@@ -86,7 +86,8 @@ fun AppCard(
     contentFillsHeight: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(AppDimens.Radius16)
+    val scheme = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(AppDimens.Radius12)
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -100,9 +101,8 @@ fun AppCard(
                 }
             ),
         shape = shape,
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = AppDimens.Space4,
-        shadowElevation = AppDimens.Space4,
+        color = scheme.surface,
+        border = BorderStroke(AppDimens.StrokeWidth, scheme.outlineVariant),
     ) {
         Column(
             modifier = Modifier

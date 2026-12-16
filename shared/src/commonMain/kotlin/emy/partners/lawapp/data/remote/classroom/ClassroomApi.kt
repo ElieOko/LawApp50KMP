@@ -3,6 +3,7 @@ package emy.partners.lawapp.data.remote.classroom
 import emy.partners.lawapp.data.remote.ApiConfig
 import emy.partners.lawapp.data.remote.AppJson
 import emy.partners.lawapp.data.remote.auth.AuthRepository
+import emy.partners.lawapp.data.session.UserDataScope
 import emy.partners.lawapp.data.remote.createHttpClient
 import emy.partners.lawapp.data.remote.extractArray
 import emy.partners.lawapp.data.remote.extractMessage
@@ -99,18 +100,30 @@ object ClassroomRepository {
 
     fun cachedMine(): List<ClassroomSummary> = memoryMine.orEmpty()
 
+    fun clearSessionData() {
+        memoryMine = null
+    }
+
     suspend fun loadMine(forceRefresh: Boolean = false): Result<List<ClassroomSummary>> {
+        val epoch = UserDataScope.snapshot()
         if (!forceRefresh) {
             memoryMine?.let { return Result.success(it) }
         }
         val token = requireToken()
             ?: return Result.failure(ClassroomApiException("Connectez-vous pour gerer les salles."))
         return api.listMine(token).map { items ->
-            items.mapNotNull { it.toSummary() }.also { memoryMine = it }
+            items.mapNotNull { it.toSummary() }.also { mapped ->
+                if (UserDataScope.isCurrent(epoch)) {
+                    memoryMine = mapped
+                }
+            }
+        }.onFailure { error ->
+            AuthRepository.clearSessionIfAuthFailure(error)
         }
     }
 
     suspend fun createClassroom(name: String, description: String?): Result<ClassroomSummary> {
+        val epoch = UserDataScope.snapshot()
         val token = requireToken()
             ?: return Result.failure(ClassroomApiException("Connectez-vous pour creer une salle."))
         val trimmed = name.trim()
@@ -120,6 +133,7 @@ object ClassroomRepository {
         return api.create(token, ClassroomRequest(name = trimmed, description = description?.trim())).mapCatching { dto ->
             dto.toSummary() ?: throw ClassroomApiException("Salle creee mais reponse illisible")
         }.onSuccess { created ->
+            if (!UserDataScope.isCurrent(epoch)) return@onSuccess
             memoryMine = listOf(created) + cachedMine().filter { it.id != created.id }
         }
     }

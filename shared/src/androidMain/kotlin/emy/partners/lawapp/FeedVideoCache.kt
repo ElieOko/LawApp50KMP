@@ -49,6 +49,18 @@ internal object FeedVideoCache {
         }
     }
 
+    fun releaseAll() {
+        synchronized(lock) {
+            pooled.values.forEach { pooledPlayer ->
+                runCatching {
+                    pooledPlayer.player.playWhenReady = false
+                    pooledPlayer.player.release()
+                }
+            }
+            pooled.clear()
+        }
+    }
+
     private fun evictIdleLocked() {
         val idle = pooled.entries.filter { it.value.refs == 0 }
         val overflow = (pooled.size - MAX_IDLE_PLAYERS).coerceAtLeast(0)
@@ -97,4 +109,8 @@ internal object FeedVideoCache {
             null
         }
     }
+}
+
+internal actual fun resetFeedMediaCache() {
+    FeedVideoCache.releaseAll()
 }
