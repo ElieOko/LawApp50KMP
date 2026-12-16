@@ -795,6 +795,13 @@ data class EvaluationSubmissionDetailDto(
     val answers: List<EvaluationSubmissionAnswerDto> = emptyList(),
 )
 
+fun EvaluationSubmissionDetailDto.hasRecordedSubmission(): Boolean =
+    submissionId != null ||
+        !submittedAt.isNullOrBlank() ||
+        answers.isNotEmpty() ||
+        scoreQcm != null ||
+        totalScore != null
+
 data class SubmissionHistoryItem(
     val session: emy.partners.lawapp.domain.models.EvaluationSession,
     val submission: EvaluationSubmissionDetailDto? = null,

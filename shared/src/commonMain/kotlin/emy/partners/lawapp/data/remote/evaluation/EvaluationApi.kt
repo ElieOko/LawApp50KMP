@@ -23,6 +23,9 @@ import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import io.ktor.http.takeFrom
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -479,7 +482,6 @@ object EvaluationRepository {
 
         val forMeIds = forMe.mapNotNull { it.id }.toSet()
         val mineIds = mine.mapNotNull { it.id }.toSet()
-        memoryForMeIds = forMeIds
         memoryMineIds = mineIds
 
         val details = memoryDetails.toMutableMap()
@@ -488,26 +490,26 @@ object EvaluationRepository {
         }
         memoryDetails = details
 
-        val submitted = loadSubmittedIds()
+        val candidateIds = (forMe + answerable).mapNotNull { it.id }.toSet()
+        val submitted = discoverSubmittedIds(token, candidateIds)
         val unlocked = loadUnlockedIds()
         val merged = linkedMapOf<Long, EvaluationSession>()
 
         fun putSession(session: EvaluationSession) {
-            val existing = merged[session.id]
-            merged[session.id] = if (existing == null) {
-                applyAttemptProgress(session)
-            } else {
-                applyAttemptProgress(
-                    session.copy(
-                        questionCount = maxOf(existing.questionCount, session.questionCount),
-                        completedQuestions = maxOf(existing.completedQuestions, session.completedQuestions),
-                        progress = maxOf(existing.progress, session.progress),
-                        fromForMe = existing.fromForMe || session.fromForMe,
-                        fromMine = existing.fromMine || session.fromMine,
-                        academicPathRequired = existing.academicPathRequired || session.academicPathRequired,
-                    )
-                )
-            }
+            val incoming = applyAttemptProgress(session)
+            val existing = merged[incoming.id] ?: cachedSessions().firstOrNull { it.id == incoming.id }
+            val done = incoming.alreadySubmitted ||
+                existing?.alreadySubmitted == true ||
+                submitted.contains(incoming.id)
+            val combined = if (existing == null) incoming else incoming.copy(
+                questionCount = maxOf(existing.questionCount, incoming.questionCount),
+                completedQuestions = maxOf(existing.completedQuestions, incoming.completedQuestions),
+                progress = maxOf(existing.progress, incoming.progress),
+                fromForMe = existing.fromForMe || incoming.fromForMe,
+                fromMine = existing.fromMine || incoming.fromMine,
+                academicPathRequired = existing.academicPathRequired || incoming.academicPathRequired,
+            )
+            merged[incoming.id] = if (done) combined.markedFinished() else combined
         }
 
         (forMe + answerable).forEach { summary ->
@@ -556,6 +558,7 @@ object EvaluationRepository {
             )
         }
 
+        memoryForMeIds = forMeIds.filterNot { submitted.contains(it) }.toSet()
         val mapped = merged.values.sortedByDescending { it.id }
         memorySessions = mapped
         persistCache(mapped)
@@ -566,28 +569,46 @@ object EvaluationRepository {
         loadEvaluations(forceRefresh = true)
 
     suspend fun getEvaluation(id: Long): Result<EvaluationSession> {
+        val token = AuthRepository.currentSession?.accessToken?.takeIf { it.isNotBlank() }
+        val submitted = if (token != null) {
+            discoverSubmittedIds(token, setOf(id))
+        } else {
+            loadSubmittedIds()
+        }
         cachedSession(id)?.let { cached ->
-            if (memoryDetails.containsKey(id)) return Result.success(cached)
+            if (memoryDetails.containsKey(id)) {
+                val session = if (submitted.contains(id)) cached.markedFinished() else cached
+                if (session.alreadySubmitted != cached.alreadySubmitted) {
+                    replaceCachedSession(session)
+                }
+                return Result.success(session)
+            }
         }
         return api.getPublicEvaluation(id).mapCatching { dto ->
             dto.id?.let { memoryDetails = memoryDetails + (it to dto) }
-            val submitted = loadSubmittedIds()
             dto.toSession(
                 canAnswer = !submitted.contains(dto.id),
                 alreadySubmitted = submitted.contains(dto.id),
                 unlocked = loadUnlockedIds().contains(dto.id) || !dto.requiresAccessCode,
             )?.let(::applyAttemptProgress) ?: throw EvaluationApiException("Evaluation invalide")
         }.onSuccess { session ->
-            val current = cachedSessions().toMutableList()
-            val index = current.indexOfFirst { it.id == session.id }
-            if (index >= 0) current[index] = session else current.add(0, session)
-            memorySessions = current
-            persistCache(current)
+            replaceCachedSession(session)
         }
     }
 
     suspend fun getTakeSheet(id: Long): Result<EvaluationTakeSheet> {
         val token = AuthRepository.currentSession?.accessToken?.takeIf { it.isNotBlank() }
+        val submitted = if (token != null) {
+            discoverSubmittedIds(token, setOf(id))
+        } else {
+            loadSubmittedIds()
+        }
+        if (submitted.contains(id) || cachedSession(id)?.alreadySubmitted == true) {
+            markCachedSessionFinished(id)
+            return Result.failure(
+                EvaluationApiException("Vous avez déjà répondu à cette évaluation.")
+            )
+        }
         if (token != null) {
             api.startSession(token, id)
             val passage = api.getPassage(token, id)
@@ -633,21 +654,7 @@ object EvaluationRepository {
         return api.submitAnswers(token, id, answers).onSuccess {
             markSubmitted(id)
             clearAttempt(id)
-            val current = cachedSessions().toMutableList()
-            val index = current.indexOfFirst { it.id == id }
-            if (index >= 0) {
-                val item = current[index]
-                current[index] = item.copy(
-                    status = emy.partners.lawapp.domain.models.EvaluationStatus.Completed,
-                    progress = 1f,
-                    completedQuestions = item.questionCount,
-                    canAnswer = false,
-                    alreadySubmitted = true,
-                    domain = "Terminee",
-                )
-                memorySessions = current
-                persistCache(current)
-            }
+            markCachedSessionFinished(id)
         }
     }
 
@@ -683,18 +690,16 @@ object EvaluationRepository {
         markUnlocked(match.id)
         val submitted = loadSubmittedIds()
         val session = match.toSession(
-            canAnswer = true,
+            canAnswer = !submitted.contains(match.id),
             alreadySubmitted = submitted.contains(match.id),
             unlocked = true,
             fromForMe = true,
         )?.let(::applyAttemptProgress)
             ?: return Result.failure(EvaluationApiException("Evaluation invalide"))
-        val current = cachedSessions().toMutableList()
-        val index = current.indexOfFirst { it.id == session.id }
-        if (index >= 0) current[index] = session else current.add(0, session)
-        memoryForMeIds = memoryForMeIds + session.id
-        memorySessions = current
-        persistCache(current)
+        replaceCachedSession(session)
+        if (!session.alreadySubmitted) {
+            memoryForMeIds = memoryForMeIds + session.id
+        }
         return Result.success(session)
     }
 
@@ -760,6 +765,10 @@ object EvaluationRepository {
         return api.getMySubmission(token, evaluationId).onSuccess { detail ->
             val key = detail.evaluationId ?: evaluationId
             memoryMySubmissions = memoryMySubmissions + (key to detail)
+            if (detail.hasRecordedSubmission()) {
+                markSubmitted(key)
+                markCachedSessionFinished(key)
+            }
         }
     }
 
@@ -902,6 +911,59 @@ object EvaluationRepository {
 
     private fun attemptKey(userId: Long, evaluationId: Long): String =
         KEY_ATTEMPT_PREFIX + userId + "_e" + evaluationId
+
+    private suspend fun discoverSubmittedIds(token: String, candidateIds: Set<Long>): Set<Long> {
+        val known = loadSubmittedIds().toMutableSet()
+        cachedSessions().forEach { session ->
+            if (session.alreadySubmitted || session.status == EvaluationStatus.Completed) {
+                known.add(session.id)
+            }
+        }
+        memoryMySubmissions.forEach { (id, detail) ->
+            if (detail.hasRecordedSubmission()) known.add(id)
+        }
+        val unknown = candidateIds.filter { it !in known }
+        if (unknown.isEmpty()) return known
+        val found = coroutineScope {
+            unknown.chunked(8).flatMap { batch ->
+                batch.map { id ->
+                    async {
+                        val submission = api.getMySubmission(token, id).getOrNull()
+                        if (submission?.hasRecordedSubmission() == true) id to submission else null
+                    }
+                }.awaitAll()
+            }.filterNotNull()
+        }
+        found.forEach { (id, submission) ->
+            memoryMySubmissions = memoryMySubmissions + (id to submission)
+            markSubmitted(id)
+        }
+        return known + found.map { it.first }
+    }
+
+    private fun EvaluationSession.markedFinished(): EvaluationSession = copy(
+        alreadySubmitted = true,
+        canAnswer = false,
+        status = EvaluationStatus.Completed,
+        domain = "Terminee",
+        progress = 1f,
+        completedQuestions = questionCount.coerceAtLeast(completedQuestions),
+    )
+
+    private fun replaceCachedSession(session: EvaluationSession) {
+        val current = cachedSessions().toMutableList()
+        val index = current.indexOfFirst { it.id == session.id }
+        if (index >= 0) current[index] = session else current.add(0, session)
+        memorySessions = current
+        persistCache(current)
+    }
+
+    private fun markCachedSessionFinished(id: Long) {
+        val current = cachedSession(id) ?: return
+        if (current.alreadySubmitted && current.status == EvaluationStatus.Completed) return
+        replaceCachedSession(current.markedFinished())
+        memoryForMeIds = memoryForMeIds - id
+    }
 
     private fun markSubmitted(id: Long) {
         val userId = AuthRepository.currentSession?.profile?.userId ?: return

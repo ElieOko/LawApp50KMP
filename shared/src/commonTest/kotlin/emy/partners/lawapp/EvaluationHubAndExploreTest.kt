@@ -6,7 +6,9 @@ import emy.partners.lawapp.data.local.AccountSecurityEngagementCopy
 import emy.partners.lawapp.data.remote.AppJson
 import emy.partners.lawapp.data.remote.evaluation.EvaluationAnswerableSummaryDto
 import emy.partners.lawapp.data.remote.evaluation.EvaluationPassageDto
+import emy.partners.lawapp.data.remote.evaluation.EvaluationSubmissionDetailDto
 import emy.partners.lawapp.data.remote.evaluation.ResolveAccessCodeRequest
+import emy.partners.lawapp.data.remote.evaluation.hasRecordedSubmission
 import emy.partners.lawapp.data.remote.evaluation.toSession
 import emy.partners.lawapp.data.remote.evaluation.toTakeSheet
 import emy.partners.lawapp.data.remote.extractArray
@@ -73,6 +75,69 @@ class EvaluationHubAndExploreTest {
         assertEquals(1, search.visibleItems.size)
         assertEquals("En cours penal", search.visibleItems.first().title)
         assertEquals(0, search.hiddenCount)
+    }
+
+    @Test
+    fun submittedForYouEvaluationsMoveToCompletedAndLeaveForYou() {
+        val done = sampleSession(
+            id = 21,
+            title = "Deja faite",
+            fromForMe = true,
+            alreadySubmitted = true,
+            status = EvaluationStatus.Completed,
+        )
+        val stillOpen = sampleSession(id = 22, title = "A faire", fromForMe = true)
+        val inProgressSubmitted = sampleSession(
+            id = 23,
+            title = "Soumise en cours",
+            fromForMe = true,
+            alreadySubmitted = true,
+            completedQuestions = 4,
+            progress = 0.4f,
+        )
+
+        val forYou = buildEvaluationHub(
+            sessions = listOf(done, stillOpen, inProgressSubmitted),
+            selected = EvaluationHubFilter.ForYou,
+            forMeIds = setOf(21, 22, 23),
+            expanded = true,
+        )
+        assertEquals(1, forYou.forYouCount)
+        assertEquals(2, forYou.completedCount)
+        assertEquals(0, forYou.inProgressCount)
+        assertEquals(listOf(22L), forYou.visibleItems.map { it.id })
+        assertFalse(forYou.visibleItems.any { it.alreadySubmitted })
+
+        val completed = buildEvaluationHub(
+            sessions = listOf(done, stillOpen, inProgressSubmitted),
+            selected = EvaluationHubFilter.Completed,
+            forMeIds = setOf(21, 22, 23),
+            expanded = true,
+        )
+        assertEquals(setOf(21L, 23L), completed.visibleItems.map { it.id }.toSet())
+        assertEquals(
+            EvaluationHubFilter.Completed,
+            classifyEvaluationHubBucket(done, setOf(21, 22, 23), emptySet()),
+        )
+        assertEquals(
+            EvaluationHubFilter.ForYou,
+            classifyEvaluationHubBucket(stillOpen, setOf(21, 22, 23), emptySet()),
+        )
+    }
+
+    @Test
+    fun recordedSubmissionDtoIsDetectedFromServerPayload() {
+        assertTrue(
+            EvaluationSubmissionDetailDto(
+                submissionId = 9,
+                evaluationId = 21,
+                submittedAt = "2026-12-16T10:00:00",
+            ).hasRecordedSubmission(),
+        )
+        assertTrue(
+            EvaluationSubmissionDetailDto(scoreQcm = 12.0, totalScore = 20.0).hasRecordedSubmission(),
+        )
+        assertFalse(EvaluationSubmissionDetailDto().hasRecordedSubmission())
     }
 
     @Test

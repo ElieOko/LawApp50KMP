@@ -29,6 +29,7 @@ import emy.partners.lawapp.presentation.ui.LawAppPreview
 import emy.partners.lawapp.data.remote.evaluation.EvaluationRepository
 import emy.partners.lawapp.data.remote.toUserMessage
 import emy.partners.lawapp.data.remote.evaluation.EvaluationSubmissionDetailDto
+import emy.partners.lawapp.data.remote.evaluation.hasRecordedSubmission
 import emy.partners.lawapp.presentation.ui.components.AppCard
 import emy.partners.lawapp.presentation.ui.components.BrandHeader
 import emy.partners.lawapp.presentation.ui.components.HiddenProgressBar
@@ -112,7 +113,9 @@ fun EvaluationDetailBuild(
     onCorrect: () -> Unit = {},
     scrollVertical: ScrollState = rememberScrollState()
 ) {
-    val completed = evaluation.status == EvaluationStatus.Completed || evaluation.alreadySubmitted
+    var completed by remember(evaluation.id) {
+        mutableStateOf(evaluation.status == EvaluationStatus.Completed || evaluation.alreadySubmitted)
+    }
     val lockedByCode = evaluation.requiresCode && !evaluation.unlocked && !isTeacher
     val inProgress = !completed && (evaluation.completedQuestions > 0 || evaluation.progress > 0f)
     val statusLabel = when {
@@ -121,7 +124,10 @@ fun EvaluationDetailBuild(
         else -> stringResource(Res.string.eval_status_available)
     }
     val period = formatDateRange(evaluation.startDate, evaluation.endDate)
-    val questions = formatQuestionProgress(evaluation.completedQuestions, evaluation.questionCount)
+    val questions = formatQuestionProgress(
+        if (completed) evaluation.questionCount else evaluation.completedQuestions,
+        evaluation.questionCount,
+    )
     val duration = evaluation.compteurMinutes?.takeIf { it > 0 }?.let { "$it min" }
         ?: evaluation.duration.takeIf { it.isNotBlank() && !it.contains("null", ignoreCase = true) }
     val scope = rememberCoroutineScope()
@@ -129,31 +135,36 @@ fun EvaluationDetailBuild(
         mutableStateOf(EvaluationRepository.cachedMySubmission(evaluation.id))
     }
     var submissionLoading by remember(evaluation.id) {
-        mutableStateOf(completed && EvaluationRepository.cachedMySubmission(evaluation.id) == null)
+        mutableStateOf(EvaluationRepository.cachedMySubmission(evaluation.id) == null)
     }
+    var checkingRemoteSubmission by remember(evaluation.id) { mutableStateOf(true) }
     var submissionMessage by remember(evaluation.id) { mutableStateOf<String?>(null) }
     val emptySubmission = stringResource(Res.string.eval_submission_empty)
 
     fun applySubmission(loaded: EvaluationSubmissionDetailDto) {
         submission = loaded
+        if (loaded.hasRecordedSubmission()) {
+            completed = true
+        }
         val hasContent = loaded.totalScore != null ||
             loaded.scoreQcm != null ||
             loaded.answers.isNotEmpty()
         submissionMessage = if (hasContent) null else emptySubmission
     }
 
-    LaunchedEffect(evaluation.id, completed) {
-        if (!completed) return@LaunchedEffect
+    LaunchedEffect(evaluation.id, evaluation.alreadySubmitted, evaluation.status) {
+        completed = evaluation.status == EvaluationStatus.Completed || evaluation.alreadySubmitted
         EvaluationRepository.cachedMySubmission(evaluation.id)?.let(::applySubmission)
         submissionLoading = submission == null
         EvaluationRepository.loadMySubmission(evaluation.id)
             .onSuccess { loaded -> applySubmission(loaded) }
             .onFailure { error ->
-                if (submission == null) {
+                if (submission == null && completed) {
                     submissionMessage = error.toUserMessage(emptySubmission)
                 }
             }
         submissionLoading = false
+        checkingRemoteSubmission = false
     }
 
     Column(
@@ -278,7 +289,10 @@ fun EvaluationDetailBuild(
                         else -> stringResource(Res.string.eval_consult)
                     },
                     onClick = onContinue,
-                    enabled = !lockedByCode && (evaluation.canAnswer || evaluation.completedQuestions > 0),
+                    loading = checkingRemoteSubmission,
+                    enabled = !checkingRemoteSubmission &&
+                        !lockedByCode &&
+                        (evaluation.canAnswer || evaluation.completedQuestions > 0),
                 )
             }
         }
