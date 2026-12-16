@@ -19,8 +19,6 @@ import io.ktor.http.isSuccess
 import io.ktor.http.takeFrom
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.decodeFromJsonElement
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 
 class StudentApi(
     private val client: HttpClient = createHttpClient(),
@@ -34,7 +32,7 @@ class StudentApi(
         val response = client.get("/api/v1/public/promotions")
         val body = response.bodyAsText()
         if (!response.status.isSuccess()) {
-            throw StudentApiException(extractMessage(body) ?: "Chargement des promotions impossible")
+            throw StudentApiException(json.extractMessage(body) ?: "Chargement des promotions impossible")
         }
         json.decodeFromString(PromotionsResponse.serializer(), body).promotions
             .mapNotNull { item ->
@@ -49,7 +47,7 @@ class StudentApi(
         val response = client.get("/api/v1/public/etablissements")
         val body = response.bodyAsText()
         if (!response.status.isSuccess()) {
-            throw StudentApiException(extractMessage(body) ?: "Chargement des etablissements impossible")
+            throw StudentApiException(json.extractMessage(body) ?: "Chargement des etablissements impossible")
         }
         json.decodeFromString(EtablissementsResponse.serializer(), body).etablissements
             .mapNotNull { item ->
@@ -66,7 +64,7 @@ class StudentApi(
         }
         val body = response.bodyAsText()
         if (!response.status.isSuccess()) {
-            throw StudentApiException(extractMessage(body) ?: "Parcours académique indisponible")
+            throw StudentApiException(json.extractMessage(body) ?: "Parcours académique indisponible")
         }
         val obj = json.extractObject(body, "path", "academicPath", "data", "content")
         val decoded = obj?.let {
@@ -87,7 +85,7 @@ class StudentApi(
         }
         val body = response.bodyAsText()
         if (!response.status.isSuccess()) {
-            throw StudentApiException(extractMessage(body) ?: "Enregistrement du parcours impossible")
+            throw StudentApiException(json.extractMessage(body) ?: "Enregistrement du parcours impossible")
         }
         val obj = json.extractObject(body, "path", "academicPath", "data", "content")
         obj?.let {
@@ -110,15 +108,8 @@ class StudentApi(
         }
         val body = response.bodyAsText()
         if (!response.status.isSuccess()) {
-            throw StudentApiException(extractMessage(body) ?: "Enregistrement etudiant impossible")
+            throw StudentApiException(json.extractMessage(body) ?: "Enregistrement etudiant impossible")
         }
-    }
-
-    private fun extractMessage(bodyText: String): String? {
-        if (bodyText.isBlank()) return null
-        return runCatching {
-            json.parseToJsonElement(bodyText).jsonObject["message"]?.jsonPrimitive?.content
-        }.getOrNull()
     }
 }
 

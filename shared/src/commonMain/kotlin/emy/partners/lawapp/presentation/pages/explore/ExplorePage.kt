@@ -160,12 +160,18 @@ fun ExploreBuild(
         }
     }
     suspend fun reloadLibrary(force: Boolean) {
-        DocumentRepository.loadTypes(force)
-        DocumentRepository.loadDocuments(force)
-            .onSuccess { libraryError = null }
-            .onFailure { cause ->
-                libraryError = cause.toUserMessage()
-            }
+        try {
+            DocumentRepository.loadTypes(force)
+            DocumentRepository.loadDocuments(force)
+                .onSuccess { libraryError = null }
+                .onFailure { cause ->
+                    libraryError = cause.toUserMessage()
+                }
+        } catch (error: kotlin.coroutines.cancellation.CancellationException) {
+            throw error
+        } catch (error: Throwable) {
+            libraryError = error.toUserMessage()
+        }
     }
 
     LaunchedEffect(loggedIn) {

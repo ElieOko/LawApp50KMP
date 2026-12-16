@@ -28,7 +28,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 import emy.partners.lawapp.data.local.AndroidAppContext
+import emy.partners.lawapp.data.remote.AppFailureReporter
 import emy.partners.lawapp.data.remote.auth.GoogleAuthRedirects
+import kotlin.coroutines.cancellation.CancellationException
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -59,7 +61,11 @@ class MainActivity : ComponentActivity() {
         val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
             Log.e(CRASH_TAG, "Uncaught exception on thread ${thread.name}", throwable)
-            defaultHandler?.uncaughtException(thread, throwable)
+            when (throwable) {
+                is CancellationException -> Unit
+                is Error -> defaultHandler?.uncaughtException(thread, throwable)
+                else -> AppFailureReporter.report(throwable)
+            }
         }
     }
 }

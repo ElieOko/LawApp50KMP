@@ -62,6 +62,8 @@
     <string name="quiz_error_title">Impossible de charger les quiz</string>
     <string name="quiz_error_message">Vérifiez votre connexion puis réessayez.</string>
     <string name="error_generic">Impossible de terminer cette action. Réessayez.</string>
+    <string name="error_reconnect">Reconnectez-vous pour continuer.</string>
+    <string name="error_unexpected_title">Une erreur est survenue</string>
     <string name="quiz_levels">%1$d niveaux</string>
     <string name="quiz_questions">%1$d questions</string>
     <string name="quiz_duration">%1$d min</string>

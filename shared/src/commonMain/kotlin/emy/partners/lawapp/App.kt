@@ -39,6 +39,7 @@ import cafe.adriel.voyager.navigator.Navigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import emy.partners.lawapp.data.Constants
 import emy.partners.lawapp.data.local.AppPreferences
+import emy.partners.lawapp.data.remote.AppFailureReporter
 import emy.partners.lawapp.data.remote.auth.AuthRepository
 import emy.partners.lawapp.data.remote.evaluation.EvaluationRepository
 import emy.partners.lawapp.data.remote.quiz.QuizSummary
@@ -104,6 +105,7 @@ import lawapp.shared.generated.resources.quiz
 import lawapp.shared.generated.resources.quiz_members_only_message
 import lawapp.shared.generated.resources.quiz_members_only_title
 import lawapp.shared.generated.resources.action_ok
+import lawapp.shared.generated.resources.error_unexpected_title
 import lawapp.shared.generated.resources.partner_request_cta
 import lawapp.shared.generated.resources.partner_required_message
 import lawapp.shared.generated.resources.partner_required_pending_message
@@ -839,6 +841,8 @@ fun App() {
         val partnerPendingMessage = stringResource(Res.string.partner_required_pending_message)
         val partnerRequestCta = stringResource(Res.string.partner_request_cta)
         val actionOk = stringResource(Res.string.action_ok)
+        val unexpectedTitle = stringResource(Res.string.error_unexpected_title)
+        val unexpectedError by AppFailureReporter.message.collectAsState()
         val topLevelDestinations = listOf(
             TopLevelDestination(TopLevelDestinationKind.Home, stringResource(Res.string.house), Icons.Outlined.Home),
             TopLevelDestination(TopLevelDestinationKind.Explore, stringResource(Res.string.discovery), Icons.Outlined.Explore),
@@ -1071,6 +1075,15 @@ fun App() {
                         secondaryLabel = actionOk.takeUnless { pendingPartnerRequest },
                         onSecondary = { partnerGateVisible = false },
                         onDismiss = { partnerGateVisible = false },
+                    )
+                }
+                unexpectedError?.let { message ->
+                    AuthMessageDialog(
+                        title = unexpectedTitle,
+                        message = message,
+                        confirmLabel = actionOk,
+                        onConfirm = { AppFailureReporter.consume() },
+                        onDismiss = { AppFailureReporter.consume() },
                     )
                 }
             }

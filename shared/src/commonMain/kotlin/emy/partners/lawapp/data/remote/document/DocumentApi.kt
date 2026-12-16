@@ -8,6 +8,8 @@ import emy.partners.lawapp.data.remote.createHttpClient
 import emy.partners.lawapp.data.remote.extractArray
 import emy.partners.lawapp.data.remote.extractMessage
 import emy.partners.lawapp.data.remote.extractObject
+import emy.partners.lawapp.data.remote.formatApiError
+import emy.partners.lawapp.data.remote.runCatchingExceptCancellation
 import emy.partners.lawapp.data.remote.withBearerToken
 import io.ktor.client.HttpClient
 import io.ktor.client.request.forms.formData
@@ -41,7 +43,7 @@ class DocumentApi(
         val body = response.bodyAsText()
         if (!response.status.isSuccess()) {
             throw DocumentApiException(
-                json.extractMessage(body) ?: "Chargement des types de document impossible"
+                formatApiError(body, response.status.value, "Chargement des types de document impossible")
             )
         }
         json.extractArray(body, "typeDocuments", "typeDocument", "types", "data", "content", "items")
@@ -55,7 +57,9 @@ class DocumentApi(
         val response = client.get("${ApiConfig.BASE_URL}/api/v1/public/payment/devises")
         val body = response.bodyAsText()
         if (!response.status.isSuccess()) {
-            throw DocumentApiException(json.extractMessage(body) ?: "Chargement des devises impossible")
+            throw DocumentApiException(
+                formatApiError(body, response.status.value, "Chargement des devises impossible")
+            )
         }
         json.extractArray(body, "devises", "devise", "data", "content", "items")
             .mapNotNull { element ->
@@ -78,7 +82,7 @@ class DocumentApi(
         val body = response.bodyAsText()
         if (!response.status.isSuccess()) {
             throw DocumentApiException(
-                json.extractMessage(body) ?: "Chargement des documents impossible"
+                formatApiError(body, response.status.value, "Chargement des documents impossible")
             )
         }
         decodeDocuments(body)
@@ -92,7 +96,7 @@ class DocumentApi(
         val body = response.bodyAsText()
         if (!response.status.isSuccess()) {
             throw DocumentApiException(
-                json.extractMessage(body) ?: "Chargement du document impossible"
+                formatApiError(body, response.status.value, "Chargement du document impossible")
             )
         }
         val obj = json.extractObject(body, "document", "data", "content")
@@ -148,7 +152,7 @@ class DocumentApi(
         val body = response.bodyAsText()
         if (!response.status.isSuccess()) {
             throw DocumentApiException(
-                json.extractMessage(body) ?: "Publication du document impossible (${response.status.value})"
+                formatApiError(body, response.status.value, "Publication du document impossible")
             )
         }
         val obj = json.extractObject(body, "document", "data", "content")
@@ -284,31 +288,33 @@ object DocumentRepository {
     }
 
     suspend fun loadDocuments(forceRefresh: Boolean = false): Result<List<LibraryDocument>> {
-        if (!forceRefresh) {
-            documentsState.value.takeIf { it.isNotEmpty() }?.let { return Result.success(it) }
-        }
-        val token = requireToken() ?: return Result.failure(
-            DocumentApiException("Connectez-vous pour voir la bibliothèque Explorer.")
-        )
-        val types = typesState.value.ifEmpty { loadTypes().getOrDefault(emptyList()) }
-        val devises = devisesState.value.ifEmpty { loadDevises().getOrDefault(emptyList()) }
-        val filtered = api.listDocuments(token, DOCUMENT_RESOURCE_KIND_EXPLORE)
-        val entities = filtered.fold(
-            onSuccess = { items ->
+        return runCatchingExceptCancellation {
+            if (!forceRefresh) {
+                documentsState.value.takeIf { it.isNotEmpty() }?.let { return Result.success(it) }
+            }
+            val token = requireToken() ?: throw DocumentApiException(
+                "Connectez-vous pour voir la bibliothèque Explorer."
+            )
+            val types = typesState.value.ifEmpty { loadTypes().getOrDefault(emptyList()) }
+            val devises = devisesState.value.ifEmpty { loadDevises().getOrDefault(emptyList()) }
+            val filtered = api.listDocuments(token, DOCUMENT_RESOURCE_KIND_EXPLORE)
+            val entities = if (filtered.isSuccess) {
+                val items = filtered.getOrDefault(emptyList())
                 if (items.isNotEmpty()) {
                     items
                 } else {
                     api.listDocuments(token, resourceKind = null).getOrDefault(items)
                 }
-            },
-            onFailure = { error ->
-                api.listDocuments(token, resourceKind = null).getOrElse { throw error }
-            },
-        )
-        val mapped = entities.mapNotNull { it.toLibraryDocument(types, devises) }
-            .sortedByDescending { it.publishedAt.orEmpty() }
-        documentsState.value = mapped
-        return Result.success(mapped)
+            } else {
+                api.listDocuments(token, resourceKind = null).getOrElse {
+                    throw filtered.exceptionOrNull() ?: it
+                }
+            }
+            val mapped = entities.mapNotNull { it.toLibraryDocument(types, devises) }
+                .sortedByDescending { it.publishedAt.orEmpty() }
+            documentsState.value = mapped
+            mapped
+        }
     }
 
     suspend fun refreshDocuments(): Result<List<LibraryDocument>> = loadDocuments(forceRefresh = true)
@@ -403,10 +409,10 @@ object DocumentRepository {
         }
     }
 
-    suspend fun prepareLocalPdf(url: String): Result<String> = runCatching {
+    suspend fun prepareLocalPdf(url: String): Result<String> = runCatchingExceptCancellation {
         val value = url.trim()
         if (value.startsWith("content:") || value.startsWith("file:") || value.startsWith("/")) {
-            return@runCatching value
+            return@runCatchingExceptCancellation value
         }
         val token = AuthRepository.currentSession?.accessToken?.takeIf { it.isNotBlank() }
         val bytes = api.downloadBytes(resolveDocumentUrl(value), token)
