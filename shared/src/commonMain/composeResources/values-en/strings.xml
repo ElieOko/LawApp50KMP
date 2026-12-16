@@ -54,7 +54,11 @@
     <string name="quiz_status_done">Completed</string>
     <string name="quiz_filter_all">All</string>
     <string name="quiz_filter_todo">To do</string>
+    <string name="quiz_filter_progress">In progress</string>
     <string name="quiz_filter_done">Completed</string>
+    <string name="quiz_status_progress">In progress</string>
+    <string name="quiz_choose_notion">Choose a notion</string>
+    <string name="quiz_choose_type">Choose a quiz type</string>
     <string name="quiz_empty_title">No quiz</string>
     <string name="quiz_empty_message">No quiz is available for this filter.</string>
     <string name="quiz_empty_search">No quiz matches your search.</string>
@@ -71,10 +75,15 @@
     <string name="quiz_members_only_message">Sign in to start a legal quiz.</string>
     <string name="quiz_next_question">Next question</string>
     <string name="quiz_next_level">Next level</string>
-    <string name="quiz_finish">Finish quiz</string>
+    <string name="quiz_finish">Submit quiz</string>
     <string name="quiz_finished_title">Quiz finished</string>
     <string name="quiz_finished_answers">%1$d correct answers out of %2$d</string>
     <string name="quiz_finished_message">Your score was saved. It appears in history and on the quiz list.</string>
+    <string name="quiz_passed">Quiz passed</string>
+    <string name="quiz_failed">Quiz not passed</string>
+    <string name="quiz_correction_title">Correction</string>
+    <string name="quiz_your_answer">Your answer: %1$s</string>
+    <string name="quiz_correct_answer">Correct answer: %1$s</string>
 
     <string name="eval_title">Assessments</string>
     <string name="eval_stats">%1$d in progress · %2$d completed</string>

@@ -43,5 +43,6 @@ data class QuizQuestion(
     val category: String,
     val options: List<String>,
     val correctIndex: Int,
-    val explanation: String
+    val explanation: String,
+    val optionIds: List<Long> = emptyList(),
 )
