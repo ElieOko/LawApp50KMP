@@ -54,7 +54,6 @@ object NotificationRepository {
 
     fun recordPartner(request: PartnerRequestDto?) {
         if (request == null) return
-        val status = request.normalizedStatus.ifBlank { "pending" }
         val requestId = request.id ?: 0L
         when {
             request.isAccepted -> upsert(
@@ -76,28 +75,15 @@ object NotificationRepository {
                 targetType = "partner",
                 targetId = requestId.takeIf { it > 0L },
             )
-            else -> {
-                upsert(
-                    id = "partner-sent-$requestId-$status",
-                    kind = AppNotificationKind.Partner,
-                    titleFr = "Demande envoyée",
-                    messageFr = "Votre demande de partenariat a été envoyée.",
-                    createdAt = request.createdAt,
-                    targetType = "partner",
-                    targetId = requestId.takeIf { it > 0L },
-                )
-                if (request.isPending) {
-                    upsert(
-                        id = "partner-pending-$requestId",
-                        kind = AppNotificationKind.Partner,
-                        titleFr = "Demande en cours",
-                        messageFr = "Votre demande de partenariat est en cours de traitement.",
-                        createdAt = request.createdAt,
-                        targetType = "partner",
-                        targetId = requestId.takeIf { it > 0L },
-                    )
-                }
-            }
+            else -> upsert(
+                id = "partner-sent-$requestId",
+                kind = AppNotificationKind.Partner,
+                titleFr = "Demande envoyée",
+                messageFr = "Votre demande de partenariat a été envoyée.",
+                createdAt = request.createdAt,
+                targetType = "partner",
+                targetId = requestId.takeIf { it > 0L },
+            )
         }
     }
 
@@ -107,7 +93,7 @@ object NotificationRepository {
             id = "eval-promo-${session.id}",
             kind = AppNotificationKind.Evaluation,
             titleFr = "Nouvelle évaluation",
-            messageFr = "Une nouvelle évaluation a été créée pour votre promotion : ${session.title}.",
+            messageFr = session.title,
             targetType = "evaluation",
             targetId = session.id,
         )
@@ -123,7 +109,7 @@ object NotificationRepository {
             id = "quiz-done-$quizId",
             kind = AppNotificationKind.Quiz,
             titleFr = "Quiz terminé",
-            messageFr = "Félicitations ! Vous avez terminé le quiz : $title.",
+            messageFr = title,
             targetType = "quiz",
             targetId = quizId,
         )
@@ -174,6 +160,7 @@ object NotificationRepository {
         val raw = store.getString(key) ?: return emptyList()
         return runCatching {
             json.decodeFromString(NotificationStore.serializer(), raw).items
+                .filterNot { it.id.startsWith("partner-pending-") }
                 .sortedByDescending { it.createdAt }
         }.getOrDefault(emptyList())
     }

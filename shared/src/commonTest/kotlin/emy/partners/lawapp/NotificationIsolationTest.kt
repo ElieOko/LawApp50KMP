@@ -66,10 +66,13 @@ class NotificationIsolationTest {
                 createdAt = "2026-01-01T10:00:00Z",
             ),
         )
-        val partnerKinds = NotificationRepository.cached().map { it.kindEnum }
+        val partnerItems = NotificationRepository.cached()
+        val partnerKinds = partnerItems.map { it.kindEnum }
+        assertEquals(1, partnerItems.size)
         assertTrue(partnerKinds.all { it == AppNotificationKind.Partner })
-        assertTrue(NotificationRepository.cached().any { it.message.contains("envoy") })
-        assertTrue(NotificationRepository.cached().any { it.message.contains("cours") })
+        assertTrue(partnerItems.first().message.contains("envoy"))
+        assertTrue(partnerItems.none { it.id.startsWith("partner-pending-") })
+        assertTrue(partnerItems.none { it.message.contains("cours") })
 
         val before = NotificationRepository.cached().size
         NotificationRepository.recordPartner(
