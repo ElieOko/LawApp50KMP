@@ -1,7 +1,6 @@
 package emy.partners.lawapp.presentation.settings
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.key
 import emy.partners.lawapp.data.local.AppLanguage
 
 expect object LocalAppLocale {
@@ -14,7 +13,5 @@ expect object LocalAppLocale {
 
 @Composable
 fun ProvideAppLocale(language: AppLanguage, content: @Composable () -> Unit) {
-    key(language.code) {
-        LocalAppLocale.Provider(language.code, content)
-    }
+    LocalAppLocale.Provider(language.code, content)
 }

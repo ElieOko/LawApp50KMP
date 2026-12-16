@@ -72,7 +72,6 @@ import emy.partners.lawapp.data.remote.student.AcademicPathDto
 import emy.partners.lawapp.data.remote.student.StudentRepository
 import emy.partners.lawapp.data.remote.teacher.TeacherRepository
 import emy.partners.lawapp.presentation.components.basics.ProfilePhotoAvatar
-import emy.partners.lawapp.presentation.components.basics.rememberGalleryImagePicker
 import emy.partners.lawapp.presentation.pages.auth.AuthChoiceChips
 import emy.partners.lawapp.presentation.pages.auth.AuthLoadingDialog
 import emy.partners.lawapp.presentation.pages.auth.AuthMessageDialog
@@ -143,7 +142,6 @@ import lawapp.shared.generated.resources.profile_delete_message
 import lawapp.shared.generated.resources.profile_delete_title
 import lawapp.shared.generated.resources.profile_logout_message
 import lawapp.shared.generated.resources.profile_logout_title
-import lawapp.shared.generated.resources.profile_photo_failed
 import lawapp.shared.generated.resources.partner_become
 import lawapp.shared.generated.resources.partner_request_new
 import lawapp.shared.generated.resources.partner_request_pending
@@ -323,26 +321,8 @@ fun ProfilBuild(
     val strTeacherTypeRequiredTitle = stringResource(Res.string.profile_teacher_type_required_title)
     val strTeacherTypeRequiredMessage = stringResource(Res.string.profile_teacher_type_required_message)
 
-    val pickPhoto = rememberGalleryImagePicker { image ->
-        if (image != null) {
-            currentSession = AuthRepository.updateAvatarUri(image.uri) ?: currentSession
-            scope.launch {
-                isSaving = true
-                AuthRepository.updateProfileImage(
-                    fileName = image.name,
-                    mimeType = image.mimeType,
-                    fileUri = image.uri,
-                ).onSuccess { currentSession = it }
-                    .onFailure { error ->
-                        popup = ProfilePopup(
-                            title = getString(Res.string.action_change_photo),
-                            message = error.toUserMessage(getString(Res.string.profile_photo_failed)),
-                        )
-                    }
-                isSaving = false
-            }
-        }
-    }
+    // Photo change is hidden for now. Restore rememberGalleryImagePicker + onChangePhoto
+    // = if (isLoggedIn) pickPhoto else null when the profile photo flow is needed again.
 
     LaunchedEffect(isLoggedIn) {
         if (!isLoggedIn) return@LaunchedEffect
@@ -629,7 +609,8 @@ fun ProfilBuild(
                 subtitle = headerSubtitle,
                 isPartner = profile?.isPartner == true,
                 partnerLabel = partnerAccountLabel,
-                onChangePhoto = if (isLoggedIn) pickPhoto else null,
+                // Photo change is hidden for now; restore onChangePhoto = pickPhoto when needed.
+                onChangePhoto = null,
                 changePhotoLabel = stringResource(Res.string.action_change_photo),
             )
             Spacer(Modifier.height(AppDimens.Space16))

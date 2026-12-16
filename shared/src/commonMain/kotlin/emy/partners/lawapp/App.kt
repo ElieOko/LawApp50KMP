@@ -920,7 +920,9 @@ fun App() {
                 val topBarScrollState = appState.currentPageState?.scrollState ?: defaultTopBarScrollState
                 val isHomeChrome = selectedTopLevel == TopLevelDestinationKind.Home
                 val notifications by NotificationRepository.items.collectAsState()
-                val unreadNotifications = notifications.count { !it.read }
+                val unreadNotifications = notifications.count {
+                    !it.read && !it.id.startsWith("partner-pending-")
+                }
                 var scaffoldPadding by remember { mutableStateOf(PaddingValues()) }
                 val goToTab: (TopLevelDestinationKind) -> Unit = { kind ->
                     appState.visit(kind)

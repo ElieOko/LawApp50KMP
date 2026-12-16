@@ -83,6 +83,7 @@ fun IconColumnPub(
             filled = Icons.Outlined.Share,
             selected = false,
             count = shareCount,
+            showCount = false,
             onClick = onShareClick,
         )
     }
@@ -96,6 +97,7 @@ private fun FeedActionIcon(
     count: Int,
     onClick: () -> Unit,
     selectedTint: Color = Color.White,
+    showCount: Boolean = true,
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -117,14 +119,16 @@ private fun FeedActionIcon(
                 modifier = Modifier.size(30.dp),
             )
         }
-        Text(
-            text = formatEngagementCount(count),
-            color = Color.White,
-            fontSize = 11.sp,
-            lineHeight = 13.sp,
-            fontWeight = FontWeight.SemiBold,
-            textAlign = TextAlign.Center,
-        )
+        if (showCount) {
+            Text(
+                text = formatEngagementCount(count),
+                color = Color.White,
+                fontSize = 11.sp,
+                lineHeight = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 }
 
