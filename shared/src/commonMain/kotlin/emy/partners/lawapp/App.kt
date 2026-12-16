@@ -857,7 +857,7 @@ fun App() {
                         val loggedIn = !session?.accessToken.isNullOrBlank()
                         if (!loggedIn) {
                             navigator.push(LoginScreen())
-                        } else if (session.profile?.isPartner != true) {
+                        } else if (session.profile?.canPublishContent != true) {
                             partnerGateVisible = true
                         } else {
                             navigator.push(

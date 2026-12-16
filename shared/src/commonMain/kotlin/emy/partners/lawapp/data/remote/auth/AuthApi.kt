@@ -23,10 +23,12 @@ import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import io.ktor.http.takeFrom
 import kotlinx.serialization.builtins.ListSerializer
+import emy.partners.lawapp.data.remote.AppJson
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
@@ -194,7 +196,7 @@ class AuthApi(
                     extractMessage(bodyText) ?: "Profil indisponible (${response.status.value})"
                 )
             }
-            parseProfile(bodyText) ?: throw AuthApiException("Reponse profil invalide")
+            parseAuthUserProfile(bodyText, json) ?: throw AuthApiException("Reponse profil invalide")
         }
     }
 
@@ -231,7 +233,7 @@ class AuthApi(
             val uploaded = uploadMyImage(accessToken, "image", fileName, mimeType, bytes)
                 ?: uploadMyImage(accessToken, "file", fileName, mimeType, bytes)
                 ?: throw AuthApiException("Mise a jour de la photo impossible")
-            parseProfile(uploaded)
+            parseAuthUserProfile(uploaded, json)
                 ?: parseImageUrl(uploaded)?.let { url -> AuthUserProfile(avatarUri = url, images = url, image = url) }
                 ?: throw AuthApiException("Photo enregistree mais reponse illisible")
         }
@@ -296,7 +298,7 @@ class AuthApi(
                         ?: "Acces non autorise (${response.status.value})"
                 )
             }
-            parseProfile(bodyText)
+            parseAuthUserProfile(bodyText, json)
                 ?: throw AuthApiException("Reponse profil invalide")
         }
     }
@@ -355,7 +357,7 @@ class AuthApi(
                         ?: "Acces non autorise (${response.status.value})"
                 )
             }
-            parseProfile(bodyText) ?: AuthUserProfile(
+            parseAuthUserProfile(bodyText, json) ?: AuthUserProfile(
                 userId = userId,
                 email = request.email,
                 username = request.pseudo,
@@ -442,7 +444,7 @@ class AuthApi(
                     ?: dataObject?.stringOrNull("refresh_token")
                     ?: dataObject?.stringOrNull("refreshToken")
             }
-            profile = mergeProfiles(profile, parseProfileFromRoot(root))
+            profile = mergeProfiles(profile, parseProfileFromRoot(root, json))
         }
 
         return AuthSession(
@@ -451,69 +453,6 @@ class AuthApi(
             profile = mergeProfiles(fallbackProfile, profile),
             rawResponse = bodyText,
         )
-    }
-
-    private fun parseProfile(bodyText: String): AuthUserProfile? {
-        if (bodyText.isBlank()) return null
-        runCatching {
-            return json.decodeFromString(AuthUserProfile.serializer(), bodyText)
-        }
-        return runCatching {
-            parseProfileFromRoot(json.parseToJsonElement(bodyText).jsonObject)
-        }.getOrNull()
-    }
-
-    private fun parseProfileFromRoot(root: JsonObject): AuthUserProfile? {
-        val dataObject = root["data"]?.jsonObject
-        val memberObject = root["member"]?.jsonObject
-        val candidates = listOfNotNull(
-            memberObject?.get("user")?.jsonObject,
-            memberObject?.get("profile")?.jsonObject,
-            root["user"]?.jsonObject,
-            root["profile"]?.jsonObject,
-            dataObject?.get("user")?.jsonObject,
-            dataObject?.get("profile")?.jsonObject,
-            dataObject?.get("member")?.jsonObject?.get("user")?.jsonObject,
-            dataObject,
-            root.takeIf { it.containsKey("email") || it.containsKey("username") || it.containsKey("userId") },
-        )
-        for (candidate in candidates) {
-            val decoded = runCatching {
-                json.decodeFromJsonElement(AuthUserProfile.serializer(), candidate)
-            }.getOrNull()
-            if (decoded != null && !decoded.isEmpty()) return decoded
-            val mapped = mapProfileObject(candidate)
-            if (mapped != null && !mapped.isEmpty()) return mapped
-        }
-        return null
-    }
-
-    private fun mapProfileObject(obj: JsonObject): AuthUserProfile? {
-        val profile = AuthUserProfile(
-            userId = obj.longOrNull("userId") ?: obj.longOrNull("id"),
-            email = obj.stringOrNull("email"),
-            username = obj.stringOrNull("username") ?: obj.stringOrNull("pseudo"),
-            phone = obj.stringOrNull("phone") ?: obj.stringOrNull("telephone"),
-            city = obj.stringOrNull("city") ?: obj.stringOrNull("ville"),
-            firstName = obj.stringOrNull("firstName") ?: obj.stringOrNull("nom"),
-            lastName = obj.stringOrNull("lastName") ?: obj.stringOrNull("prenom"),
-            premium = obj.booleanOrNull("isPremium") ?: obj.booleanOrNull("premium"),
-            certified = obj.booleanOrNull("isCertified") ?: obj.booleanOrNull("certified"),
-            avatarUri = obj.stringOrNull("avatarUri")
-                ?: obj.stringOrNull("images")
-                ?: obj.stringOrNull("image")
-                ?: obj.stringOrNull("avatar"),
-            partner = obj.booleanOrNull("is_partner")
-                ?: obj.booleanOrNull("isPartner")
-                ?: obj.booleanOrNull("partner"),
-            images = obj.stringOrNull("images"),
-            image = obj.stringOrNull("image"),
-            accountId = obj.longOrNull("accountId")
-                ?: runCatching { obj["account"]?.jsonObject?.longOrNull("id") }.getOrNull(),
-            accountName = obj.stringOrNull("accountName")
-                ?: runCatching { obj["account"]?.jsonObject?.stringOrNull("name") }.getOrNull(),
-        )
-        return profile.takeUnless { it.isEmpty() }
     }
 
     @OptIn(ExperimentalEncodingApi::class)
@@ -547,6 +486,8 @@ class AuthApi(
                 partner = obj.booleanOrNull("is_partner")
                     ?: obj.booleanOrNull("isPartner")
                     ?: obj.booleanOrNull("partner"),
+                admin = obj.booleanOrNull("isAdmin") ?: obj.booleanOrNull("admin"),
+                superAdmin = obj.booleanOrNull("isSuperAdmin") ?: obj.booleanOrNull("superAdmin"),
                 avatarUri = obj.stringOrNull("avatarUri")
                     ?: obj.stringOrNull("images")
                     ?: obj.stringOrNull("image"),
@@ -694,32 +635,36 @@ object AuthRepository {
     suspend fun refreshProfile(): Result<AuthSession> {
         val session = currentSession
             ?: return Result.failure(AuthApiException("Session absente"))
-        val userId = session.profile?.userId
-            ?: return Result.failure(AuthApiException("Identifiant utilisateur manquant"))
         if (session.accessToken.isBlank()) {
             return Result.failure(AuthApiException("Token manquant"))
         }
-        val me = api.fetchMyProfile(session.accessToken).getOrNull()
-        return api.fetchUserProfile(userId, session.accessToken)
-            .recoverCatching { error ->
-                me ?: throw error
-            }
-            .map { remote ->
-                val combined = mergeProfiles(remote, me) ?: remote
-                val mergedProfile = mergeProfiles(session.profile, combined) ?: combined
-                val merged = session.copy(
-                    profile = mergedProfile.copy(
-                        avatarUri = combined.resolvedAvatarUri ?: session.profile?.avatarUri,
-                        partner = combined.partner ?: session.profile?.partner,
-                        images = combined.images ?: session.profile?.images,
-                        image = combined.image ?: session.profile?.image,
-                        accountId = session.profile?.accountId ?: combined.accountId,
-                        accountName = session.profile?.accountName ?: combined.accountName,
-                    )
-                )
-                persistSession(merged)
-                merged
-            }
+        val meResult = api.fetchMyProfile(session.accessToken)
+        val me = meResult.getOrNull()
+        val userId = me?.userId ?: session.profile?.userId
+        val remote = if (userId != null) {
+            api.fetchUserProfile(userId, session.accessToken).getOrNull()
+        } else {
+            null
+        }
+        val combined = mergeProfiles(remote, me) ?: me ?: remote
+            ?: return Result.failure(
+                meResult.exceptionOrNull() ?: AuthApiException("Profil indisponible")
+            )
+        val mergedProfile = mergeProfiles(session.profile, combined) ?: combined
+        val merged = session.copy(
+            profile = mergedProfile.copy(
+                avatarUri = combined.resolvedAvatarUri ?: session.profile?.avatarUri,
+                partner = combined.partner ?: session.profile?.partner,
+                admin = combined.admin ?: session.profile?.admin,
+                superAdmin = combined.superAdmin ?: session.profile?.superAdmin,
+                images = combined.images ?: session.profile?.images,
+                image = combined.image ?: session.profile?.image,
+                accountId = session.profile?.accountId ?: combined.accountId,
+                accountName = session.profile?.accountName ?: combined.accountName,
+            )
+        )
+        persistSession(merged)
+        return Result.success(merged)
     }
 
     suspend fun updateProfile(request: UserRequestChange): Result<AuthSession> {
@@ -986,6 +931,78 @@ object AuthRepository {
     }
 }
 
+internal fun parseAuthUserProfile(
+    bodyText: String,
+    json: Json = AppJson,
+): AuthUserProfile? {
+    if (bodyText.isBlank()) return null
+    val nested = runCatching {
+        parseProfileFromRoot(json.parseToJsonElement(bodyText).jsonObject, json)
+    }.getOrNull()?.takeUnless { it.isEmpty() }
+    if (nested != null) return nested
+    return runCatching {
+        json.decodeFromString(AuthUserProfile.serializer(), bodyText).takeUnless { it.isEmpty() }
+    }.getOrNull()
+}
+
+internal fun parseProfileFromRoot(
+    root: JsonObject,
+    json: Json = AppJson,
+): AuthUserProfile? {
+    val dataObject = root["data"]?.jsonObject
+    val memberObject = root["member"]?.jsonObject
+    val candidates = listOfNotNull(
+        memberObject?.get("user")?.jsonObject,
+        memberObject?.get("profile")?.jsonObject,
+        root["user"]?.jsonObject,
+        root["profile"]?.jsonObject,
+        dataObject?.get("user")?.jsonObject,
+        dataObject?.get("profile")?.jsonObject,
+        dataObject?.get("member")?.jsonObject?.get("user")?.jsonObject,
+        dataObject,
+        root.takeIf { it.containsKey("email") || it.containsKey("username") || it.containsKey("userId") },
+    )
+    for (candidate in candidates) {
+        val decoded = runCatching {
+            json.decodeFromJsonElement(AuthUserProfile.serializer(), candidate)
+        }.getOrNull()
+        if (decoded != null && !decoded.isEmpty()) return decoded
+        val mapped = mapProfileObject(candidate)
+        if (mapped != null && !mapped.isEmpty()) return mapped
+    }
+    return null
+}
+
+private fun mapProfileObject(obj: JsonObject): AuthUserProfile? {
+    val profile = AuthUserProfile(
+        userId = obj.longOrNull("userId") ?: obj.longOrNull("id"),
+        email = obj.stringOrNull("email"),
+        username = obj.stringOrNull("username") ?: obj.stringOrNull("pseudo"),
+        phone = obj.stringOrNull("phone") ?: obj.stringOrNull("telephone"),
+        city = obj.stringOrNull("city") ?: obj.stringOrNull("ville"),
+        firstName = obj.stringOrNull("firstName") ?: obj.stringOrNull("nom"),
+        lastName = obj.stringOrNull("lastName") ?: obj.stringOrNull("prenom"),
+        premium = obj.booleanOrNull("isPremium") ?: obj.booleanOrNull("premium"),
+        certified = obj.booleanOrNull("isCertified") ?: obj.booleanOrNull("certified"),
+        avatarUri = obj.stringOrNull("avatarUri")
+            ?: obj.stringOrNull("images")
+            ?: obj.stringOrNull("image")
+            ?: obj.stringOrNull("avatar"),
+        partner = obj.booleanOrNull("is_partner")
+            ?: obj.booleanOrNull("isPartner")
+            ?: obj.booleanOrNull("partner"),
+        admin = obj.booleanOrNull("isAdmin") ?: obj.booleanOrNull("admin"),
+        superAdmin = obj.booleanOrNull("isSuperAdmin") ?: obj.booleanOrNull("superAdmin"),
+        images = obj.stringOrNull("images"),
+        image = obj.stringOrNull("image"),
+        accountId = obj.longOrNull("accountId")
+            ?: runCatching { obj["account"]?.jsonObject?.longOrNull("id") }.getOrNull(),
+        accountName = obj.stringOrNull("accountName")
+            ?: runCatching { obj["account"]?.jsonObject?.stringOrNull("name") }.getOrNull(),
+    )
+    return profile.takeUnless { it.isEmpty() }
+}
+
 internal fun mergeProfiles(
     base: AuthUserProfile?,
     overlay: AuthUserProfile?,
@@ -1006,6 +1023,8 @@ internal fun mergeProfiles(
         accountName = overlay.accountName?.takeIf { it.isNotBlank() } ?: base.accountName,
         avatarUri = overlay.resolvedAvatarUri ?: base.resolvedAvatarUri,
         partner = overlay.partner ?: base.partner,
+        admin = overlay.admin ?: base.admin,
+        superAdmin = overlay.superAdmin ?: base.superAdmin,
         images = overlay.images?.takeIf { it.isNotBlank() } ?: base.images,
         image = overlay.image?.takeIf { it.isNotBlank() } ?: base.image,
     )
@@ -1025,6 +1044,8 @@ private fun AuthUserProfile.isEmpty(): Boolean =
         accountName.isNullOrBlank() &&
         avatarUri.isNullOrBlank() &&
         partner == null &&
+        admin == null &&
+        superAdmin == null &&
         images.isNullOrBlank() &&
         image.isNullOrBlank()
 

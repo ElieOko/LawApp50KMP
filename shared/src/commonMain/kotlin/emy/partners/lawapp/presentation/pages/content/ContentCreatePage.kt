@@ -288,7 +288,7 @@ fun ContentCreatePage(
         backgroundFile = files.firstOrNull { it.isImageLike() } ?: files.firstOrNull()
     }
 
-    if (session != null && session.profile?.isPartner != true) {
+    if (session != null && session.profile?.canPublishContent != true) {
         AuthMessageDialog(
             title = stringResource(Res.string.partner_required_title),
             message = stringResource(Res.string.partner_required_message),
