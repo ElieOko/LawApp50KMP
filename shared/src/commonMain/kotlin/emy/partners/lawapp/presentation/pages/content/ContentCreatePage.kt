@@ -174,10 +174,14 @@ fun ContentCreatePage(
     onPublish: (UserGeneratedContentDraft) -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
-    val session = AuthRepository.currentSession
+    var session by remember { mutableStateOf(AuthRepository.currentSession) }
     var partnerRequest by remember { mutableStateOf(AuthRepository.cachedPartnerRequest()) }
-    LaunchedEffect(session?.accessToken) {
-        if (!session?.accessToken.isNullOrBlank()) {
+    LaunchedEffect(Unit) {
+        if (!AuthRepository.liveAccessToken().isNullOrBlank()) {
+            AuthRepository.refreshProfile().onSuccess { current ->
+                session = current
+            }
+            session = AuthRepository.currentSession
             AuthRepository.loadPartnerRequest(forceRefresh = true).onSuccess { current ->
                 partnerRequest = current
             }
@@ -306,7 +310,8 @@ fun ContentCreatePage(
         backgroundFile = files.firstOrNull { it.isImageLike() } ?: files.firstOrNull()
     }
 
-    if (session != null && session.profile?.canPublishContent != true) {
+    val liveSession = session
+    if (liveSession != null && liveSession.profile?.canPublishContent != true) {
         val pendingRequest = partnerRequest?.isPending == true
         AuthMessageDialog(
             title = stringResource(
@@ -413,10 +418,10 @@ fun ContentCreatePage(
                     text = stringResource(Res.string.action_publish),
                     onClick = {
                         submitted = true
-                        val currentSession = session
+                        val currentSession = AuthRepository.currentSession
                         val userId = currentSession?.profile?.userId
                         val media = selectedFile
-                        if (currentSession == null || userId == null || currentSession.accessToken.isBlank()) {
+                        if (currentSession == null || userId == null || AuthRepository.liveAccessToken().isNullOrBlank()) {
                             scope.launch {
                                 popup = PublishPopup(
                                     title = getString(Res.string.publish_login_required_title),

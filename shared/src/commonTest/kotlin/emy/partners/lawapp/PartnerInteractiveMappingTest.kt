@@ -174,8 +174,8 @@ class PartnerInteractiveMappingTest {
         )
         assertEquals(3L, login?.userId)
         assertFalse(login?.isPartner == true)
-        assertFalse(login?.canPublishContent == true)
-        assertFalse(login?.canCreateQuizzes == true)
+        assertTrue(login?.canPublishContent == true)
+        assertTrue(login?.canCreateQuizzes == true)
         assertTrue(login?.isSuperAdmin == true)
     }
 
@@ -185,6 +185,8 @@ class PartnerInteractiveMappingTest {
         assertTrue(AuthUserProfile(admin = true).canPublishContent)
         assertTrue(AuthUserProfile(accountName = "teacher").canCreateQuizzes)
         assertFalse(AuthUserProfile(accountName = "student").canCreateQuizzes)
+        assertTrue(AuthUserProfile(superAdmin = true).canPublishContent)
+        assertTrue(AuthUserProfile(superAdmin = true).canCreateQuizzes)
         assertFalse(AuthUserProfile(admin = false, partner = false).canPublishContent)
         assertFalse(AuthUserProfile(admin = false, partner = false).canCreateQuizzes)
     }

@@ -174,7 +174,7 @@ object StudentRepository {
         matricule: String?,
         facultyName: String? = null,
     ): Result<AcademicPathDto> {
-        val token = AuthRepository.currentSession?.accessToken?.takeIf { it.isNotBlank() }
+        val token = AuthRepository.liveAccessToken()
             ?: return Result.failure(StudentApiException("Connectez-vous pour enregistrer votre parcours."))
         return api.upsertMyAcademicPath(
             token,
@@ -205,7 +205,7 @@ object StudentRepository {
             )
         ).onSuccess {
             markStudentProfileCompleted(userId)
-            val token = AuthRepository.currentSession?.accessToken
+            val token = AuthRepository.liveAccessToken()
             if (!token.isNullOrBlank()) {
                 api.upsertMyAcademicPath(
                     token,

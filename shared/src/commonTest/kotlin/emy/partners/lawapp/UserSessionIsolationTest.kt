@@ -1,8 +1,17 @@
 package emy.partners.lawapp
 
+import emy.partners.lawapp.data.remote.auth.AuthSession
 import emy.partners.lawapp.data.remote.auth.AuthUserProfile
+import emy.partners.lawapp.data.remote.auth.accessTokenForScope
+import emy.partners.lawapp.data.remote.auth.decodeJwtProfile
+import emy.partners.lawapp.data.remote.auth.mergeProfiles
+import emy.partners.lawapp.data.remote.auth.orPrivilege
 import emy.partners.lawapp.data.remote.auth.profileEligibleForMerge
+import emy.partners.lawapp.data.remote.bearerAuthorizationHeader
+import emy.partners.lawapp.data.remote.sanitizeBearerToken
 import emy.partners.lawapp.data.session.UserDataScope
+import kotlin.io.encoding.Base64
+import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -73,4 +82,60 @@ class UserSessionIsolationTest {
             ),
         )
     }
+
+    @Test
+    fun liveTokenIsRefusedWhenAnotherAccountIsBound() {
+        val adminSession = AuthSession(
+            accessToken = "admin-jwt",
+            profile = AuthUserProfile(userId = 11L, admin = true),
+        )
+        assertEquals("admin-jwt", accessTokenForScope(adminSession, 11L))
+        assertNull(accessTokenForScope(adminSession, 22L))
+        assertEquals("admin-jwt", accessTokenForScope(adminSession, null))
+        assertNull(accessTokenForScope(adminSession.copy(accessToken = "  "), 11L))
+        assertNull(accessTokenForScope(null, 11L))
+    }
+
+    @Test
+    fun jwtRolesGrantAdminPublishRightsWithoutIsAdminFlag() {
+        val admin = decodeJwtProfile(
+            unsignedJwt("""{"userId":11,"email":"admin@law.app","authorities":["ROLE_ADMIN"]}"""),
+        )
+        assertEquals(11L, admin?.userId)
+        assertTrue(admin?.isAdmin == true)
+        assertTrue(admin?.canPublishContent == true)
+
+        val superAdmin = decodeJwtProfile(
+            unsignedJwt("""{"sub":"22","roles":[{"authority":"ROLE_SUPER_ADMIN"}]}"""),
+        )
+        assertEquals(22L, superAdmin?.userId)
+        assertTrue(superAdmin?.isSuperAdmin == true)
+        assertTrue(superAdmin?.isAdmin == true)
+        assertTrue(superAdmin?.canPublishContent == true)
+
+        val merged = mergeProfiles(
+            AuthUserProfile(userId = 11L, admin = true),
+            AuthUserProfile(userId = 11L, email = "admin@law.app", admin = null),
+        )
+        assertTrue(merged?.isAdmin == true)
+        assertTrue(orPrivilege(null, true) == true)
+        assertTrue(orPrivilege(false, true) == true)
+    }
+
+    @Test
+    fun bearerHeaderKeepsASingleRealToken() {
+        assertEquals("abc.def.ghi", sanitizeBearerToken("Bearer abc.def.ghi"))
+        assertEquals("abc.def.ghi", sanitizeBearerToken("  bearer abc.def.ghi  "))
+        assertEquals("Bearer abc.def.ghi", bearerAuthorizationHeader("Bearer abc.def.ghi"))
+        assertEquals("Bearer abc.def.ghi", bearerAuthorizationHeader("abc.def.ghi"))
+        assertNull(sanitizeBearerToken("   "))
+        assertNull(bearerAuthorizationHeader(""))
+    }
+}
+
+@OptIn(ExperimentalEncodingApi::class)
+private fun unsignedJwt(payload: String): String {
+    val header = Base64.UrlSafe.encode("""{"alg":"none"}""".encodeToByteArray()).trimEnd('=')
+    val body = Base64.UrlSafe.encode(payload.encodeToByteArray()).trimEnd('=')
+    return "$header.$body.sig"
 }

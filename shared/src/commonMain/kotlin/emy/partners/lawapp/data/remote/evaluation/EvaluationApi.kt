@@ -468,7 +468,7 @@ object EvaluationRepository {
         if (!forceRefresh) {
             memoryTypeEvaluations?.takeIf { it.isNotEmpty() }?.let { return Result.success(it) }
         }
-        val token = AuthRepository.currentSession?.accessToken?.takeIf { it.isNotBlank() }
+        val token = AuthRepository.liveAccessToken()
         return api.listTypeEvaluations(token).onSuccess { memoryTypeEvaluations = it }
     }
 
@@ -478,7 +478,7 @@ object EvaluationRepository {
             val cached = cachedSessions()
             if (cached.isNotEmpty()) return Result.success(cached)
         }
-        val token = AuthRepository.currentSession?.accessToken?.takeIf { it.isNotBlank() }
+        val token = AuthRepository.liveAccessToken()
             ?: return Result.failure(EvaluationApiException("Connectez-vous pour voir vos evaluations."))
 
         val forMeResult = api.listForMe(token)
@@ -590,7 +590,7 @@ object EvaluationRepository {
 
     suspend fun getEvaluation(id: Long): Result<EvaluationSession> {
         val epoch = UserDataScope.snapshot()
-        val token = AuthRepository.currentSession?.accessToken?.takeIf { it.isNotBlank() }
+        val token = AuthRepository.liveAccessToken()
         val submitted = if (token != null) {
             discoverSubmittedIds(token, setOf(id), epoch)
         } else {
@@ -621,7 +621,7 @@ object EvaluationRepository {
 
     suspend fun getTakeSheet(id: Long): Result<EvaluationTakeSheet> {
         val epoch = UserDataScope.snapshot()
-        val token = AuthRepository.currentSession?.accessToken?.takeIf { it.isNotBlank() }
+        val token = AuthRepository.liveAccessToken()
         val submitted = if (token != null) {
             discoverSubmittedIds(token, setOf(id), epoch)
         } else {
@@ -670,7 +670,7 @@ object EvaluationRepository {
         id: Long,
         answers: List<EvaluationAnswerInput>,
     ): Result<EvaluationSubmitResult> {
-        val token = AuthRepository.currentSession?.accessToken?.takeIf { it.isNotBlank() }
+        val token = AuthRepository.liveAccessToken()
             ?: return Result.failure(EvaluationApiException("Connectez-vous pour soumettre l'evaluation."))
         if (answers.isEmpty()) {
             return Result.failure(EvaluationApiException("Ajoutez au moins une reponse avant de soumettre."))
@@ -687,7 +687,7 @@ object EvaluationRepository {
         if (normalized.isBlank()) {
             return Result.failure(EvaluationApiException("Saisissez le code de l'evaluation."))
         }
-        val token = AuthRepository.currentSession?.accessToken?.takeIf { it.isNotBlank() }
+        val token = AuthRepository.liveAccessToken()
         val resolved = if (token != null) {
             api.resolveAccessCode(token, normalized).getOrNull()
         } else {
@@ -785,7 +785,7 @@ object EvaluationRepository {
 
     suspend fun loadMySubmission(evaluationId: Long): Result<EvaluationSubmissionDetailDto> {
         val epoch = UserDataScope.snapshot()
-        val token = AuthRepository.currentSession?.accessToken?.takeIf { it.isNotBlank() }
+        val token = AuthRepository.liveAccessToken()
             ?: return Result.failure(EvaluationApiException("Connectez-vous pour voir votre soumission."))
         return api.getMySubmission(token, evaluationId).onFailure { error ->
             AuthRepository.clearSessionIfAuthFailure(error)
@@ -801,14 +801,14 @@ object EvaluationRepository {
     }
 
     suspend fun loadSubmissions(evaluationId: Long): Result<List<EvaluationSubmissionSummaryDto>> {
-        val token = AuthRepository.currentSession?.accessToken?.takeIf { it.isNotBlank() }
+        val token = AuthRepository.liveAccessToken()
             ?: return Result.failure(EvaluationApiException("Connectez-vous pour voir les copies."))
         return api.listSubmissions(token, evaluationId)
     }
 
     suspend fun createEvaluation(dao: EvaluationDAO): Result<EvaluationSession> {
         val epoch = UserDataScope.snapshot()
-        val token = AuthRepository.currentSession?.accessToken?.takeIf { it.isNotBlank() }
+        val token = AuthRepository.liveAccessToken()
             ?: return Result.failure(EvaluationApiException("Connectez-vous pour creer une evaluation."))
         val request = dao.toCreateRequest(
             startDateApi = toApiDate(dao.startDate),

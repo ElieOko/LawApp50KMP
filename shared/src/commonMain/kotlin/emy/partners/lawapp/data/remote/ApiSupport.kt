@@ -17,15 +17,28 @@ internal val AppJson = Json {
     coerceInputValues = true
 }
 
-internal fun HttpRequestBuilder.withBearerToken(token: String) {
+internal fun sanitizeBearerToken(token: String): String? {
     val clean = token
         .trim()
         .removePrefix("Bearer")
         .removePrefix("bearer")
         .trim()
-    if (clean.isBlank()) return
+    return clean.takeIf { it.isNotBlank() }
+}
+
+internal fun bearerAuthorizationHeader(token: String): String? =
+    sanitizeBearerToken(token)?.let { "Bearer $it" }
+
+internal fun HttpRequestBuilder.withBearerToken(token: String) {
+    val header = bearerAuthorizationHeader(token) ?: return
     headers.remove(HttpHeaders.Authorization)
-    headers.append(HttpHeaders.Authorization, "Bearer $clean")
+    headers.append(HttpHeaders.Authorization, header)
+}
+
+/** Multipart uploads must not keep the JSON Content-Type from defaultRequest, or the JWT is dropped. */
+internal fun HttpRequestBuilder.withMultipartBearerToken(token: String) {
+    headers.remove(HttpHeaders.ContentType)
+    withBearerToken(token)
 }
 
 internal fun sanitizeApiMessage(raw: String?): String? {

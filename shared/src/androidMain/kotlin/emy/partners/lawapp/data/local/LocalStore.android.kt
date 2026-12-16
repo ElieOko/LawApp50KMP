@@ -15,19 +15,28 @@ private class AndroidLocalStore(
     context: Context,
 ) : LocalStore {
     private val prefs = context.getSharedPreferences("lawapp_auth_prefs", Context.MODE_PRIVATE)
+    private val lock = Any()
 
-    override fun getString(key: String): String? = prefs.getString(key, null)
+    override fun getString(key: String): String? = synchronized(lock) {
+        prefs.getString(key, null)
+    }
 
     override fun putString(key: String, value: String) {
-        prefs.edit().putString(key, value).apply()
+        synchronized(lock) {
+            prefs.edit().putString(key, value).commit()
+        }
     }
 
     override fun remove(key: String) {
-        prefs.edit().remove(key).apply()
+        synchronized(lock) {
+            prefs.edit().remove(key).commit()
+        }
     }
 
     override fun clear() {
-        prefs.edit().clear().apply()
+        synchronized(lock) {
+            prefs.edit().clear().commit()
+        }
     }
 }
 
