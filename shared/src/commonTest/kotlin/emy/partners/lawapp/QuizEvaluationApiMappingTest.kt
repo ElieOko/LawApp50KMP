@@ -12,8 +12,10 @@ import emy.partners.lawapp.data.remote.evaluation.toSession
 import emy.partners.lawapp.data.remote.evaluation.toTakeSheet
 import emy.partners.lawapp.data.remote.evaluation.withFallbackMinutes
 import emy.partners.lawapp.data.remote.extractArray
-import emy.partners.lawapp.data.remote.quiz.QuizDetailDto
-import emy.partners.lawapp.data.remote.quiz.QuizSummaryDto
+import emy.partners.lawapp.data.remote.quiz.decodeQuizDetailBody
+import emy.partners.lawapp.data.remote.quiz.decodeQuizNotionTypes
+import emy.partners.lawapp.data.remote.quiz.decodeQuizProgression
+import emy.partners.lawapp.data.remote.quiz.decodeQuizSummaryList
 import emy.partners.lawapp.data.remote.quiz.toPlayContent
 import emy.partners.lawapp.data.remote.quiz.toSummary
 import emy.partners.lawapp.data.remote.toApiDate
@@ -193,10 +195,7 @@ class QuizEvaluationApiMappingTest {
               ]
             }
         """.trimIndent()
-        val quizzes = json.extractArray(listBody, "quiz", "quizzes", "data")
-            .mapNotNull {
-                json.decodeFromJsonElement(QuizSummaryDto.serializer(), it).toSummary()
-            }
+        val quizzes = decodeQuizSummaryList(json, listBody).mapNotNull { it.toSummary() }
         assertEquals(1, quizzes.size)
         assertEquals(12L, quizzes.first().id)
         assertEquals("Quiz droit civil", quizzes.first().title)
@@ -230,12 +229,119 @@ class QuizEvaluationApiMappingTest {
               }
             }
         """.trimIndent()
-        val detailObj = json.extractArray(detailBody, "quiz", "data").first()
-        val detail = json.decodeFromJsonElement(QuizDetailDto.serializer(), detailObj).toPlayContent()
+        val detail = decodeQuizDetailBody(json, detailBody).toPlayContent()
         assertNotNull(detail)
         assertEquals(1, detail.levels.size)
         assertEquals("Le consentement", detail.levels.first().questions.first().options.first())
         assertEquals(0, detail.levels.first().questions.first().correctIndex)
+    }
+
+    @Test
+    fun parsesLiveQuizListWrapperAndIsValidOptions() {
+        val listBody = """
+            {
+              "quizzes":[
+                {
+                  "id":4,
+                  "title":"Contrats",
+                  "description":"Obligations",
+                  "userId":1,
+                  "notionTypeId":1,
+                  "isActive":true,
+                  "createdAt":[2026,8,13,16,0,47]
+                }
+              ]
+            }
+        """.trimIndent()
+        val quizzes = decodeQuizSummaryList(json, listBody).mapNotNull { it.toSummary() }
+        assertEquals(1, quizzes.size)
+        assertEquals(4L, quizzes.first().id)
+        assertEquals("Contrats", quizzes.first().title)
+
+        val liveNotionTypes = """
+            {
+              "notionTypes":[
+                {
+                  "id":1,
+                  "code":"DROIT",
+                  "label":"Droit",
+                  "description":"Notions juridiques et sciences du droit",
+                  "isActive":true,
+                  "createdAt":"2026-08-13T16:00:47.243081"
+                }
+              ]
+            }
+        """.trimIndent()
+        val types = decodeQuizNotionTypes(json, liveNotionTypes)
+        assertEquals(1, types.size)
+        assertEquals(1L, types.first().id)
+        assertEquals("Droit", types.first().label)
+        assertEquals(true, types.first().active)
+
+        val detailBody = """
+            {
+              "quiz":{
+                "id":4,
+                "title":"Contrats",
+                "description":"Obligations",
+                "notionTypeId":1,
+                "isActive":true,
+                "levels":[
+                  {
+                    "id":1,
+                    "title":"Niveau 1",
+                    "levelOrder":1,
+                    "questions":[
+                      {
+                        "id":7,
+                        "title":"La force obligatoire du contrat ?",
+                        "point":1.0,
+                        "options":[
+                          {"id":1,"option":"Article 1103","isValid":true},
+                          {"id":2,"option":"Article 1240","isValid":false}
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+        """.trimIndent()
+        val detail = decodeQuizDetailBody(json, detailBody).toPlayContent()
+        assertNotNull(detail)
+        assertEquals(1, detail.levels.size)
+        assertEquals(0, detail.levels.first().questions.first().correctIndex)
+
+        val progressionBody = """
+            {
+              "progression":{
+                "userId":9,
+                "notionTypes":[
+                  {
+                    "notionType":{"id":1,"code":"DROIT","label":"Droit","isActive":true},
+                    "totalQuizzes":1,
+                    "completedQuizzes":0,
+                    "quizzes":[
+                      {
+                        "quizId":4,
+                        "quizTitle":"Contrats",
+                        "notionTypeId":1,
+                        "highestCompletedLevelOrder":0,
+                        "totalLevels":1,
+                        "score":0.0,
+                        "progressPercent":0.0,
+                        "isCompleted":false
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+        """.trimIndent()
+        val overview = decodeQuizProgression(json, progressionBody)
+        assertEquals(9L, overview.userId)
+        assertEquals(4L, overview.notionTypes.first().quizzes.first().quizId)
+        assertEquals(false, overview.notionTypes.first().quizzes.first().completed)
     }
 
     @Test

@@ -1,11 +1,20 @@
 package emy.partners.lawapp.data.remote.quiz
 
+import emy.partners.lawapp.data.remote.extractArray
+import emy.partners.lawapp.data.remote.extractObject
 import emy.partners.lawapp.data.remote.sanitizeServerText
 import emy.partners.lawapp.data.remote.sanitizeServerTextOrEmpty
 import emy.partners.lawapp.domain.models.QuizQuestion
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNames
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.longOrNull
 
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
@@ -22,22 +31,23 @@ data class QuizNotionTypeDto(
 @Serializable
 data class QuizSummaryDto(
     val id: Long? = null,
+    @JsonNames("titre")
     val title: String? = null,
     val description: String? = null,
     val userId: Long? = null,
     val notionTypeId: Long? = null,
     val notionType: QuizNotionTypeDto? = null,
-    val createdAt: String? = null,
     @JsonNames("isActive")
     val active: Boolean? = null,
 )
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class QuizOptionDto(
     val id: Long? = null,
     val option: String? = null,
+    @JsonNames("isValid", "valid", "goal", "isGoal")
     val valid: Boolean? = null,
-    val goal: Boolean? = null,
 )
 
 @Serializable
@@ -60,12 +70,12 @@ data class QuizLevelDto(
 @Serializable
 data class QuizDetailDto(
     val id: Long? = null,
+    @JsonNames("titre")
     val title: String? = null,
     val description: String? = null,
     val userId: Long? = null,
     val notionTypeId: Long? = null,
     val notionType: QuizNotionTypeDto? = null,
-    val createdAt: String? = null,
     val levels: List<QuizLevelDto> = emptyList(),
     @JsonNames("isActive")
     val active: Boolean? = null,
@@ -112,6 +122,7 @@ data class QuizProgressUpdateRequest(
     val score: Double,
 )
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class QuizUserProgressItemDto(
     val quizId: Long? = null,
@@ -121,6 +132,7 @@ data class QuizUserProgressItemDto(
     val totalLevels: Int? = null,
     val score: Double? = null,
     val progressPercent: Double? = null,
+    @JsonNames("isCompleted")
     val completed: Boolean? = null,
 )
 
@@ -185,7 +197,7 @@ fun QuizSummaryDto.toSummary(
     progress: QuizUserProgressItemDto? = null,
 ): QuizSummary? {
     val quizId = id ?: return null
-    val resolvedTitle = title?.takeIf { it.isNotBlank() } ?: return null
+    val resolvedTitle = title?.takeIf { it.isNotBlank() } ?: "Quiz"
     val label = notionType?.label?.takeIf { it.isNotBlank() }
         ?: notionType?.code?.takeIf { it.isNotBlank() }
         ?: "Quiz"
@@ -205,7 +217,7 @@ fun QuizSummaryDto.toSummary(
 
 fun QuizDetailDto.toPlayContent(): QuizPlayContent? {
     val quizId = id ?: return null
-    val resolvedTitle = title?.takeIf { it.isNotBlank() } ?: return null
+    val resolvedTitle = title?.takeIf { it.isNotBlank() } ?: "Quiz"
     val label = (notionType?.label?.takeIf { it.isNotBlank() }
         ?: notionType?.code?.takeIf { it.isNotBlank() }
         ?: "Quiz").sanitizeServerText()
@@ -242,7 +254,7 @@ fun QuizQuestionDto.toQuizQuestion(
     val questionTitle = title?.takeIf { it.isNotBlank() } ?: return null
     val labels = options.mapNotNull { it.option?.takeIf { option -> option.isNotBlank() }?.sanitizeServerText() }
     if (labels.isEmpty()) return null
-    val correctIndex = options.indexOfFirst { it.valid == true || it.goal == true }
+    val correctIndex = options.indexOfFirst { it.valid == true }
         .takeIf { it >= 0 }
         ?: 0
     return QuizQuestion(
@@ -261,3 +273,68 @@ fun QuizUserProgressOverviewDto.progressByQuizId(): Map<Long, QuizUserProgressIt
         .flatMap { it.quizzes.asSequence() }
         .mapNotNull { item -> item.quizId?.let { it to item } }
         .toMap()
+
+internal fun decodeQuizSummaryList(json: Json, body: String): List<QuizSummaryDto> =
+    json.extractArray(body, "quizzes", "quiz", "data", "content", "items")
+        .mapNotNull { element ->
+            runCatching { json.decodeFromJsonElement(QuizSummaryDto.serializer(), element) }.getOrNull()
+                ?: (element as? JsonObject)?.toQuizSummaryDto()
+        }
+
+internal fun decodeQuizDetailBody(json: Json, body: String): QuizDetailDto {
+    val obj = json.extractObject(body, "quiz", "data", "content")
+        ?: throw QuizApiException("Reponse quiz invalide")
+    return runCatching { json.decodeFromJsonElement(QuizDetailDto.serializer(), obj) }.getOrNull()
+        ?: throw QuizApiException("Reponse quiz invalide")
+}
+
+internal fun decodeQuizProgression(json: Json, body: String): QuizUserProgressOverviewDto {
+    json.extractObject(body, "progression", "data", "overview")?.let { obj ->
+        runCatching { json.decodeFromJsonElement(QuizUserProgressOverviewDto.serializer(), obj) }
+            .getOrNull()
+            ?.let { return it }
+    }
+    return runCatching {
+        json.decodeFromString(QuizUserProgressOverviewDto.serializer(), body)
+    }.getOrElse {
+        throw QuizApiException("Reponse progression invalide")
+    }
+}
+
+internal fun decodeQuizNotionTypes(json: Json, body: String): List<QuizNotionTypeDto> =
+    json.extractArray(body, "notionTypes", "types", "data", "content", "items")
+        .mapNotNull { element ->
+            runCatching { json.decodeFromJsonElement(QuizNotionTypeDto.serializer(), element) }.getOrNull()
+        }
+
+private fun JsonObject.toQuizSummaryDto(): QuizSummaryDto? {
+    val id = longOrNull("id") ?: return null
+    val title = stringOrNull("title") ?: stringOrNull("titre")
+    val notionType = (this["notionType"] as? JsonObject)?.let { nested ->
+        QuizNotionTypeDto(
+            id = nested.longOrNull("id"),
+            code = nested.stringOrNull("code"),
+            label = nested.stringOrNull("label"),
+            description = nested.stringOrNull("description"),
+            active = nested.booleanOrNull("active") ?: nested.booleanOrNull("isActive"),
+        )
+    }
+    return QuizSummaryDto(
+        id = id,
+        title = title,
+        description = stringOrNull("description"),
+        userId = longOrNull("userId"),
+        notionTypeId = longOrNull("notionTypeId") ?: notionType?.id,
+        notionType = notionType,
+        active = booleanOrNull("active") ?: booleanOrNull("isActive"),
+    )
+}
+
+private fun JsonObject.stringOrNull(key: String): String? =
+    (this[key] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
+
+private fun JsonObject.longOrNull(key: String): Long? =
+    (this[key] as? JsonPrimitive)?.longOrNull
+
+private fun JsonObject.booleanOrNull(key: String): Boolean? =
+    (this[key] as? JsonPrimitive)?.booleanOrNull
