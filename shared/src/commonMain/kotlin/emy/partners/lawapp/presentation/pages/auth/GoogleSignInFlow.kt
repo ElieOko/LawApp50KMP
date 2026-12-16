@@ -3,8 +3,10 @@ package emy.partners.lawapp.presentation.pages.auth
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -26,6 +28,9 @@ import emy.partners.lawapp.data.remote.auth.GoogleAuthCapture
 import emy.partners.lawapp.data.remote.auth.GoogleAuthSession
 import emy.partners.lawapp.data.remote.toUserMessage
 import emy.partners.lawapp.data.remote.userFacingMessage
+import emy.partners.lawapp.presentation.ui.AppDimens
+import emy.partners.lawapp.presentation.ui.components.appNavigationBars
+import emy.partners.lawapp.presentation.ui.components.appStatusBars
 import kotlinx.coroutines.launch
 
 @Composable
@@ -41,10 +46,16 @@ fun GoogleSignInFlow(
     Column(
         modifier
             .fillMaxSize()
-            .background(palette.page),
+            .background(palette.page)
+            .appStatusBars()
+            .appNavigationBars()
+            .padding(top = AppDimens.Space32),
     ) {
+        Spacer(Modifier.height(AppDimens.Space16))
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = AppDimens.Space8, vertical = AppDimens.Space12),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             TextButton(onClick = onCancel) {
