@@ -80,6 +80,11 @@ class NotificationIsolationTest {
         )
         assertEquals(before, NotificationRepository.cached().size)
 
+        NotificationRepository.recordPartner(
+            PartnerRequestDto(id = 0L, userId = 11L, status = "pending", createdAt = "2026-01-01T10:00:00Z"),
+        )
+        assertEquals(1, NotificationRepository.cached().count { it.kindEnum == AppNotificationKind.Partner })
+
         NotificationRepository.recordEvaluationForPromotion(
             sampleSession(id = 9L, title = "Droit fiscal", fromForMe = false),
         )
@@ -91,6 +96,16 @@ class NotificationIsolationTest {
         val eval = NotificationRepository.cached().first { it.kindEnum == AppNotificationKind.Evaluation }
         assertTrue(eval.message.contains("Droit fiscal"))
         assertEquals(9L, eval.targetId)
+
+        NotificationRepository.recordQuizCompleted(1L, "Droit civil")
+        NotificationRepository.recordQuizCompleted(2L, "Procedure")
+        val quizzes = NotificationRepository.cached().filter { it.kindEnum == AppNotificationKind.Quiz }
+        assertEquals(1, quizzes.size)
+        assertTrue(quizzes.first().message.contains("Procedure"))
+        assertEquals(
+            3,
+            NotificationRepository.cached().map { it.kindEnum }.distinct().size,
+        )
     }
 }
 

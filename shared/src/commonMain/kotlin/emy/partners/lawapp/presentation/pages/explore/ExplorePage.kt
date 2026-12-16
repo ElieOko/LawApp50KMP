@@ -71,8 +71,8 @@ import emy.partners.lawapp.domain.models.defaultExploreTopics
 import emy.partners.lawapp.presentation.ui.AppDimens
 import emy.partners.lawapp.presentation.ui.LawAppPreview
 import emy.partners.lawapp.presentation.ui.components.AppCard
-import emy.partners.lawapp.presentation.ui.components.BrandHeader
 import emy.partners.lawapp.presentation.ui.components.EmptyState
+import emy.partners.lawapp.presentation.ui.components.PageHeader
 import emy.partners.lawapp.presentation.ui.components.StatusBadge
 import emy.partners.lawapp.presentation.ui.components.StatusBadgeTone
 import emy.partners.lawapp.presentation.ui.components.appFilterChipBorder
@@ -217,7 +217,7 @@ fun ExploreBuild(
                 .appNavigationBars()
                 .padding(bottom = AppDimens.BottomBarHeight + AppDimens.ListBottomExtra),
         ) {
-            BrandHeader(
+            PageHeader(
                 title = stringResource(Res.string.explore_title),
                 stats = stringResource(Res.string.explore_subtitle),
             )

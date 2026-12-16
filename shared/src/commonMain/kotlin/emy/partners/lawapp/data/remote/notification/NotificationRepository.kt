@@ -130,9 +130,13 @@ object NotificationRepository {
     ) {
         val epoch = UserDataScope.snapshot()
         if (epoch.userId == null) return
-        if (cached().any { it.id == id }) return
+        val current = cached()
+        val existing = current.firstOrNull { it.kindEnum == kind }
+        if (existing != null && existing.title == titleFr && existing.message == messageFr) {
+            return
+        }
         val item = AppNotification(
-            id = id,
+            id = kind.name.lowercase(),
             kind = kind.name.lowercase(),
             title = titleFr,
             message = messageFr,
@@ -141,7 +145,8 @@ object NotificationRepository {
             targetType = targetType,
             targetId = targetId,
         )
-        val next = (listOf(item) + cached()).sortedByDescending { it.createdAt }
+        val next = (listOf(item) + current.filterNot { it.kindEnum == kind })
+            .sortedByDescending { it.createdAt }
         commit(next, epoch)
     }
 
@@ -162,6 +167,7 @@ object NotificationRepository {
             json.decodeFromString(NotificationStore.serializer(), raw).items
                 .filterNot { it.id.startsWith("partner-pending-") }
                 .sortedByDescending { it.createdAt }
+                .distinctBy { it.kindEnum }
         }.getOrDefault(emptyList())
     }
 }

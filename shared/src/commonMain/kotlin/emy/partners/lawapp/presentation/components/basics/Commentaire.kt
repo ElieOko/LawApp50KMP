@@ -97,7 +97,7 @@ fun Comment(
             ),
             modifier = Modifier
                 .zIndex(4f)
-                .fillMaxHeight(0.86f)
+                .fillMaxHeight(0.5f)
                 .align(Alignment.BottomCenter)
         ) {
             Column(

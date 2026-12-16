@@ -97,7 +97,9 @@ fun NotificationsBuild(
     val sessionEpoch by UserDataScope.epoch.collectAsState()
     val items by NotificationRepository.items.collectAsState()
     val visibleItems = remember(items) {
-        items.filterNot { it.id.startsWith("partner-pending-") }
+        items
+            .filterNot { it.id.startsWith("partner-pending-") }
+            .distinctBy { it.kindEnum }
     }
     var loading by remember(sessionEpoch.generation) { mutableStateOf(visibleItems.isEmpty()) }
     var refreshing by remember { mutableStateOf(false) }

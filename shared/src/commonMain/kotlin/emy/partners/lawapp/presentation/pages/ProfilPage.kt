@@ -53,8 +53,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -1049,13 +1047,7 @@ private fun ProfileHeader(
         horizontalArrangement = Arrangement.spacedBy(AppDimens.Space12),
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(AppDimens.Radius16))
-            .background(
-                Brush.linearGradient(
-                    listOf(Color(0xFF2563EB), Color(0xFF114884), Color(0xFF08092B)),
-                ),
-            )
-            .padding(AppDimens.Space16),
+            .padding(vertical = AppDimens.Space8),
     ) {
         Box {
             ProfilePhotoAvatar(
@@ -1074,13 +1066,13 @@ private fun ProfileHeader(
                         .align(Alignment.BottomEnd)
                         .size(AppDimens.MinTouch / 2)
                         .clip(CircleShape)
-                        .background(Color.White)
+                        .background(MaterialTheme.colorScheme.surface)
                         .clickable(onClick = onChangePhoto),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         "+",
-                        color = Color(0xFF114884),
+                        color = MaterialTheme.colorScheme.primary,
                         style = MaterialTheme.typography.labelLarge,
                     )
                 }
@@ -1090,13 +1082,13 @@ private fun ProfileHeader(
             Text(
                 text = displayName,
                 style = MaterialTheme.typography.headlineSmall,
-                color = Color.White,
+                color = MaterialTheme.colorScheme.onBackground,
             )
             Spacer(Modifier.height(AppDimens.Space4))
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodyMedium,
-                color = Color.White.copy(alpha = 0.82f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (isPartner) {
                 Spacer(Modifier.height(AppDimens.Space8))
@@ -1105,25 +1097,19 @@ private fun ProfileHeader(
                     horizontalArrangement = Arrangement.spacedBy(AppDimens.Space8),
                     modifier = Modifier
                         .clip(RoundedCornerShape(AppDimens.Radius12))
-                        .background(Color.White.copy(alpha = 0.16f))
+                        .background(MaterialTheme.colorScheme.primaryContainer)
                         .padding(horizontal = AppDimens.Space12, vertical = AppDimens.Space4),
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(AppDimens.StatusDot)
-                            .clip(CircleShape)
-                            .background(Color(0xFF3B82F6)),
-                    )
                     Icon(
                         imageVector = Icons.Outlined.Handshake,
                         contentDescription = partnerLabel,
-                        tint = Color(0xFF93C5FD),
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.size(AppDimens.IconSizeSmall),
                     )
                     Text(
                         text = partnerLabel,
                         style = MaterialTheme.typography.labelLarge,
-                        color = Color.White,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
                     )
                 }
             }
@@ -1132,7 +1118,7 @@ private fun ProfileHeader(
                 Text(
                     text = changePhotoLabel,
                     style = MaterialTheme.typography.labelLarge,
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.clickable(onClick = onChangePhoto),
                 )
             }

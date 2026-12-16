@@ -11,7 +11,7 @@ actual fun shareLawAppInvite(logoPng: ByteArray?) {
     val context = AndroidAppContext.getOrNull() ?: return
     val caption = lawAppInviteShareText()
     val send = Intent(Intent.ACTION_SEND).apply {
-        putExtra(Intent.EXTRA_SUBJECT, "Découvrez LawApp50 !")
+        putExtra(Intent.EXTRA_SUBJECT, "Découvrez LAWAPP50 !")
         putExtra(Intent.EXTRA_TEXT, caption)
         val png = logoPng?.takeIf { it.isNotEmpty() }
         if (png != null) {
@@ -35,7 +35,7 @@ actual fun shareLawAppInvite(logoPng: ByteArray?) {
     runCatching { context.startActivity(chooser) }.onFailure {
         val textOnly = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
-            putExtra(Intent.EXTRA_SUBJECT, "Découvrez LawApp50 !")
+            putExtra(Intent.EXTRA_SUBJECT, "Découvrez LAWAPP50 !")
             putExtra(Intent.EXTRA_TEXT, caption)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
