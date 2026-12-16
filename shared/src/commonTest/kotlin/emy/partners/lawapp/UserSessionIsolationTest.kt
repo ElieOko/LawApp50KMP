@@ -28,6 +28,11 @@ class UserSessionIsolationTest {
         assertNull(UserDataScope.diskKey("lawapp_quiz_list_cache", null))
         assertNull(UserDataScope.diskKey("lawapp_evaluation_list_cache", null))
         assertNull(UserDataScope.diskKey("lawapp_contenu_feed_cache", null))
+        assertEquals("lawapp_notifications_cache_u11", UserDataScope.diskKey("lawapp_notifications_cache", 11L))
+        assertNotEquals(
+            UserDataScope.diskKey("lawapp_notifications_cache", 11L),
+            UserDataScope.diskKey("lawapp_notifications_cache", 22L),
+        )
     }
 
     @Test

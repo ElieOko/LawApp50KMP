@@ -80,6 +80,7 @@ import emy.partners.lawapp.presentation.pages.session.EvaluationCreatePage
 import emy.partners.lawapp.presentation.pages.session.EvaluationDetailPage
 import emy.partners.lawapp.presentation.pages.session.EvaluationPage
 import emy.partners.lawapp.presentation.pages.session.EvaluationTakePage
+import emy.partners.lawapp.presentation.pages.session.NotificationsPage
 import emy.partners.lawapp.presentation.pages.session.QuizCreatePage
 import emy.partners.lawapp.presentation.pages.session.QuizPage
 import emy.partners.lawapp.presentation.pages.session.QuizPlayPage
@@ -252,6 +253,7 @@ private data class ContentCreateScreen(
             initialDestination = initialDestination,
             onBack = { navigator.pop() },
             onRequestPartnership = { navigator.replace(PartnerRequestScreen()) },
+            onCreateQuiz = { navigator.push(QuizCreateScreen()) },
             onPublish = { draft ->
                 // Pas d'ajout local : le contenu apparait sur Home apres pull-to-refresh.
                 context.returnToTab(
@@ -378,8 +380,14 @@ private class QuizCreateScreen : UniqueLawAppScreen() {
         val context = LocalLawAppNavigationContext.current
         val navigator = LocalNavigator.currentOrThrow
         val scrollVertical = rememberPageScrollState(pageStateKey, topLevelDestinationKind)
-        if (!TeacherRepository.isTeacherAuthorized()) {
-            EvaluationRootContent("evaluation")
+        if (AuthRepository.currentSession?.profile?.canCreateQuizzes != true) {
+            QuizPage(
+                modifier = Modifier.padding(top = context.contentPadding.calculateTopPadding()),
+                onQuizClick = { quiz: QuizSummary -> navigator.replace(QuizPlayScreen(quiz.id)) },
+                onNotificationsClick = { navigator.replace(NotificationsScreen()) },
+                canCreateQuizzes = false,
+                scrollVertical = scrollVertical,
+            )
             return
         }
         QuizCreatePage(
@@ -482,14 +490,35 @@ private class QuizScreen : UniqueLawAppScreen() {
                 modifier = Modifier.padding(top = context.contentPadding.calculateTopPadding()),
                 onQuizClick = { quiz: QuizSummary -> navigator.push(QuizPlayScreen(quiz.id)) },
                 onCreateClick = {
-                    if (TeacherRepository.isTeacherAuthorized()) {
+                    if (session.profile?.canCreateQuizzes == true) {
                         navigator.push(QuizCreateScreen())
                     }
                 },
-                canCreateQuizzes = TeacherRepository.isTeacherAuthorized(),
+                onNotificationsClick = { navigator.push(NotificationsScreen()) },
+                canCreateQuizzes = session.profile?.canCreateQuizzes == true,
                 scrollVertical = scrollVertical,
             )
         }
+    }
+}
+
+private class NotificationsScreen : UniqueLawAppScreen() {
+    override val topLevelDestinationKind: TopLevelDestinationKind = TopLevelDestinationKind.Quiz
+    override val pageStateKey: String = "quiz/notifications"
+    override val showsAppChrome: Boolean = false
+
+    @Composable
+    override fun Content() {
+        val navigator = LocalNavigator.currentOrThrow
+        val scrollVertical = rememberPageScrollState(pageStateKey, topLevelDestinationKind)
+        NotificationsPage(
+            modifier = Modifier.fillMaxSize(),
+            onBack = { navigator.pop() },
+            onOpenEvaluation = { evaluationId -> navigator.push(EvaluationDetailScreen(evaluationId)) },
+            onOpenQuiz = { quizId -> navigator.push(QuizPlayScreen(quizId)) },
+            onOpenPartner = { navigator.push(PartnerRequestScreen()) },
+            scrollVertical = scrollVertical,
+        )
     }
 }
 

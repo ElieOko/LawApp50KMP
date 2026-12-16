@@ -25,6 +25,7 @@ import io.ktor.http.takeFrom
 import kotlinx.serialization.builtins.ListSerializer
 import emy.partners.lawapp.data.remote.AppJson
 import emy.partners.lawapp.data.remote.isAuthFailure
+import emy.partners.lawapp.data.remote.notification.NotificationRepository
 import emy.partners.lawapp.data.remote.sanitizeApiMessage
 import emy.partners.lawapp.data.session.UserDataScope
 import emy.partners.lawapp.data.session.resetUserScopedMemories
@@ -615,6 +616,7 @@ object AuthRepository {
     fun rememberPartnerRequest(request: PartnerRequestDto?) {
         memoryPartnerRequest = request
         partnerRequestLoaded = true
+        NotificationRepository.recordPartner(request)
     }
 
     init {

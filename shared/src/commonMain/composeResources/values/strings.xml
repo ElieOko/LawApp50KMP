@@ -310,8 +310,8 @@
     <string name="profile_faculty">Faculté</string>
     <string name="profile_matricule">Matricule</string>
     <string name="profile_details">Détails du profil</string>
-    <string name="profile_theme_dark">Mode sombre</string>
-    <string name="profile_theme_light">Mode clair</string>
+    <string name="profile_theme_dark">Sombre (Nuit)</string>
+    <string name="profile_theme_light">Clair (Jour)</string>
     <string name="profile_language_french">Français</string>
     <string name="profile_language_english">English</string>
     <string name="home_empty">Aucun contenu disponible</string>
@@ -331,4 +331,21 @@
     <string name="publish_interactive_hint">Si cette case est cochée, les lecteurs peuvent liker, commenter, mettre en favori et partager. Sinon, ces actions restent masquées.</string>
     <string name="publish_show_price">Afficher le prix</string>
     <string name="publish_show_price_hint">Si cette case est cochée, le prix apparaît dans la bibliothèque. Sinon, le prix reste masqué.</string>
+    <string name="publish_in_quiz">Quiz</string>
+    <string name="publish_quiz_cta">Créer un quiz</string>
+    <string name="publish_quiz_hint">Réservé aux administrateurs. Renseignez le titre, les questions, puis publiez via l’API.</string>
+    <string name="notifications_title">Notifications</string>
+    <string name="notifications_subtitle">Suivi de votre activité</string>
+    <string name="notifications_empty_title">Aucune notification</string>
+    <string name="notifications_empty_message">Les événements importants de votre compte apparaîtront ici.</string>
+    <string name="notifications_kind_partner">Partenariat</string>
+    <string name="notifications_kind_evaluation">Évaluation</string>
+    <string name="notifications_kind_quiz">Quiz</string>
+    <string name="notifications_kind_account">Compte</string>
+    <string name="notifications_unread">Non lu</string>
+    <string name="notifications_read">Lu</string>
+    <string name="notifications_mark_read">Marquer comme lu</string>
+    <string name="notifications_open">Ouvrir</string>
+    <string name="notifications_content_description">Notifications</string>
+    <string name="quiz_create_reserved">Réservé aux administrateurs et enseignants. Les quiz sont envoyés au backend avec votre session.</string>
 </resources>

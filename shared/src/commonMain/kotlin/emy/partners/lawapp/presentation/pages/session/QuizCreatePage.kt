@@ -44,6 +44,9 @@ import emy.partners.lawapp.presentation.pages.auth.AuthMessageDialog
 import emy.partners.lawapp.presentation.pages.auth.AuthPrimaryButton
 import emy.partners.lawapp.presentation.pages.auth.AuthTextField
 import kotlinx.coroutines.launch
+import lawapp.shared.generated.resources.Res
+import lawapp.shared.generated.resources.quiz_create_reserved
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun QuizCreatePage(
@@ -97,7 +100,7 @@ fun QuizCreatePage(
             Text("Creer un quiz", color = AuthColors.TextPrimary, fontWeight = FontWeight.ExtraBold, fontSize = 22.sp)
             Spacer(Modifier.height(6.dp))
             Text(
-                "Reserve aux enseignants. Niveaux et questions sont envoyes au backend.",
+                stringResource(Res.string.quiz_create_reserved),
                 color = AuthColors.TextSecondary,
                 fontSize = 13.sp,
             )

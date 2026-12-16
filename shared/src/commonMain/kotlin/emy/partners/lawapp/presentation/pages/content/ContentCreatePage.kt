@@ -122,6 +122,9 @@ import lawapp.shared.generated.resources.publish_type_contenu_loading
 import lawapp.shared.generated.resources.publish_type_contenu_placeholder
 import lawapp.shared.generated.resources.publish_free
 import lawapp.shared.generated.resources.publish_in
+import lawapp.shared.generated.resources.publish_in_quiz
+import lawapp.shared.generated.resources.publish_quiz_cta
+import lawapp.shared.generated.resources.publish_quiz_hint
 import lawapp.shared.generated.resources.publish_login_required_message
 import lawapp.shared.generated.resources.publish_login_required_title
 import lawapp.shared.generated.resources.publish_premium
@@ -167,6 +170,7 @@ fun ContentCreatePage(
     initialDestination: ContentDestination = ContentDestination.Home,
     onBack: () -> Unit = {},
     onRequestPartnership: () -> Unit = {},
+    onCreateQuiz: () -> Unit = {},
     onPublish: (UserGeneratedContentDraft) -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
@@ -215,6 +219,8 @@ fun ContentCreatePage(
     var scopeLabel by remember { mutableStateOf(freeLabel) }
     val homeLabel = stringResource(Res.string.house)
     val exploreLabel = stringResource(Res.string.discovery)
+    val quizLabel = stringResource(Res.string.publish_in_quiz)
+    val canCreateQuiz = session?.profile?.canCreateQuizzes == true
     val mediaError = stringResource(Res.string.publish_error_media)
     val exploreFileError = stringResource(Res.string.publish_error_file_explore)
     val titleError = stringResource(Res.string.publish_error_title)
@@ -551,9 +557,17 @@ fun ContentCreatePage(
             AppCard(contentPadding = PaddingValues(AppDimens.Space8)) {
                 AuthChoiceChips(
                     label = stringResource(Res.string.publish_in),
-                    options = listOf(homeLabel, exploreLabel),
+                    options = if (canCreateQuiz) {
+                        listOf(homeLabel, exploreLabel, quizLabel)
+                    } else {
+                        listOf(homeLabel, exploreLabel)
+                    },
                     selected = if (destination == ContentDestination.Home) homeLabel else exploreLabel,
                     onSelected = {
+                        if (it == quizLabel) {
+                            onCreateQuiz()
+                            return@AuthChoiceChips
+                        }
                         destination = if (it == exploreLabel) {
                             ContentDestination.Explore
                         } else {
@@ -564,6 +578,19 @@ fun ContentCreatePage(
                         }
                     },
                 )
+                if (canCreateQuiz) {
+                    Spacer(Modifier.height(AppDimens.Space8))
+                    Text(
+                        text = stringResource(Res.string.publish_quiz_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(AppDimens.Space8))
+                    PrimaryButton(
+                        text = stringResource(Res.string.publish_quiz_cta),
+                        onClick = onCreateQuiz,
+                    )
+                }
                 Spacer(Modifier.height(AppDimens.Space8))
                 AuthChoiceChips(
                     label = stringResource(Res.string.publish_access),

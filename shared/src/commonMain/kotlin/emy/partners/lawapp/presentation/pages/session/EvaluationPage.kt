@@ -59,6 +59,7 @@ import androidx.compose.foundation.ScrollState
 import emy.partners.lawapp.data.Constants
 import emy.partners.lawapp.data.local.AppLanguage
 import emy.partners.lawapp.data.remote.evaluation.EvaluationRepository
+import emy.partners.lawapp.data.remote.notification.NotificationRepository
 import emy.partners.lawapp.data.session.UserDataScope
 import emy.partners.lawapp.data.remote.toUserMessage
 import emy.partners.lawapp.data.remote.userFacingMessage
@@ -154,6 +155,7 @@ fun EvaluationPage(
         loader
             .onSuccess {
                 evaluations = it
+                NotificationRepository.recordEvaluationsForPromotion(it)
                 errorMessage = null
             }
             .onFailure {
@@ -178,6 +180,7 @@ fun EvaluationPage(
                 EvaluationRepository.refreshEvaluations()
                     .onSuccess {
                         evaluations = it
+                        NotificationRepository.recordEvaluationsForPromotion(it)
                         errorMessage = null
                     }
                     .onFailure {
