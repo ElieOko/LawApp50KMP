@@ -106,10 +106,10 @@ import lawapp.shared.generated.resources.quiz_members_only_message
 import lawapp.shared.generated.resources.quiz_members_only_title
 import lawapp.shared.generated.resources.action_ok
 import lawapp.shared.generated.resources.error_unexpected_title
-import lawapp.shared.generated.resources.partner_request_cta
+import lawapp.shared.generated.resources.partner_become
 import lawapp.shared.generated.resources.partner_required_message
 import lawapp.shared.generated.resources.partner_required_pending_message
-import lawapp.shared.generated.resources.partner_required_title
+import lawapp.shared.generated.resources.partner_request_pending_title
 import lawapp.shared.generated.resources.session
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -340,7 +340,6 @@ private data class EvaluationDetailScreen(val evaluationId: Long) : UniqueLawApp
             isTeacher = AuthRepository.currentSession?.profile?.isTeacher == true,
             onBack = { navigator.pop() },
             onContinue = { navigator.replaceAll(EvaluationTakeScreen(evaluationId)) },
-            onReviseWithQuiz = { context.returnToTab(TopLevelDestinationKind.Quiz) },
             onCorrect = { navigator.push(EvaluationCorrectionScreen(evaluationId)) },
             scrollVertical = scrollVertical,
         )
@@ -836,10 +835,10 @@ fun App() {
     var partnerGateVisible by remember { mutableStateOf(false) }
     CompositionLocalProvider(LocalAppUiController provides uiController) {
         ProvideAppLocale(uiSettings.language) {
-        val partnerTitle = stringResource(Res.string.partner_required_title)
+        val partnerTitle = stringResource(Res.string.partner_become)
         val partnerMessage = stringResource(Res.string.partner_required_message)
+        val partnerPendingTitle = stringResource(Res.string.partner_request_pending_title)
         val partnerPendingMessage = stringResource(Res.string.partner_required_pending_message)
-        val partnerRequestCta = stringResource(Res.string.partner_request_cta)
         val actionOk = stringResource(Res.string.action_ok)
         val unexpectedTitle = stringResource(Res.string.error_unexpected_title)
         val unexpectedError by AppFailureReporter.message.collectAsState()
@@ -1063,18 +1062,17 @@ fun App() {
                 }
                 if (partnerGateVisible) {
                     AuthMessageDialog(
-                        title = partnerTitle,
+                        title = if (pendingPartnerRequest) partnerPendingTitle else partnerTitle,
                         message = if (pendingPartnerRequest) partnerPendingMessage else partnerMessage,
-                        confirmLabel = if (pendingPartnerRequest) actionOk else partnerRequestCta,
+                        confirmLabel = actionOk,
                         onConfirm = {
                             partnerGateVisible = false
                             if (!pendingPartnerRequest) {
                                 navigator.push(PartnerRequestScreen())
                             }
                         },
-                        secondaryLabel = actionOk.takeUnless { pendingPartnerRequest },
-                        onSecondary = { partnerGateVisible = false },
                         onDismiss = { partnerGateVisible = false },
+                        compact = true,
                     )
                 }
                 unexpectedError?.let { message ->
