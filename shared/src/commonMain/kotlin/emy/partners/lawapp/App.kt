@@ -57,6 +57,7 @@ import emy.partners.lawapp.presentation.pages.auth.AuthMessageDialog
 import emy.partners.lawapp.presentation.pages.auth.AuthRequiredPanel
 import emy.partners.lawapp.presentation.pages.auth.LocalAuthActions
 import emy.partners.lawapp.presentation.pages.auth.LoginPage
+import emy.partners.lawapp.presentation.pages.auth.PartnerRequestPage
 import emy.partners.lawapp.presentation.pages.auth.PrivacyPolicyPage
 import emy.partners.lawapp.presentation.pages.auth.OtpPurpose
 import emy.partners.lawapp.presentation.pages.auth.OtpVerificationPage
@@ -102,7 +103,10 @@ import lawapp.shared.generated.resources.profil
 import lawapp.shared.generated.resources.quiz
 import lawapp.shared.generated.resources.quiz_members_only_message
 import lawapp.shared.generated.resources.quiz_members_only_title
+import lawapp.shared.generated.resources.action_ok
+import lawapp.shared.generated.resources.partner_request_cta
 import lawapp.shared.generated.resources.partner_required_message
+import lawapp.shared.generated.resources.partner_required_pending_message
 import lawapp.shared.generated.resources.partner_required_title
 import lawapp.shared.generated.resources.session
 import org.jetbrains.compose.resources.painterResource
@@ -244,6 +248,7 @@ private data class ContentCreateScreen(
             modifier = Modifier.fillMaxSize(),
             initialDestination = initialDestination,
             onBack = { navigator.pop() },
+            onRequestPartnership = { navigator.replace(PartnerRequestScreen()) },
             onPublish = { draft ->
                 // Pas d'ajout local : le contenu apparait sur Home apres pull-to-refresh.
                 context.returnToTab(
@@ -546,7 +551,21 @@ private class ProfileScreen : UniqueLawAppScreen() {
             session = AuthRepository.currentSession,
             onConnectClick = authActions.openLogin,
             onOpenSecurityEngagement = { navigator.push(SecurityEngagementScreen()) },
+            onOpenPartnerRequest = { navigator.push(PartnerRequestScreen()) },
         )
+    }
+}
+
+private class PartnerRequestScreen : UniqueLawAppScreen() {
+    override val topLevelDestinationKind: TopLevelDestinationKind = TopLevelDestinationKind.Profile
+    override val pageStateKey: String = "settings/partner-request"
+    override val showsAppChrome: Boolean = false
+
+    @Composable
+    override fun Content() {
+        val navigator = LocalNavigator.currentOrThrow
+        rememberPageScrollState(pageStateKey, topLevelDestinationKind)
+        PartnerRequestPage(onBack = { navigator.pop() })
     }
 }
 
@@ -817,6 +836,9 @@ fun App() {
         ProvideAppLocale(uiSettings.language) {
         val partnerTitle = stringResource(Res.string.partner_required_title)
         val partnerMessage = stringResource(Res.string.partner_required_message)
+        val partnerPendingMessage = stringResource(Res.string.partner_required_pending_message)
+        val partnerRequestCta = stringResource(Res.string.partner_request_cta)
+        val actionOk = stringResource(Res.string.action_ok)
         val topLevelDestinations = listOf(
             TopLevelDestination(TopLevelDestinationKind.Home, stringResource(Res.string.house), Icons.Outlined.Home),
             TopLevelDestination(TopLevelDestinationKind.Explore, stringResource(Res.string.discovery), Icons.Outlined.Explore),
@@ -839,6 +861,18 @@ fun App() {
                     (screen as? LawAppScreen)?.locksAppNavigation != true
                 },
             ) { navigator ->
+                var pendingPartnerRequest by remember {
+                    mutableStateOf(AuthRepository.cachedPartnerRequest()?.isPending == true)
+                }
+                LaunchedEffect(partnerGateVisible) {
+                    if (partnerGateVisible) {
+                        pendingPartnerRequest =
+                            AuthRepository.cachedPartnerRequest()?.isPending == true
+                        AuthRepository.loadPartnerRequest(forceRefresh = true).onSuccess { current ->
+                            pendingPartnerRequest = current?.isPending == true
+                        }
+                    }
+                }
                 val lastScreen = navigator.lastItem as? LawAppScreen
                 val selectedTopLevel = lastScreen?.topLevelDestinationKind ?: TopLevelDestinationKind.Home
                 val showingTabRoot = appState.isTabRoot(navigator.lastItem)
@@ -1023,13 +1057,22 @@ fun App() {
                         }
                     }
                 }
-            }
-            if (partnerGateVisible) {
-                AuthMessageDialog(
-                    title = partnerTitle,
-                    message = partnerMessage,
-                    onConfirm = { partnerGateVisible = false },
-                )
+                if (partnerGateVisible) {
+                    AuthMessageDialog(
+                        title = partnerTitle,
+                        message = if (pendingPartnerRequest) partnerPendingMessage else partnerMessage,
+                        confirmLabel = if (pendingPartnerRequest) actionOk else partnerRequestCta,
+                        onConfirm = {
+                            partnerGateVisible = false
+                            if (!pendingPartnerRequest) {
+                                navigator.push(PartnerRequestScreen())
+                            }
+                        },
+                        secondaryLabel = actionOk.takeUnless { pendingPartnerRequest },
+                        onSecondary = { partnerGateVisible = false },
+                        onDismiss = { partnerGateVisible = false },
+                    )
+                }
             }
             }
         }

@@ -164,10 +164,10 @@ fun PrimaryButton(
         modifier = modifier.heightIn(min = AppDimens.MinTouch),
         shape = RoundedCornerShape(AppDimens.Radius12),
         colors = ButtonDefaults.buttonColors(
-            containerColor = if (visuallyEnabled) scheme.primary else scheme.primary.copy(alpha = 0.38f),
-            contentColor = scheme.onPrimary,
-            disabledContainerColor = scheme.primary.copy(alpha = 0.38f),
-            disabledContentColor = scheme.onPrimary.copy(alpha = 0.72f),
+            containerColor = if (visuallyEnabled) scheme.primary else scheme.surfaceVariant,
+            contentColor = if (visuallyEnabled) scheme.onPrimary else scheme.onSurfaceVariant,
+            disabledContainerColor = scheme.surfaceVariant,
+            disabledContentColor = scheme.onSurfaceVariant.copy(alpha = 0.8f),
         ),
     ) {
         if (loading) {
