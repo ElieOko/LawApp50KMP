@@ -15,7 +15,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
@@ -42,8 +41,8 @@ import emy.partners.lawapp.presentation.ui.AppDimens
 import emy.partners.lawapp.presentation.ui.LawAppPreview
 import emy.partners.lawapp.presentation.ui.UnspecifiedValue
 import emy.partners.lawapp.presentation.ui.components.AppCard
-import emy.partners.lawapp.presentation.ui.components.BrandHeader
 import emy.partners.lawapp.presentation.ui.components.EmptyState
+import emy.partners.lawapp.presentation.ui.components.PageHeader
 import emy.partners.lawapp.presentation.ui.components.SkeletonList
 import emy.partners.lawapp.presentation.ui.components.StatusBadge
 import emy.partners.lawapp.presentation.ui.components.StatusBadgeTone
@@ -55,7 +54,6 @@ import emy.partners.lawapp.presentation.ui.formatSubmissionScore
 import emy.partners.lawapp.presentation.ui.joinMeta
 import kotlinx.coroutines.launch
 import lawapp.shared.generated.resources.Res
-import lawapp.shared.generated.resources.action_back
 import lawapp.shared.generated.resources.action_retry
 import lawapp.shared.generated.resources.badge_not_graded
 import lawapp.shared.generated.resources.eval_history_answers_count
@@ -173,10 +171,7 @@ fun SessionHistoryBuild(
                 .appNavigationBars()
                 .padding(bottom = AppDimens.BottomBarHeight + AppDimens.ListBottomExtra),
         ) {
-            TextButton(onClick = onBack) {
-                Text(stringResource(Res.string.action_back))
-            }
-            BrandHeader(
+            PageHeader(
                 title = stringResource(Res.string.eval_history_title),
                 stats = stringResource(Res.string.eval_history_subtitle),
             )
