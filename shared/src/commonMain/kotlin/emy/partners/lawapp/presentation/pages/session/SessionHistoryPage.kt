@@ -258,7 +258,6 @@ private fun HistoryEvaluationCard(
         submission?.answers?.takeIf { it.isNotEmpty() }?.let {
             stringResource(Res.string.eval_history_answers_count, it.size)
         },
-        session.domain.takeIf { it.isNotBlank() && it != session.title },
     )
     AppCard(onClick = onClick) {
         Row(

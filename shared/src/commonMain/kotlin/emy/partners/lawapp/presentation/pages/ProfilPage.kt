@@ -133,7 +133,7 @@ import lawapp.shared.generated.resources.profile_delete_title
 import lawapp.shared.generated.resources.profile_logout_message
 import lawapp.shared.generated.resources.profile_logout_title
 import lawapp.shared.generated.resources.profile_photo_failed
-import lawapp.shared.generated.resources.partner_request_cta
+import lawapp.shared.generated.resources.partner_become
 import lawapp.shared.generated.resources.partner_request_new
 import lawapp.shared.generated.resources.partner_request_pending
 import lawapp.shared.generated.resources.profile_partner_account
@@ -992,12 +992,13 @@ fun ProfilBuild(
                     }
                 }
 
-                Spacer(Modifier.height(AppDimens.Space12))
-                PartnerRequestCta(
-                    isPartner = profile?.isPartner == true,
-                    request = partnerRequest,
-                    onClick = onOpenPartnerRequest,
-                )
+                if (profile?.isPartner != true) {
+                    Spacer(Modifier.height(AppDimens.Space8))
+                    PartnerRequestCta(
+                        request = partnerRequest,
+                        onClick = onOpenPartnerRequest,
+                    )
+                }
                 Spacer(Modifier.height(AppDimens.Space12))
                 ProfileSettingsCard(
                     themeOpen = themeOpen,
@@ -1417,23 +1418,41 @@ private fun ProfileInfoRow(
 
 @Composable
 private fun PartnerRequestCta(
-    isPartner: Boolean,
     request: PartnerRequestDto?,
     onClick: () -> Unit,
 ) {
+    val pending = request?.isPending == true
     val label = when {
-        isPartner -> stringResource(Res.string.profile_partner_account)
-        request?.isPending == true -> stringResource(Res.string.partner_request_pending)
+        pending -> stringResource(Res.string.partner_request_pending)
         request?.isRejected == true -> stringResource(Res.string.partner_request_new)
-        else -> stringResource(Res.string.partner_request_cta)
+        else -> stringResource(Res.string.partner_become)
     }
-    val grayed = isPartner || request?.isPending == true
-    PrimaryButton(
-        text = label,
+    TextButton(
         onClick = onClick,
-        enabled = !isPartner,
-        visuallyEnabled = !grayed,
-    )
+        enabled = !pending,
+        contentPadding = PaddingValues(horizontal = AppDimens.Space8, vertical = AppDimens.Space4),
+    ) {
+        Icon(
+            imageVector = Icons.Outlined.Handshake,
+            contentDescription = null,
+            modifier = Modifier.size(AppDimens.IconSizeSmall),
+            tint = if (pending) {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            } else {
+                MaterialTheme.colorScheme.primary
+            },
+        )
+        Spacer(Modifier.size(AppDimens.Space8))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (pending) {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            } else {
+                MaterialTheme.colorScheme.primary
+            },
+        )
+    }
 }
 
 private fun profileInitials(profile: AuthUserProfile?): String {

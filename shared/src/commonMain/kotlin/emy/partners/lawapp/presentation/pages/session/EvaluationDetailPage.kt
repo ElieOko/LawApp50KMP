@@ -12,6 +12,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -32,11 +33,10 @@ import emy.partners.lawapp.data.remote.evaluation.EvaluationSubmissionDetailDto
 import emy.partners.lawapp.data.remote.evaluation.hasRecordedSubmission
 import emy.partners.lawapp.presentation.ui.components.AppCard
 import emy.partners.lawapp.presentation.ui.components.BrandHeader
-import emy.partners.lawapp.presentation.ui.components.HiddenProgressBar
 import emy.partners.lawapp.presentation.ui.components.SkeletonList
+import emy.partners.lawapp.presentation.themes.lawAppColorScheme
 import kotlinx.coroutines.launch
 import emy.partners.lawapp.presentation.ui.components.PrimaryButton
-import emy.partners.lawapp.presentation.ui.components.ScoreBlock
 import emy.partners.lawapp.presentation.ui.components.StatusBadge
 import emy.partners.lawapp.presentation.ui.components.StatusBadgeTone
 import emy.partners.lawapp.presentation.ui.components.TonalButton
@@ -46,14 +46,11 @@ import emy.partners.lawapp.data.local.AppLanguage
 import emy.partners.lawapp.presentation.settings.LocalAppUiController
 import emy.partners.lawapp.presentation.ui.formatDateRange
 import emy.partners.lawapp.presentation.ui.formatLocalDateWithYear
-import emy.partners.lawapp.presentation.ui.formatQuestionProgress
 import emy.partners.lawapp.presentation.ui.formatSubmissionScore
-import emy.partners.lawapp.presentation.ui.joinMeta
 import lawapp.shared.generated.resources.Res
 import lawapp.shared.generated.resources.action_back
 import lawapp.shared.generated.resources.badge_not_graded
 import lawapp.shared.generated.resources.action_correct
-import lawapp.shared.generated.resources.action_revise_quiz
 import lawapp.shared.generated.resources.action_see_submission
 import lawapp.shared.generated.resources.eval_code_required
 import lawapp.shared.generated.resources.eval_completed_message
@@ -61,10 +58,8 @@ import lawapp.shared.generated.resources.eval_consult
 import lawapp.shared.generated.resources.eval_detail_duration
 import lawapp.shared.generated.resources.eval_detail_period
 import lawapp.shared.generated.resources.eval_detail_questions
-import lawapp.shared.generated.resources.eval_detail_score
 import lawapp.shared.generated.resources.eval_in_progress_message
 import lawapp.shared.generated.resources.eval_locked_message
-import lawapp.shared.generated.resources.eval_questions_progress
 import lawapp.shared.generated.resources.eval_resume
 import lawapp.shared.generated.resources.eval_start
 import lawapp.shared.generated.resources.eval_status_available
@@ -86,7 +81,6 @@ fun EvaluationDetailPage(
     isTeacher: Boolean = false,
     onBack: () -> Unit = {},
     onContinue: () -> Unit = {},
-    onReviseWithQuiz: () -> Unit = {},
     onCorrect: () -> Unit = {},
     scrollVertical: ScrollState = rememberScrollState()
 ) {
@@ -96,7 +90,6 @@ fun EvaluationDetailPage(
         isTeacher = isTeacher,
         onBack = onBack,
         onContinue = onContinue,
-        onReviseWithQuiz = onReviseWithQuiz,
         onCorrect = onCorrect,
         scrollVertical = scrollVertical,
     )
@@ -109,7 +102,6 @@ fun EvaluationDetailBuild(
     isTeacher: Boolean = false,
     onBack: () -> Unit = {},
     onContinue: () -> Unit = {},
-    onReviseWithQuiz: () -> Unit = {},
     onCorrect: () -> Unit = {},
     scrollVertical: ScrollState = rememberScrollState()
 ) {
@@ -124,10 +116,6 @@ fun EvaluationDetailBuild(
         else -> stringResource(Res.string.eval_status_available)
     }
     val period = formatDateRange(evaluation.startDate, evaluation.endDate)
-    val questions = formatQuestionProgress(
-        if (completed) evaluation.questionCount else evaluation.completedQuestions,
-        evaluation.questionCount,
-    )
     val duration = evaluation.compteurMinutes?.takeIf { it > 0 }?.let { "$it min" }
         ?: evaluation.duration.takeIf { it.isNotBlank() && !it.contains("null", ignoreCase = true) }
     val scope = rememberCoroutineScope()
@@ -167,146 +155,125 @@ fun EvaluationDetailBuild(
         checkingRemoteSubmission = false
     }
 
-    Column(
-        modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .appHorizontalSafeDrawing()
-            .verticalScroll(scrollVertical)
-            .padding(horizontal = AppDimens.ScreenHorizontal)
-            .padding(top = AppDimens.Space8)
-            .appNavigationBars()
-            .padding(bottom = AppDimens.BottomBarHeight + AppDimens.ListBottomExtra)
-    ) {
-        TextButton(onClick = onBack) {
-            Text(stringResource(Res.string.action_back))
-        }
-        BrandHeader(
-            title = evaluation.title,
-            stats = joinMeta(
-                statusLabel,
-                evaluation.typeEvaluationName,
-                evaluation.domain.takeIf { it.isNotBlank() && it != evaluation.title },
-            ),
-        )
-        Spacer(Modifier.height(AppDimens.Space16))
-        AppCard {
-            Text(
-                text = stringResource(Res.string.eval_detail_score),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(AppDimens.Space8))
-            ScoreBlock(score = if (completed) evaluation.score else null)
-            HiddenProgressBar(
-                progress = evaluation.progress,
-                modifier = Modifier.padding(top = AppDimens.Space16),
+    val lightScheme = lawAppColorScheme(dark = false)
+    MaterialTheme(colorScheme = lightScheme, typography = MaterialTheme.typography) {
+        val scheme = MaterialTheme.colorScheme
+        Column(
+            modifier
+                .fillMaxSize()
+                .background(Color.White)
+                .appHorizontalSafeDrawing()
+                .verticalScroll(scrollVertical)
+                .padding(horizontal = AppDimens.ScreenHorizontal)
+                .padding(top = AppDimens.Space8)
+                .appNavigationBars()
+                .padding(bottom = AppDimens.BottomBarHeight + AppDimens.ListBottomExtra)
+        ) {
+            TextButton(onClick = onBack) {
+                Text(stringResource(Res.string.action_back), color = scheme.onSurface)
+            }
+            BrandHeader(
+                title = evaluation.title,
+                stats = statusLabel,
             )
             Spacer(Modifier.height(AppDimens.Space16))
-            if (questions != null) {
-                DetailInfo(
-                    label = stringResource(Res.string.eval_detail_questions),
-                    value = stringResource(
-                        Res.string.eval_questions_progress,
-                        evaluation.completedQuestions,
-                        evaluation.questionCount,
-                    ),
-                )
-            }
-            if (period != null) {
-                Spacer(Modifier.height(AppDimens.Space8))
-                DetailInfo(
-                    label = stringResource(Res.string.eval_detail_period),
-                    value = period,
-                )
-            }
-            if (!duration.isNullOrBlank() && period == null) {
-                Spacer(Modifier.height(AppDimens.Space8))
-                DetailInfo(
-                    label = stringResource(Res.string.eval_detail_duration),
-                    value = duration,
-                )
-            }
-            Spacer(Modifier.height(AppDimens.Space16))
-            Text(
-                text = when {
-                    lockedByCode -> stringResource(Res.string.eval_locked_message)
-                    completed -> stringResource(Res.string.eval_completed_message)
-                    else -> stringResource(Res.string.eval_in_progress_message)
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (isTeacher && !evaluation.accessCode.isNullOrBlank()) {
-                Spacer(Modifier.height(AppDimens.Space12))
-                StatusBadge(
-                    text = stringResource(Res.string.eval_students_code, evaluation.accessCode),
-                    tone = StatusBadgeTone.Info,
-                )
-            }
-            if (isTeacher) {
-                Spacer(Modifier.height(AppDimens.Space12))
-                TonalButton(
-                    text = stringResource(Res.string.action_correct),
-                    onClick = onCorrect,
-                )
-            }
-            Spacer(Modifier.height(AppDimens.Space16))
-            if (completed) {
-                if (submission == null) {
-                    if (submissionLoading) {
-                        SkeletonList(count = 1)
-                    } else {
-                        PrimaryButton(
-                            text = stringResource(Res.string.action_see_submission),
-                            loading = false,
-                            onClick = {
-                                submissionLoading = true
-                                submissionMessage = null
-                                scope.launch {
-                                    EvaluationRepository.loadMySubmission(evaluation.id)
-                                        .onSuccess { loaded -> applySubmission(loaded) }
-                                        .onFailure { error ->
-                                            submissionMessage = error.toUserMessage(emptySubmission)
-                                        }
-                                    submissionLoading = false
-                                }
-                            },
-                        )
-                    }
-                    Spacer(Modifier.height(AppDimens.Space8))
+            AppCard {
+                if (evaluation.questionCount > 0) {
+                    DetailInfo(
+                        label = stringResource(Res.string.eval_detail_questions),
+                        value = evaluation.questionCount.toString(),
+                    )
                 }
-                TonalButton(
-                    text = stringResource(Res.string.action_revise_quiz),
-                    onClick = onReviseWithQuiz,
-                )
-            } else {
-                PrimaryButton(
+                if (period != null) {
+                    if (evaluation.questionCount > 0) Spacer(Modifier.height(AppDimens.Space8))
+                    DetailInfo(
+                        label = stringResource(Res.string.eval_detail_period),
+                        value = period,
+                    )
+                }
+                if (!duration.isNullOrBlank() && period == null) {
+                    if (evaluation.questionCount > 0) Spacer(Modifier.height(AppDimens.Space8))
+                    DetailInfo(
+                        label = stringResource(Res.string.eval_detail_duration),
+                        value = duration,
+                    )
+                }
+                Spacer(Modifier.height(AppDimens.Space16))
+                Text(
                     text = when {
-                        lockedByCode -> stringResource(Res.string.eval_code_required)
-                        evaluation.completedQuestions > 0 -> stringResource(Res.string.eval_resume)
-                        evaluation.canAnswer -> stringResource(Res.string.eval_start)
-                        else -> stringResource(Res.string.eval_consult)
+                        lockedByCode -> stringResource(Res.string.eval_locked_message)
+                        completed -> stringResource(Res.string.eval_completed_message)
+                        else -> stringResource(Res.string.eval_in_progress_message)
                     },
-                    onClick = onContinue,
-                    loading = checkingRemoteSubmission,
-                    enabled = !checkingRemoteSubmission &&
-                        !lockedByCode &&
-                        (evaluation.canAnswer || evaluation.completedQuestions > 0),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = scheme.onSurface,
+                )
+                if (isTeacher && !evaluation.accessCode.isNullOrBlank()) {
+                    Spacer(Modifier.height(AppDimens.Space12))
+                    StatusBadge(
+                        text = stringResource(Res.string.eval_students_code, evaluation.accessCode),
+                        tone = StatusBadgeTone.Info,
+                    )
+                }
+                if (isTeacher) {
+                    Spacer(Modifier.height(AppDimens.Space12))
+                    TonalButton(
+                        text = stringResource(Res.string.action_correct),
+                        onClick = onCorrect,
+                    )
+                }
+                Spacer(Modifier.height(AppDimens.Space16))
+                if (completed) {
+                    if (submission == null) {
+                        if (submissionLoading) {
+                            SkeletonList(count = 1)
+                        } else {
+                            PrimaryButton(
+                                text = stringResource(Res.string.action_see_submission),
+                                loading = false,
+                                onClick = {
+                                    submissionLoading = true
+                                    submissionMessage = null
+                                    scope.launch {
+                                        EvaluationRepository.loadMySubmission(evaluation.id)
+                                            .onSuccess { loaded -> applySubmission(loaded) }
+                                            .onFailure { error ->
+                                                submissionMessage = error.toUserMessage(emptySubmission)
+                                            }
+                                        submissionLoading = false
+                                    }
+                                },
+                            )
+                        }
+                    }
+                } else {
+                    PrimaryButton(
+                        text = when {
+                            lockedByCode -> stringResource(Res.string.eval_code_required)
+                            evaluation.completedQuestions > 0 -> stringResource(Res.string.eval_resume)
+                            evaluation.canAnswer -> stringResource(Res.string.eval_start)
+                            else -> stringResource(Res.string.eval_consult)
+                        },
+                        onClick = onContinue,
+                        loading = checkingRemoteSubmission,
+                        enabled = !checkingRemoteSubmission &&
+                            !lockedByCode &&
+                            (evaluation.canAnswer || evaluation.completedQuestions > 0),
+                    )
+                }
+            }
+            submission?.let { loaded ->
+                Spacer(Modifier.height(AppDimens.Space16))
+                SubmissionCard(loaded)
+            }
+            if (!submissionMessage.isNullOrBlank() && submission == null) {
+                Spacer(Modifier.height(AppDimens.Space12))
+                Text(
+                    text = submissionMessage.orEmpty(),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = scheme.error,
                 )
             }
-        }
-        submission?.let { loaded ->
-            Spacer(Modifier.height(AppDimens.Space16))
-            SubmissionCard(loaded)
-        }
-        if (!submissionMessage.isNullOrBlank() && submission == null) {
-            Spacer(Modifier.height(AppDimens.Space12))
-            Text(
-                text = submissionMessage.orEmpty(),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error,
-            )
         }
     }
 }
@@ -336,9 +303,10 @@ private fun SubmissionCard(submission: EvaluationSubmissionDetailDto) {
         }
         submittedAt?.let { date ->
             Spacer(Modifier.height(AppDimens.Space8))
-            DetailInfo(
-                label = stringResource(Res.string.eval_submission_submitted_at, date),
-                value = date,
+            Text(
+                text = stringResource(Res.string.eval_submission_submitted_at, date),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
             )
         }
         submission.answers.forEach { answer ->

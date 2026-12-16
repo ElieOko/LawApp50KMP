@@ -82,7 +82,6 @@ import lawapp.shared.generated.resources.action_create_evaluation
 import lawapp.shared.generated.resources.action_retry
 import lawapp.shared.generated.resources.action_unlock
 import lawapp.shared.generated.resources.common_dot_separator
-import lawapp.shared.generated.resources.eval_badge_ungraded
 import lawapp.shared.generated.resources.eval_code_empty
 import lawapp.shared.generated.resources.eval_code_label
 import lawapp.shared.generated.resources.eval_empty_message
@@ -677,14 +676,6 @@ private fun EvaluationListCard(
                     color = scheme.onSurface,
                     maxLines = 2,
                 )
-                evaluation.typeEvaluationName?.takeIf { it.isNotBlank() }?.let { typeName ->
-                    Text(
-                        text = typeName,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = scheme.primary,
-                        maxLines = 1,
-                    )
-                }
                 if (dateLine != null) {
                     Text(
                         text = dateLine,
@@ -694,16 +685,14 @@ private fun EvaluationListCard(
                     )
                 }
             }
-            when {
-                evaluation.score == null -> StatusBadge(
-                    text = stringResource(Res.string.eval_badge_ungraded),
-                    tone = StatusBadgeTone.Neutral,
-                )
-                else -> StatusBadge(
-                    text = "${evaluation.score} %",
-                    tone = StatusBadgeTone.Neutral,
-                )
-            }
+            StatusBadge(
+                text = statusLabel,
+                tone = when {
+                    completed -> StatusBadgeTone.Success
+                    inProgress -> StatusBadgeTone.Info
+                    else -> StatusBadgeTone.Neutral
+                },
+            )
         }
     }
 }

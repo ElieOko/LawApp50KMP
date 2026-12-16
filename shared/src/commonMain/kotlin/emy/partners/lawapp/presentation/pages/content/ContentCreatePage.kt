@@ -146,10 +146,10 @@ import lawapp.shared.generated.resources.publish_interactive_hint
 import lawapp.shared.generated.resources.publish_show_price
 import lawapp.shared.generated.resources.publish_show_price_hint
 import lawapp.shared.generated.resources.action_ok
-import lawapp.shared.generated.resources.partner_request_cta
+import lawapp.shared.generated.resources.partner_become
 import lawapp.shared.generated.resources.partner_required_message
 import lawapp.shared.generated.resources.partner_required_pending_message
-import lawapp.shared.generated.resources.partner_required_title
+import lawapp.shared.generated.resources.partner_request_pending_title
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -303,7 +303,13 @@ fun ContentCreatePage(
     if (session != null && session.profile?.canPublishContent != true) {
         val pendingRequest = partnerRequest?.isPending == true
         AuthMessageDialog(
-            title = stringResource(Res.string.partner_required_title),
+            title = stringResource(
+                if (pendingRequest) {
+                    Res.string.partner_request_pending_title
+                } else {
+                    Res.string.partner_become
+                }
+            ),
             message = stringResource(
                 if (pendingRequest) {
                     Res.string.partner_required_pending_message
@@ -311,15 +317,10 @@ fun ContentCreatePage(
                     Res.string.partner_required_message
                 }
             ),
-            confirmLabel = if (pendingRequest) {
-                stringResource(Res.string.action_ok)
-            } else {
-                stringResource(Res.string.partner_request_cta)
-            },
+            confirmLabel = stringResource(Res.string.action_ok),
             onConfirm = if (pendingRequest) onBack else onRequestPartnership,
-            secondaryLabel = stringResource(Res.string.action_ok).takeUnless { pendingRequest },
-            onSecondary = onBack.takeUnless { pendingRequest },
             onDismiss = onBack,
+            compact = true,
         )
     }
     popup?.let { dialog ->

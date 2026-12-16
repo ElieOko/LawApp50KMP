@@ -39,8 +39,9 @@ class ServerTextTest {
 
     @Test
     fun formatsSubmissionScoreFromTotalOrQcm() {
-        assertEquals("86\u00A0%", formatSubmissionScore(80.0, 86.4))
-        assertEquals("80\u00A0%", formatSubmissionScore(80.0, null))
+        assertEquals("80 / 86.4", formatSubmissionScore(80.0, 86.4))
+        assertEquals("80", formatSubmissionScore(80.0, null))
+        assertEquals("12 / 20", formatSubmissionScore(12.0, 20.0))
         assertNull(formatSubmissionScore(null, null))
     }
 

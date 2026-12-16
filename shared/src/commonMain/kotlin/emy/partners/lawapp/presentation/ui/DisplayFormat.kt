@@ -6,8 +6,19 @@ fun formatScoreValue(score: Int?): String =
     if (score == null) UnspecifiedValue else "$score\u00A0%"
 
 fun formatSubmissionScore(scoreQcm: Double?, totalScore: Double?): String? {
-    val score = totalScore ?: scoreQcm ?: return null
-    return "${score.toInt()}\u00A0%"
+    val qcm = scoreQcm?.let(::formatScorePoints)
+    val total = totalScore?.let(::formatScorePoints)
+    return when {
+        qcm != null && total != null && qcm != total -> "$qcm / $total"
+        total != null -> total
+        qcm != null -> qcm
+        else -> null
+    }
+}
+
+private fun formatScorePoints(value: Double): String {
+    val rounded = kotlin.math.round(value * 10.0) / 10.0
+    return if (rounded % 1.0 == 0.0) rounded.toInt().toString() else rounded.toString()
 }
 
 fun quizScorePercent(correct: Int, total: Int): Int {

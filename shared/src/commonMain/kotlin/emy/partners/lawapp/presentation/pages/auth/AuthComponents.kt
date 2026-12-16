@@ -37,6 +37,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import emy.partners.lawapp.data.local.AccountSecurityEngagementCopy
 import emy.partners.lawapp.data.local.AppLanguage
 import emy.partners.lawapp.data.remote.userFacingMessage
@@ -415,6 +416,7 @@ internal fun AuthMessageDialog(
     secondaryLabel: String? = null,
     onSecondary: (() -> Unit)? = null,
     onDismiss: () -> Unit = onConfirm,
+    compact: Boolean = false,
 ) {
     val displayMessage = userFacingMessage(message)
     val palette = rememberAuthPalette()
@@ -424,30 +426,60 @@ internal fun AuthMessageDialog(
                 .fillMaxWidth()
                 .clip(PanelShape)
                 .background(palette.panel)
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(if (compact) 16.dp else 20.dp),
+            verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp)
         ) {
             Text(
                 text = title,
                 color = palette.textPrimary,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 18.sp
+                fontWeight = if (compact) FontWeight.SemiBold else FontWeight.ExtraBold,
+                fontSize = if (compact) 16.sp else 18.sp
             )
             Text(
                 text = displayMessage,
                 color = palette.textSecondary,
-                fontSize = 14.sp,
-                lineHeight = 19.sp
+                fontSize = if (compact) 13.sp else 14.sp,
+                lineHeight = if (compact) 18.sp else 19.sp
             )
-            AuthPrimaryButton(
-                text = confirmLabel,
-                onClick = onConfirm
-            )
-            if (!secondaryLabel.isNullOrBlank() && onSecondary != null) {
-                AuthSecondaryButton(
-                    text = secondaryLabel,
-                    onClick = onSecondary,
+            if (compact) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (!secondaryLabel.isNullOrBlank() && onSecondary != null) {
+                        TextButton(onClick = onSecondary) {
+                            Text(
+                                text = secondaryLabel,
+                                color = palette.textSecondary,
+                                fontSize = 14.sp,
+                            )
+                        }
+                    }
+                    Button(
+                        onClick = onConfirm,
+                        modifier = Modifier.heightIn(min = 40.dp),
+                        shape = ButtonShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = AuthColors.AccentBright,
+                            contentColor = Color.White,
+                        ),
+                        elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
+                    ) {
+                        Text(text = confirmLabel, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            } else {
+                AuthPrimaryButton(
+                    text = confirmLabel,
+                    onClick = onConfirm
                 )
+                if (!secondaryLabel.isNullOrBlank() && onSecondary != null) {
+                    AuthSecondaryButton(
+                        text = secondaryLabel,
+                        onClick = onSecondary,
+                    )
+                }
             }
         }
     }
