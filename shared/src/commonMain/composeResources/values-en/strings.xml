@@ -162,8 +162,8 @@
     <string name="partner_request_title">Request a partnership</string>
     <string name="partner_request_cta">Request a partnership</string>
     <string name="partner_request_new">New request</string>
-    <string name="partner_request_intro">Briefly explain why you would like to become a partner. A message is optional.</string>
-    <string name="partner_request_message_label">Message (optional)</string>
+    <string name="partner_request_intro">Briefly explain why you would like to become a partner.</string>
+    <string name="partner_request_message_label">Message</string>
     <string name="partner_request_hint">Describe your activity, audience, or project.</string>
     <string name="partner_request_submit">Send request</string>
     <string name="partner_request_pending">Request pending</string>

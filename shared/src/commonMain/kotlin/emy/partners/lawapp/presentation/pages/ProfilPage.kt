@@ -36,8 +36,6 @@ import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -54,10 +52,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import emy.partners.lawapp.data.local.AppLanguage
 import emy.partners.lawapp.data.remote.auth.AuthRepository
 import emy.partners.lawapp.data.remote.auth.AuthSession
@@ -1174,33 +1174,27 @@ private fun ProfileSettingsCard(
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.padding(horizontal = AppDimens.Space12, vertical = AppDimens.Space8),
         )
-        SettingsSectionHeader(
+        CompactSettingsSwitch(
             icon = if (ui.settings.darkMode) Icons.Outlined.DarkMode else Icons.Outlined.LightMode,
             title = stringResource(Res.string.profile_theme),
+            subtitle = if (ui.settings.darkMode) darkLabel else lightLabel,
+            checked = ui.settings.darkMode,
+            onCheckedChange = { enabled ->
+                ui.updateSettings(ui.settings.copy(darkMode = enabled))
+            },
         )
-        SettingsRadioOption(
-            title = lightLabel,
-            selected = !ui.settings.darkMode,
-            onClick = { ui.updateSettings(ui.settings.copy(darkMode = false)) },
-        )
-        SettingsRadioOption(
-            title = darkLabel,
-            selected = ui.settings.darkMode,
-            onClick = { ui.updateSettings(ui.settings.copy(darkMode = true)) },
-        )
-        SettingsSectionHeader(
+        CompactSettingsSwitch(
             icon = Icons.Outlined.Language,
             title = stringResource(Res.string.profile_language),
-        )
-        SettingsRadioOption(
-            title = frenchLabel,
-            selected = ui.settings.language != AppLanguage.English,
-            onClick = { ui.updateSettings(ui.settings.copy(language = AppLanguage.French)) },
-        )
-        SettingsRadioOption(
-            title = englishLabel,
-            selected = ui.settings.language == AppLanguage.English,
-            onClick = { ui.updateSettings(ui.settings.copy(language = AppLanguage.English)) },
+            subtitle = if (ui.settings.language == AppLanguage.English) englishLabel else frenchLabel,
+            checked = ui.settings.language == AppLanguage.English,
+            onCheckedChange = { enabled ->
+                ui.updateSettings(
+                    ui.settings.copy(
+                        language = if (enabled) AppLanguage.English else AppLanguage.French,
+                    ),
+                )
+            },
         )
         Row(
             modifier = Modifier
@@ -1232,6 +1226,7 @@ private fun ProfileSettingsCard(
                 onCheckedChange = { enabled ->
                     ui.updateSettings(ui.settings.copy(playVideoInBackground = enabled))
                 },
+                modifier = Modifier.scale(0.72f),
                 colors = SwitchDefaults.colors(
                     checkedTrackColor = MaterialTheme.colorScheme.primary,
                     checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
@@ -1326,52 +1321,54 @@ private fun SettingsGlyphIcon(icon: androidx.compose.ui.graphics.vector.ImageVec
 }
 
 @Composable
-private fun SettingsSectionHeader(
+private fun CompactSettingsSwitch(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = AppDimens.Space12, vertical = AppDimens.Space8),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(AppDimens.Space12),
-    ) {
-        SettingsGlyphIcon(icon)
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-    }
-}
-
-@Composable
-private fun SettingsRadioOption(
-    title: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(AppDimens.Radius12))
-            .clickable(onClick = onClick)
             .padding(horizontal = AppDimens.Space12, vertical = AppDimens.Space4),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(AppDimens.Space8),
     ) {
-        RadioButton(
-            selected = selected,
-            onClick = onClick,
-            colors = RadioButtonDefaults.colors(
-                selectedColor = MaterialTheme.colorScheme.primary,
+        Box(
+            modifier = Modifier
+                .size(26.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.size(14.dp),
+            )
+        }
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            modifier = Modifier.scale(0.72f),
+            colors = SwitchDefaults.colors(
+                checkedTrackColor = MaterialTheme.colorScheme.primary,
+                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
             ),
-        )
-        Text(
-            text = title,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurface,
         )
     }
 }

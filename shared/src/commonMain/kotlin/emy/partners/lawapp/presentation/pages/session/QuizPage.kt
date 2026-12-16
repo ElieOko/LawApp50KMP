@@ -23,9 +23,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
@@ -85,7 +82,6 @@ import lawapp.shared.generated.resources.quiz_filter_all
 import lawapp.shared.generated.resources.quiz_filter_done
 import lawapp.shared.generated.resources.quiz_filter_todo
 import lawapp.shared.generated.resources.quiz_levels
-import lawapp.shared.generated.resources.notifications_content_description
 import lawapp.shared.generated.resources.quiz_stats_many_done
 import lawapp.shared.generated.resources.quiz_stats_many_todo
 import lawapp.shared.generated.resources.quiz_stats_none_done
@@ -105,7 +101,6 @@ fun QuizPage(
     modifier: Modifier = Modifier,
     onQuizClick: (QuizSummary) -> Unit = {},
     onCreateClick: () -> Unit = {},
-    onNotificationsClick: () -> Unit = {},
     canCreateQuizzes: Boolean = false,
     scrollVertical: ScrollState = rememberScrollState(),
 ) {
@@ -178,7 +173,6 @@ fun QuizPage(
         },
         onQuizClick = onQuizClick,
         onCreateClick = onCreateClick,
-        onNotificationsClick = onNotificationsClick,
         canCreateQuizzes = canCreateQuizzes,
         scrollVertical = scrollVertical,
     )
@@ -195,7 +189,6 @@ fun QuizBuild(
     onRetry: () -> Unit = {},
     onQuizClick: (QuizSummary) -> Unit = {},
     onCreateClick: () -> Unit = {},
-    onNotificationsClick: () -> Unit = {},
     canCreateQuizzes: Boolean = false,
     scrollVertical: ScrollState = rememberScrollState(),
 ) {
@@ -247,7 +240,6 @@ fun QuizBuild(
                         stats = quizStatsLabel(0, 0),
                         canCreate = canCreateQuizzes,
                         onCreateClick = onCreateClick,
-                        onNotificationsClick = onNotificationsClick,
                     )
                     Spacer(Modifier.height(AppDimens.Space16))
                     SkeletonList()
@@ -280,7 +272,6 @@ fun QuizBuild(
                             stats = stats,
                             canCreate = canCreateQuizzes,
                             onCreateClick = onCreateClick,
-                            onNotificationsClick = onNotificationsClick,
                         )
                         Spacer(Modifier.height(AppDimens.Space16))
                         OutlinedTextField(
@@ -383,13 +374,7 @@ private fun QuizHeader(
     stats: String,
     canCreate: Boolean,
     onCreateClick: () -> Unit,
-    onNotificationsClick: () -> Unit,
 ) {
-    val notifications by NotificationRepository.items.collectAsState()
-    val unread = notifications.count { !it.read }
-    LaunchedEffect(Unit) {
-        NotificationRepository.cached()
-    }
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -407,40 +392,18 @@ private fun QuizHeader(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            if (canCreate) {
-                FilledTonalIconButton(
-                    onClick = onCreateClick,
-                    colors = IconButtonDefaults.filledTonalIconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    ),
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Add,
-                        contentDescription = stringResource(Res.string.action_create_quiz),
-                    )
-                }
-            }
+        if (canCreate) {
             FilledTonalIconButton(
-                onClick = onNotificationsClick,
+                onClick = onCreateClick,
                 colors = IconButtonDefaults.filledTonalIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                 ),
             ) {
-                BadgedBox(
-                    badge = {
-                        if (unread > 0) {
-                            Badge { Text(unread.coerceAtMost(99).toString()) }
-                        }
-                    },
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Notifications,
-                        contentDescription = stringResource(Res.string.notifications_content_description),
-                    )
-                }
+                Icon(
+                    imageVector = Icons.Outlined.Add,
+                    contentDescription = stringResource(Res.string.action_create_quiz),
+                )
             }
         }
     }

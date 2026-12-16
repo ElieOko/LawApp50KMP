@@ -3,6 +3,8 @@ package emy.partners.lawapp.data.remote.contenu
 import emy.partners.lawapp.data.remote.ApiConfig
 import emy.partners.lawapp.data.remote.sanitizeServerText
 import emy.partners.lawapp.data.remote.sanitizeServerTextOrEmpty
+import emy.partners.lawapp.domain.models.publicAuthorLabel
+import emy.partners.lawapp.domain.models.publicUserTag
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -82,18 +84,12 @@ data class ContenuUserDto(
     val certified: Boolean? = null,
 ) {
     val displayName: String
-        get() {
-            val full = listOfNotNull(
-                firstName?.takeIf { it.isNotBlank() },
-                lastName?.takeIf { it.isNotBlank() },
-            ).joinToString(" ")
-            return when {
-                full.isNotBlank() -> full
-                !username.isNullOrBlank() -> username.trimStart('@')
-                !email.isNullOrBlank() -> email
-                else -> "Utilisateur LawApp"
-            }
-        }
+        get() = publicAuthorLabel(
+            username = username,
+            firstName = firstName,
+            lastName = lastName,
+            userId = userId,
+        )
 }
 
 @Serializable
@@ -251,8 +247,14 @@ fun ContenuFeedItemDto.toFeedItem(currentUserId: Long? = null): ContenuFeedItem?
         description = entity.description.sanitizeServerTextOrEmpty(),
         fileContent = media?.let { resolveMediaUrl(it) },
         typeContenuId = entity.typeContenuId ?: typeContenu?.id,
-        authorName = user?.displayName ?: "Utilisateur LawApp",
-        authorUsername = user?.username?.let { if (it.startsWith("@")) it else "@$it" } ?: "@lawapp",
+        authorName = publicAuthorLabel(
+            username = user?.username,
+            firstName = user?.firstName,
+            lastName = user?.lastName,
+            userId = user?.userId ?: entity.userId,
+        ),
+        authorUsername = user?.username?.let { if (it.startsWith("@")) it else "@$it" }
+            ?: "@${publicUserTag(user?.userId ?: entity.userId)}",
         likeCount = likes.count { it.like?.active != false && it.like?.like != false },
         commentCount = commentaires.count { it.commentaire?.active != false },
         comments = commentaires.mapNotNull { wrapper ->
@@ -260,7 +262,12 @@ fun ContenuFeedItemDto.toFeedItem(currentUserId: Long? = null): ContenuFeedItem?
             ContenuCommentUi(
                 id = comment.id ?: return@mapNotNull null,
                 text = comment.description.sanitizeServerTextOrEmpty(),
-                authorName = wrapper.user?.displayName ?: "Utilisateur",
+                authorName = publicAuthorLabel(
+                    username = wrapper.user?.username,
+                    firstName = wrapper.user?.firstName,
+                    lastName = wrapper.user?.lastName,
+                    userId = wrapper.user?.userId ?: comment.userId,
+                ),
             )
         },
         likedByMe = likedByMe,
