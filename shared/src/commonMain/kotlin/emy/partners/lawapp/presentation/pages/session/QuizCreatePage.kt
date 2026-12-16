@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,6 +16,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import emy.partners.lawapp.data.remote.quiz.QuizLevelRequestDto
 import emy.partners.lawapp.data.remote.quiz.QuizNotionTypeDto
+import emy.partners.lawapp.data.remote.quiz.QuizTypeDto
 import emy.partners.lawapp.data.remote.quiz.QuizOptionRequestDto
 import emy.partners.lawapp.data.remote.quiz.QuizQuestionRequestDto
 import emy.partners.lawapp.data.remote.quiz.QuizRepository
@@ -45,9 +52,13 @@ import emy.partners.lawapp.presentation.pages.auth.AuthPrimaryButton
 import emy.partners.lawapp.presentation.pages.auth.AuthTextField
 import kotlinx.coroutines.launch
 import lawapp.shared.generated.resources.Res
+import lawapp.shared.generated.resources.action_back
+import lawapp.shared.generated.resources.quiz_choose_notion
+import lawapp.shared.generated.resources.quiz_choose_type
 import lawapp.shared.generated.resources.quiz_create_reserved
 import org.jetbrains.compose.resources.stringResource
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun QuizCreatePage(
     modifier: Modifier = Modifier,
@@ -58,9 +69,10 @@ fun QuizCreatePage(
     val scope = rememberCoroutineScope()
     var title by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
-    var notionLabel by remember { mutableStateOf("") }
     var notionTypes by remember { mutableStateOf<List<QuizNotionTypeDto>>(emptyList()) }
+    var quizTypes by remember { mutableStateOf<List<QuizTypeDto>>(emptyList()) }
     var selectedTypeId by remember { mutableStateOf<Long?>(null) }
+    var selectedQuizTypeId by remember { mutableStateOf<Long?>(null) }
     var questionTitle by remember { mutableStateOf("") }
     val options = remember { mutableStateListOf("", "", "", "") }
     var correctIndex by remember { mutableIntStateOf(0) }
@@ -72,9 +84,14 @@ fun QuizCreatePage(
 
     LaunchedEffect(Unit) {
         QuizRepository.loadNotionTypes().onSuccess { types ->
-            notionTypes = types
-            if (selectedTypeId == null) selectedTypeId = types.firstOrNull()?.id
-            if (notionLabel.isBlank()) notionLabel = types.firstOrNull()?.label.orEmpty()
+            notionTypes = types.filter { it.active != false }
+        }
+        QuizRepository.loadQuizTypes().onSuccess { types ->
+            quizTypes = types.filter { it.active != false }
+            if (selectedQuizTypeId == null) {
+                selectedQuizTypeId = types.firstOrNull { it.code.equals("QCM", true) }?.id
+                    ?: types.firstOrNull()?.id
+            }
         }
     }
 
@@ -85,17 +102,14 @@ fun QuizCreatePage(
             .verticalScroll(scrollVertical)
             .padding(14.dp)
     ) {
-        Text(
-            "< Retour",
-            color = AuthColors.AccentBright,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier
-                .clip(RoundedCornerShape(30.dp))
-                .background(Color.White)
-                .clickable(onClick = onBack)
-                .padding(horizontal = 14.dp, vertical = 9.dp),
-        )
-        Spacer(Modifier.height(14.dp))
+        IconButton(onClick = onBack) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                contentDescription = stringResource(Res.string.action_back),
+                tint = AuthColors.AccentBright,
+            )
+        }
+        Spacer(Modifier.height(8.dp))
         AuthFormPanel {
             Text("Creer un quiz", color = AuthColors.TextPrimary, fontWeight = FontWeight.ExtraBold, fontSize = 22.sp)
             Spacer(Modifier.height(6.dp))
@@ -109,16 +123,47 @@ fun QuizCreatePage(
             Spacer(Modifier.height(10.dp))
             AuthTextField(value = description, onValueChange = { description = it }, label = "Description")
             Spacer(Modifier.height(10.dp))
-            AuthTextField(
-                value = notionLabel,
-                onValueChange = { notionLabel = it },
-                label = "Type de notion (Droit, Procedure...)",
+            Text(
+                stringResource(Res.string.quiz_choose_notion),
+                color = AuthColors.TextPrimary,
+                fontWeight = FontWeight.Bold,
+                fontSize = 14.sp,
             )
-            if (notionTypes.isNotEmpty()) {
+            Spacer(Modifier.height(8.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                notionTypes.forEach { type ->
+                    val selected = selectedTypeId == type.id
+                    Text(
+                        type.label ?: type.code.orEmpty(),
+                        color = if (selected) Color.White else AuthColors.AccentBright,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(if (selected) AuthColors.AccentBright else Color(0xFFEFF6FF))
+                            .clickable { selectedTypeId = type.id }
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                    )
+                }
+            }
+            if (quizTypes.isNotEmpty()) {
+                Spacer(Modifier.height(14.dp))
+                Text(
+                    stringResource(Res.string.quiz_choose_type),
+                    color = AuthColors.TextPrimary,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp,
+                )
                 Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    notionTypes.take(4).forEach { type ->
-                        val selected = selectedTypeId == type.id
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    quizTypes.forEach { type ->
+                        val selected = selectedQuizTypeId == type.id
                         Text(
                             type.label ?: type.code.orEmpty(),
                             color = if (selected) Color.White else AuthColors.AccentBright,
@@ -127,17 +172,14 @@ fun QuizCreatePage(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(20.dp))
                                 .background(if (selected) AuthColors.AccentBright else Color(0xFFEFF6FF))
-                                .clickable {
-                                    selectedTypeId = type.id
-                                    notionLabel = type.label ?: type.code.orEmpty()
-                                }
+                                .clickable { selectedQuizTypeId = type.id }
                                 .padding(horizontal = 10.dp, vertical = 6.dp),
                         )
                     }
                 }
             }
             Spacer(Modifier.height(16.dp))
-            Text("Question QCM", color = AuthColors.TextPrimary, fontWeight = FontWeight.ExtraBold)
+            Text("Question", color = AuthColors.TextPrimary, fontWeight = FontWeight.ExtraBold)
             Spacer(Modifier.height(8.dp))
             AuthTextField(value = questionTitle, onValueChange = { questionTitle = it }, label = "Intitule")
             options.forEachIndexed { index, value ->
@@ -166,6 +208,7 @@ fun QuizCreatePage(
                         QuizQuestionRequestDto(
                             title = questionTitle.trim(),
                             point = 1.0,
+                            kind = quizTypes.firstOrNull { it.id == selectedQuizTypeId }?.code ?: "QCM",
                             options = options.mapIndexed { index, option ->
                                 QuizOptionRequestDto(option = option.trim(), goal = index == correctIndex)
                             }.filter { it.option.isNotBlank() },
@@ -179,15 +222,22 @@ fun QuizCreatePage(
             Spacer(Modifier.height(16.dp))
             AuthPrimaryButton(
                 text = if (isSaving) "Publication..." else "Publier le quiz",
-                enabled = !isSaving && title.isNotBlank() && questions.isNotEmpty(),
+                enabled = !isSaving && title.isNotBlank() && questions.isNotEmpty() && selectedTypeId != null,
                 onClick = {
+                    if (selectedTypeId == null) {
+                        dialogTitle = "Notion manquante"
+                        dialogMessage = "Choisissez une notion avant de publier le quiz."
+                        return@AuthPrimaryButton
+                    }
                     isSaving = true
+                    val notionLabel = notionTypes.firstOrNull { it.id == selectedTypeId }?.label
                     scope.launch {
                         QuizRepository.createQuiz(
                             title = title,
                             description = description,
                             notionTypeId = selectedTypeId,
                             notionLabel = notionLabel,
+                            quizTypeId = selectedQuizTypeId,
                             levels = listOf(
                                 QuizLevelRequestDto(
                                     title = "Niveau 1",

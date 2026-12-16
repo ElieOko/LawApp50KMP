@@ -34,15 +34,40 @@ class QuizApi(
     suspend fun getQuizDetail(accessToken: String, quizId: Long): Result<QuizDetailDto> = runCatching {
         val body = authorizedGet(
             accessToken,
-            "/api/v1/private/quiz/$quizId",
             "/api/v1/protected/quiz/$quizId",
+            "/api/v1/private/quiz/$quizId",
         )
+        decodeQuizDetailBody(json, body)
+    }
+
+    suspend fun getQuizCorrection(accessToken: String, quizId: Long): Result<QuizDetailDto> = runCatching {
+        val body = authorizedGet(accessToken, "/api/v1/private/quiz/$quizId")
         decodeQuizDetailBody(json, body)
     }
 
     suspend fun getProgression(accessToken: String): Result<QuizUserProgressOverviewDto> = runCatching {
         val body = authorizedGet(accessToken, "/api/v1/protected/quiz/progression")
         decodeQuizProgression(json, body)
+    }
+
+    suspend fun listQuizTypes(accessToken: String? = null): Result<List<QuizTypeDto>> = runCatching {
+        val body = if (accessToken.isNullOrBlank()) {
+            val response = client.get {
+                url.takeFrom("${ApiConfig.BASE_URL}/api/v1/public/quiz/types")
+            }
+            val text = response.bodyAsText()
+            if (!response.status.isSuccess()) {
+                throw QuizApiException(json.extractMessage(text) ?: "Types de quiz indisponibles")
+            }
+            text
+        } else {
+            authorizedGet(
+                accessToken,
+                "/api/v1/public/quiz/types",
+                "/api/v1/protected/quiz/types",
+            )
+        }
+        decodeQuizTypes(json, body)
     }
 
     suspend fun listNotionTypes(accessToken: String): Result<List<QuizNotionTypeDto>> = runCatching {
@@ -88,14 +113,46 @@ class QuizApi(
         quizId: Long,
         levelOrder: Int,
         score: Double,
+        answers: List<QuizAnswerItemRequest> = emptyList(),
     ): Result<Unit> = runCatching {
         authorizedPost(
             accessToken,
             "/api/v1/protected/quiz/$quizId/progression",
-            QuizProgressUpdateRequest(levelOrder = levelOrder, score = score),
+            QuizProgressUpdateRequest(levelOrder = levelOrder, score = score, answers = answers),
             "Progression impossible",
         )
         Unit
+    }
+
+    suspend fun submitQuiz(
+        accessToken: String,
+        quizId: Long,
+        request: QuizSubmitRequest,
+    ): Result<QuizSubmitResult> = runCatching {
+        val body = runCatching {
+            authorizedPost(
+                accessToken,
+                "/api/v1/protected/quiz/$quizId/submit",
+                request,
+                "Soumission du quiz impossible",
+            )
+        }.getOrElse { error ->
+            if (error is QuizApiException && error.message.orEmpty().contains("404")) {
+                authorizedPost(
+                    accessToken,
+                    "/api/v1/protected/quiz/$quizId/progression",
+                    QuizProgressUpdateRequest(
+                        levelOrder = request.levelOrder ?: 1,
+                        score = request.score ?: 0.0,
+                        answers = request.answers,
+                    ),
+                    "Soumission du quiz impossible",
+                )
+            } else {
+                throw error
+            }
+        }
+        decodeQuizSubmitResult(json, body)
     }
 
     private suspend fun authorizedGet(accessToken: String, vararg paths: String): String {
@@ -206,12 +263,15 @@ object QuizRepository {
         return api.listNotionTypes(token)
     }
 
+    suspend fun loadQuizTypes(): Result<List<QuizTypeDto>> = api.listQuizTypes(requireToken())
+
     suspend fun createQuiz(
         title: String,
         description: String?,
         notionTypeId: Long?,
         notionLabel: String?,
         levels: List<QuizLevelRequestDto>,
+        quizTypeId: Long? = null,
     ): Result<QuizSummary> {
         val epoch = UserDataScope.snapshot()
         val token = requireToken()
@@ -227,23 +287,15 @@ object QuizRepository {
         if (levels.isEmpty() || levels.all { it.questions.isEmpty() }) {
             return Result.failure(QuizApiException("Ajoutez au moins une question."))
         }
-        val resolvedTypeId = notionTypeId ?: run {
-            val code = (notionLabel ?: title).trim().take(12).uppercase().replace(" ", "_")
-            val created = api.createNotionType(
-                token,
-                QuizNotionTypeRequest(
-                    code = code.ifBlank { "DROIT" },
-                    label = notionLabel?.takeIf { it.isNotBlank() } ?: "Droit",
-                ),
-            ).getOrElse { return Result.failure(it) }
-            created.id ?: return Result.failure(QuizApiException("Type de notion introuvable."))
-        }
+        val resolvedTypeId = notionTypeId
+            ?: return Result.failure(QuizApiException("Choisissez une notion pour le quiz."))
         return api.createQuiz(
             token,
             QuizCreateRequest(
                 title = title.trim(),
                 description = description?.trim()?.takeIf { it.isNotBlank() },
                 notionTypeId = resolvedTypeId,
+                quizTypeId = quizTypeId,
                 levels = levels,
             ),
         ).mapCatching { dto ->
@@ -263,13 +315,16 @@ object QuizRepository {
         }
     }
 
-    fun history(): List<QuizSummary> = cachedQuizzes().filter { it.highestCompletedLevelOrder > 0 || it.completed }
+    fun history(): List<QuizSummary> = cachedQuizzes().filter {
+        it.highestCompletedLevelOrder > 0 || it.completed || it.inProgress
+    }
 
     suspend fun recordLevelProgress(
         quizId: Long,
         levelOrder: Int,
         score: Double,
         completed: Boolean = false,
+        answers: List<QuizAnswerItemRequest> = emptyList(),
     ): Result<Unit> {
         val token = requireToken()
             ?: return Result.failure(QuizApiException("Connectez-vous pour enregistrer la progression."))
@@ -279,7 +334,39 @@ object QuizRepository {
             score = score,
             completed = completed,
         )
-        return api.recordLevelProgress(token, quizId, levelOrder, score)
+        return api.recordLevelProgress(token, quizId, levelOrder, score, answers)
+    }
+
+    suspend fun submitQuiz(
+        quizId: Long,
+        answers: List<QuizAnswerItemRequest>,
+        score: Double,
+        levelOrder: Int,
+    ): Result<QuizSubmitResult> {
+        val token = requireToken()
+            ?: return Result.failure(QuizApiException("Connectez-vous pour soumettre le quiz."))
+        val result = api.submitQuiz(
+            token,
+            quizId,
+            QuizSubmitRequest(levelOrder = levelOrder, score = score, answers = answers),
+        )
+        result.onSuccess { submitted ->
+            applyLocalProgress(
+                quizId = quizId,
+                levelOrder = levelOrder,
+                score = submitted.score ?: submitted.progressPercent ?: score,
+                completed = submitted.completed,
+            )
+        }
+        return result
+    }
+
+    suspend fun loadQuizCorrection(quizId: Long): Result<QuizPlayContent> {
+        val token = requireToken()
+            ?: return Result.failure(QuizApiException("Connectez-vous pour voir la correction."))
+        return api.getQuizCorrection(token, quizId).mapCatching { dto ->
+            dto.toPlayContent() ?: throw QuizApiException("Correction indisponible")
+        }
     }
 
     fun applyLocalProgress(
@@ -305,6 +392,7 @@ object QuizRepository {
                 item.progressPercent
             },
             completed = completed || (total > 0 && nextCompleted >= total),
+            inProgress = !(completed || (total > 0 && nextCompleted >= total)),
             score = score,
         )
         memoryCache = current
@@ -348,6 +436,8 @@ private data class QuizCacheItem(
     val progressPercent: Float = 0f,
     val score: Double? = null,
     val completed: Boolean = false,
+    val inProgress: Boolean = false,
+    val status: String? = null,
 )
 
 private fun QuizSummary.toCacheItem() = QuizCacheItem(
@@ -361,6 +451,8 @@ private fun QuizSummary.toCacheItem() = QuizCacheItem(
     progressPercent = progressPercent,
     score = score,
     completed = completed,
+    inProgress = inProgress,
+    status = status,
 )
 
 private fun QuizCacheItem.toSummary() = QuizSummary(
@@ -374,4 +466,6 @@ private fun QuizCacheItem.toSummary() = QuizSummary(
     progressPercent = progressPercent,
     score = score,
     completed = completed,
+    inProgress = inProgress,
+    status = status,
 )

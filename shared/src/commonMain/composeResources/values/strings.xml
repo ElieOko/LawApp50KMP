@@ -54,7 +54,11 @@
     <string name="quiz_status_done">Terminé</string>
     <string name="quiz_filter_all">Tous</string>
     <string name="quiz_filter_todo">À faire</string>
+    <string name="quiz_filter_progress">En cours</string>
     <string name="quiz_filter_done">Terminés</string>
+    <string name="quiz_status_progress">En cours</string>
+    <string name="quiz_choose_notion">Choisissez une notion</string>
+    <string name="quiz_choose_type">Choisissez un type de quiz</string>
     <string name="quiz_empty_title">Aucun quiz</string>
     <string name="quiz_empty_message">Aucun quiz n’est disponible pour ce filtre.</string>
     <string name="quiz_empty_search">Aucun quiz ne correspond à votre recherche.</string>
@@ -71,10 +75,15 @@
     <string name="quiz_members_only_message">Connectez-vous pour démarrer un quiz juridique.</string>
     <string name="quiz_next_question">Question suivante</string>
     <string name="quiz_next_level">Niveau suivant</string>
-    <string name="quiz_finish">Terminer le quiz</string>
+    <string name="quiz_finish">Soumettre le quiz</string>
     <string name="quiz_finished_title">Quiz terminé</string>
     <string name="quiz_finished_answers">%1$d bonnes réponses sur %2$d</string>
     <string name="quiz_finished_message">Votre score a été enregistré. Il apparaît dans l’historique et sur la liste des quiz.</string>
+    <string name="quiz_passed">Quiz réussi</string>
+    <string name="quiz_failed">Quiz non réussi</string>
+    <string name="quiz_correction_title">Correction</string>
+    <string name="quiz_your_answer">Votre réponse : %1$s</string>
+    <string name="quiz_correct_answer">Bonne réponse : %1$s</string>
 
     <string name="eval_title">Évaluations</string>
     <string name="eval_stats">%1$d en cours · %2$d terminées</string>

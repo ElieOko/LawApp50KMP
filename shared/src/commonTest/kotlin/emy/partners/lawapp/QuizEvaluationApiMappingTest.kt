@@ -14,8 +14,11 @@ import emy.partners.lawapp.data.remote.evaluation.withFallbackMinutes
 import emy.partners.lawapp.data.remote.extractArray
 import emy.partners.lawapp.data.remote.quiz.decodeQuizDetailBody
 import emy.partners.lawapp.data.remote.quiz.decodeQuizNotionTypes
+import emy.partners.lawapp.data.remote.quiz.progressByQuizId
 import emy.partners.lawapp.data.remote.quiz.decodeQuizProgression
+import emy.partners.lawapp.data.remote.quiz.decodeQuizSubmitResult
 import emy.partners.lawapp.data.remote.quiz.decodeQuizSummaryList
+import emy.partners.lawapp.data.remote.quiz.decodeQuizTypes
 import emy.partners.lawapp.data.remote.quiz.toPlayContent
 import emy.partners.lawapp.data.remote.quiz.toSummary
 import emy.partners.lawapp.data.remote.toApiDate
@@ -311,6 +314,36 @@ class QuizEvaluationApiMappingTest {
         assertNotNull(detail)
         assertEquals(1, detail.levels.size)
         assertEquals(0, detail.levels.first().questions.first().correctIndex)
+        assertEquals(1L, detail.levels.first().questions.first().optionIds.first())
+
+        val takeBody = """
+            {
+              "quiz":{
+                "id":4,
+                "title":"Contrats",
+                "levels":[
+                  {
+                    "id":1,
+                    "title":"Niveau 1",
+                    "levelOrder":1,
+                    "questions":[
+                      {
+                        "id":7,
+                        "title":"La force obligatoire du contrat ?",
+                        "options":[
+                          {"id":1,"option":"Article 1103"},
+                          {"id":2,"option":"Article 1240"}
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+        """.trimIndent()
+        val take = decodeQuizDetailBody(json, takeBody).toPlayContent()
+        assertNotNull(take)
+        assertEquals(-1, take.levels.first().questions.first().correctIndex)
 
         val progressionBody = """
             {
@@ -342,6 +375,81 @@ class QuizEvaluationApiMappingTest {
         assertEquals(9L, overview.userId)
         assertEquals(4L, overview.notionTypes.first().quizzes.first().quizId)
         assertEquals(false, overview.notionTypes.first().quizzes.first().completed)
+    }
+
+    @Test
+    fun parsesProgressionBucketsTypesAndSubmitResult() {
+        val overviewBody = """
+            {
+              "progression":{
+                "userId":9,
+                "completedQuizzes":1,
+                "inProgressQuizzes":1,
+                "notStartedQuizzes":1,
+                "done":[{"quizId":1,"quizTitle":"A","completed":true,"score":80.0,"status":"DONE"}],
+                "inProgress":[{"quizId":2,"quizTitle":"B","completed":false,"status":"IN_PROGRESS","progressPercent":40.0}],
+                "todo":[{"quizId":3,"quizTitle":"C","completed":false,"status":"TODO"}]
+              }
+            }
+        """.trimIndent()
+        val overview = decodeQuizProgression(json, overviewBody)
+        assertEquals(1, overview.done.size)
+        assertEquals(1, overview.inProgress.size)
+        assertEquals(1, overview.todo.size)
+        val byId = overview.progressByQuizId()
+        assertEquals(true, byId[1L]?.completed)
+        assertEquals("IN_PROGRESS", byId[2L]?.status)
+
+        val typesBody = """
+            {"quizTypes":[{"id":1,"code":"QCM","label":"QCM (choix unique)","isActive":true}]}
+        """.trimIndent()
+        val types = decodeQuizTypes(json, typesBody)
+        assertEquals(1, types.size)
+        assertEquals("QCM", types.first().code)
+
+        val submit = decodeQuizSubmitResult(
+            json,
+            """{"result":{"score":75.0,"passed":true,"correctCount":3,"totalCount":4,"completed":true}}""",
+        )
+        assertEquals(75.0, submit.score)
+        assertEquals(true, submit.passed)
+        assertEquals(3, submit.correctCount)
+        assertEquals(4, submit.totalCount)
+
+        val createJson = json.encodeToString(
+            emy.partners.lawapp.data.remote.quiz.QuizCreateRequest.serializer(),
+            emy.partners.lawapp.data.remote.quiz.QuizCreateRequest(
+                title = "Contrats",
+                notionTypeId = 1,
+                quizTypeId = 2,
+                levels = listOf(
+                    emy.partners.lawapp.data.remote.quiz.QuizLevelRequestDto(
+                        title = "Niveau 1",
+                        levelOrder = 1,
+                        questions = listOf(
+                            emy.partners.lawapp.data.remote.quiz.QuizQuestionRequestDto(
+                                title = "Q1",
+                                kind = "QCM",
+                                options = listOf(
+                                    emy.partners.lawapp.data.remote.quiz.QuizOptionRequestDto(
+                                        option = "Oui",
+                                        goal = true,
+                                    ),
+                                    emy.partners.lawapp.data.remote.quiz.QuizOptionRequestDto(
+                                        option = "Non",
+                                        goal = false,
+                                    ),
+                                ),
+                            )
+                        ),
+                    )
+                ),
+            ),
+        )
+        assertTrue(createJson.contains("\"notionTypeId\":1"))
+        assertTrue(createJson.contains("\"quizTypeId\":2"))
+        assertTrue(createJson.contains("\"kind\":\"QCM\""))
+        assertTrue(createJson.contains("\"isGoal\":true"))
     }
 
     @Test

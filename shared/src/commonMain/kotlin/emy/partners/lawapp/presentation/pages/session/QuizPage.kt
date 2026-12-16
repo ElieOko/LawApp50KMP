@@ -80,6 +80,7 @@ import lawapp.shared.generated.resources.quiz_search
 import lawapp.shared.generated.resources.search
 import lawapp.shared.generated.resources.quiz_filter_all
 import lawapp.shared.generated.resources.quiz_filter_done
+import lawapp.shared.generated.resources.quiz_filter_progress
 import lawapp.shared.generated.resources.quiz_filter_todo
 import lawapp.shared.generated.resources.quiz_levels
 import lawapp.shared.generated.resources.quiz_stats_many_done
@@ -89,12 +90,13 @@ import lawapp.shared.generated.resources.quiz_stats_none_todo
 import lawapp.shared.generated.resources.quiz_stats_one_done
 import lawapp.shared.generated.resources.quiz_stats_one_todo
 import lawapp.shared.generated.resources.quiz_status_done
+import lawapp.shared.generated.resources.quiz_status_progress
 import lawapp.shared.generated.resources.quiz_title
 import lawapp.shared.generated.resources.action_retry
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
-private enum class QuizListFilter { All, Todo, Done }
+private enum class QuizListFilter { All, Todo, Progress, Done }
 
 @Composable
 fun QuizPage(
@@ -195,16 +197,26 @@ fun QuizBuild(
     val uniqueQuizzes = remember(quizzes) { quizzes.distinctBy { it.id } }
     var selectedFilter by remember { mutableStateOf(QuizListFilter.All) }
     var query by remember { mutableStateOf("") }
-    val searched = remember(uniqueQuizzes, query) {
-        uniqueQuizzes.filter { matchesQuizQuery(it, query) }
-    }
-    val todoCount = uniqueQuizzes.count { !it.completed }
+    val todoCount = uniqueQuizzes.count { !it.completed && !it.inProgress }
+    val progressCount = uniqueQuizzes.count { it.inProgress && !it.completed }
     val completedCount = uniqueQuizzes.count { it.completed }
+    val notionLabels = remember(uniqueQuizzes) {
+        uniqueQuizzes.map { it.notionTypeLabel }.filter { it.isNotBlank() }.distinct()
+    }
+    var selectedNotion by remember { mutableStateOf<String?>(null) }
+    val byNotion = remember(uniqueQuizzes, selectedNotion) {
+        if (selectedNotion.isNullOrBlank()) uniqueQuizzes
+        else uniqueQuizzes.filter { it.notionTypeLabel == selectedNotion }
+    }
+    val searched = remember(byNotion, query) {
+        byNotion.filter { matchesQuizQuery(it, query) }
+    }
     val visible = when {
         query.isNotBlank() -> searched
-        selectedFilter == QuizListFilter.Todo -> uniqueQuizzes.filter { !it.completed }
-        selectedFilter == QuizListFilter.Done -> uniqueQuizzes.filter { it.completed }
-        else -> uniqueQuizzes
+        selectedFilter == QuizListFilter.Todo -> byNotion.filter { !it.completed && !it.inProgress }
+        selectedFilter == QuizListFilter.Progress -> byNotion.filter { it.inProgress && !it.completed }
+        selectedFilter == QuizListFilter.Done -> byNotion.filter { it.completed }
+        else -> byNotion
     }
     val duplicateTitles = remember(visible) {
         visible.groupingBy { it.title.trim().lowercase() }
@@ -315,11 +327,41 @@ fun QuizBuild(
                                 onClick = { selectedFilter = QuizListFilter.Todo },
                             )
                             QuizFilterChip(
+                                label = stringResource(Res.string.quiz_filter_progress),
+                                count = progressCount,
+                                selected = selectedFilter == QuizListFilter.Progress,
+                                onClick = { selectedFilter = QuizListFilter.Progress },
+                            )
+                            QuizFilterChip(
                                 label = stringResource(Res.string.quiz_filter_done),
                                 count = completedCount,
                                 selected = selectedFilter == QuizListFilter.Done,
                                 onClick = { selectedFilter = QuizListFilter.Done },
                             )
+                        }
+                    }
+                    if (notionLabels.size > 1) {
+                        item {
+                            Spacer(Modifier.height(AppDimens.Space8))
+                            Row(
+                                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(AppDimens.Space8),
+                            ) {
+                                QuizFilterChip(
+                                    label = stringResource(Res.string.quiz_filter_all),
+                                    count = 0,
+                                    selected = selectedNotion == null,
+                                    onClick = { selectedNotion = null },
+                                )
+                                notionLabels.forEach { label ->
+                                    QuizFilterChip(
+                                        label = label,
+                                        count = uniqueQuizzes.count { it.notionTypeLabel == label },
+                                        selected = selectedNotion == label,
+                                        onClick = { selectedNotion = label },
+                                    )
+                                }
+                            }
                         }
                     }
                     item { Spacer(Modifier.height(AppDimens.Space16)) }
@@ -461,7 +503,11 @@ private fun QuizListCard(
     val levels = if (quiz.totalLevels > 0) stringResource(Res.string.quiz_levels, quiz.totalLevels) else null
     val extra = quiz.description.takeIf { distinguish && it.isNotBlank() }
     val subtitle = joinMeta(
-        if (quiz.completed) stringResource(Res.string.quiz_status_done) else null,
+        when {
+            quiz.completed -> stringResource(Res.string.quiz_status_done)
+            quiz.inProgress -> stringResource(Res.string.quiz_status_progress)
+            else -> quiz.notionTypeLabel.takeIf { it.isNotBlank() }
+        },
         extra,
         levels,
     )
@@ -568,6 +614,8 @@ private fun previewQuizzes() = listOf(
         totalLevels = 3,
         highestCompletedLevelOrder = 1,
         progressPercent = 0.33f,
+        inProgress = true,
+        status = "IN_PROGRESS",
     ),
     QuizSummary(
         id = 2,
