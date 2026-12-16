@@ -84,6 +84,8 @@
     <string name="quiz_correction_title">Correction</string>
     <string name="quiz_your_answer">Your answer: %1$s</string>
     <string name="quiz_correct_answer">Correct answer: %1$s</string>
+    <string name="quiz_redo">Retake the quiz</string>
+    <string name="quiz_redo_message">This quiz is completed. Tap to retake it.</string>
 
     <string name="eval_title">Assessments</string>
     <string name="eval_stats">%1$d in progress · %2$d completed</string>
@@ -149,6 +151,7 @@
     <string name="profile_guest_message">Sign in to access your profile.</string>
     <string name="profile_info">Information</string>
     <string name="profile_settings">Settings</string>
+    <string name="profile_share">Share the app</string>
     <string name="profile_theme">Display mode</string>
     <string name="profile_language">Language</string>
     <string name="profile_video_background">Background playback</string>

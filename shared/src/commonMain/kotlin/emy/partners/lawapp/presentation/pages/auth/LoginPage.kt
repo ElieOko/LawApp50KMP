@@ -65,6 +65,7 @@ fun LoginBuild(
     var motDePasse by remember { mutableStateOf("") }
     var isLoading by remember { mutableStateOf(false) }
     var showGoogle by remember { mutableStateOf(false) }
+    var showEmailLogin by remember { mutableStateOf(false) }
     var popup by remember { mutableStateOf<AuthPopup?>(null) }
     val scope = rememberCoroutineScope()
     val palette = rememberAuthPalette()
@@ -105,63 +106,78 @@ fun LoginBuild(
                 text = "Continuer avec Google",
                 onClick = { showGoogle = true }
             )
-            Spacer(Modifier.height(14.dp))
-            AuthOrDivider()
-            Spacer(Modifier.height(14.dp))
-            AuthTextField(
-                value = identifiant,
-                onValueChange = { identifiant = it },
-                label = "Email ou pseudo",
-                keyboardType = KeyboardType.Email
-            )
-            Spacer(Modifier.height(12.dp))
-            AuthTextField(
-                value = motDePasse,
-                onValueChange = { motDePasse = it },
-                label = "Mot de passe",
-                isPassword = true
-            )
-            TextButton(
-                onClick = onForgotPasswordClick,
-                modifier = Modifier.align(Alignment.End)
-            ) {
-                Text(
-                    text = "Mot de passe oublié ?",
-                    color = palette.accent,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 13.sp
+            if (showEmailLogin) {
+                Spacer(Modifier.height(14.dp))
+                AuthOrDivider()
+                Spacer(Modifier.height(14.dp))
+                AuthTextField(
+                    value = identifiant,
+                    onValueChange = { identifiant = it },
+                    label = "Email ou pseudo",
+                    keyboardType = KeyboardType.Email
                 )
-            }
-            Spacer(Modifier.height(8.dp))
-            AuthPrimaryButton(
-                text = "Se connecter",
-                enabled = !isLoading,
-                onClick = {
-                    if (identifiant.isBlank() || motDePasse.isBlank()) {
-                        popup = AuthPopup(
-                            title = "Champs requis",
-                            message = "Veuillez renseigner votre identifiant et votre mot de passe."
-                        )
-                        return@AuthPrimaryButton
-                    }
-                    isLoading = true
-                    scope.launch {
-                        val result = AuthRepository.login(
-                            identifiant = identifiant,
-                            password = motDePasse,
-                        )
-                        isLoading = false
-                        result.onSuccess {
-                            onLoginSuccess()
-                        }.onFailure { error ->
+                Spacer(Modifier.height(12.dp))
+                AuthTextField(
+                    value = motDePasse,
+                    onValueChange = { motDePasse = it },
+                    label = "Mot de passe",
+                    isPassword = true
+                )
+                TextButton(
+                    onClick = onForgotPasswordClick,
+                    modifier = Modifier.align(Alignment.End)
+                ) {
+                    Text(
+                        text = "Mot de passe oublié ?",
+                        color = palette.accent,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                AuthPrimaryButton(
+                    text = "Se connecter",
+                    enabled = !isLoading,
+                    onClick = {
+                        if (identifiant.isBlank() || motDePasse.isBlank()) {
                             popup = AuthPopup(
-                                title = "Échec de connexion",
-                                message = error.toUserMessage("Connexion impossible")
+                                title = "Champs requis",
+                                message = "Veuillez renseigner votre identifiant et votre mot de passe."
                             )
+                            return@AuthPrimaryButton
+                        }
+                        isLoading = true
+                        scope.launch {
+                            val result = AuthRepository.login(
+                                identifiant = identifiant,
+                                password = motDePasse,
+                            )
+                            isLoading = false
+                            result.onSuccess {
+                                onLoginSuccess()
+                            }.onFailure { error ->
+                                popup = AuthPopup(
+                                    title = "Échec de connexion",
+                                    message = error.toUserMessage("Connexion impossible")
+                                )
+                            }
                         }
                     }
+                )
+            } else {
+                Spacer(Modifier.height(14.dp))
+                TextButton(
+                    onClick = { showEmailLogin = true },
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                ) {
+                    Text(
+                        text = "Se connecter avec un email",
+                        color = palette.accent,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp
+                    )
                 }
-            )
+            }
             Spacer(Modifier.height(14.dp))
             AuthFooterLink(
                 prefix = "Pas encore de compte ?",

@@ -12,10 +12,10 @@ import platform.UIKit.UIViewController
 import platform.UIKit.UIWindow
 import platform.UIKit.popoverPresentationController
 
-actual fun shareLawAppInvite(logoPng: ByteArray?) {
+actual fun shareLawAppInvite(imageBytes: ByteArray?) {
     val items = mutableListOf<Any>()
     items.add(lawAppInviteShareText())
-    logoPng?.toUiImage()?.let(items::add)
+    imageBytes?.toUiImage()?.let(items::add)
     val controller = UIActivityViewController(
         activityItems = items,
         applicationActivities = null,

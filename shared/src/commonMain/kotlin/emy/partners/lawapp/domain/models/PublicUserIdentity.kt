@@ -1,20 +1,14 @@
 package emy.partners.lawapp.domain.models
 
-internal const val PUBLIC_USER_CODE_MIN = 5000
-internal const val PUBLIC_USER_CODE_SPAN = 5000
+internal const val PUBLIC_USER_CODE_BASE = 10_000L
 
 /**
- * Front-only public tag, stable for a given account id.
- * Maps any userId into 5000..9999, e.g. id 5 -> loap_user_5726.
+ * Public handle shown in comments and feed: `user` + (10000 + account id).
+ * Example: id 5 -> user10005, id 5000 -> user15000.
  */
-fun publicUserCode(userId: Long?): Int {
-    val id = userId?.takeIf { it > 0L } ?: 1L
-    val mixed = id * 137L + 41L
-    val offset = mixed.mod(PUBLIC_USER_CODE_SPAN.toLong()).toInt()
-    return PUBLIC_USER_CODE_MIN + offset
-}
+fun publicUserCode(userId: Long?): Long = PUBLIC_USER_CODE_BASE + (userId?.takeIf { it > 0L } ?: 0L)
 
-fun publicUserTag(userId: Long?): String = "loap_user_${publicUserCode(userId)}"
+fun publicUserTag(userId: Long?): String = "user${publicUserCode(userId)}"
 
 fun publicAuthorLabel(
     username: String?,
@@ -22,12 +16,6 @@ fun publicAuthorLabel(
     lastName: String?,
     userId: Long?,
 ): String {
-    val pseudo = username?.trim()?.trimStart('@')?.takeIf { it.isNotBlank() }
-    if (pseudo != null) return pseudo
-    val fullName = listOfNotNull(
-        firstName?.trim()?.takeIf { it.isNotBlank() },
-        lastName?.trim()?.takeIf { it.isNotBlank() },
-    ).joinToString(" ")
-    if (fullName.isNotBlank()) return fullName
+    // Google accounts must not expose username, password, or civil name in comments.
     return publicUserTag(userId)
 }

@@ -31,6 +31,7 @@ import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.PlayCircle
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -74,6 +75,7 @@ import emy.partners.lawapp.presentation.pages.auth.AuthChoiceChips
 import emy.partners.lawapp.presentation.pages.auth.AuthLoadingDialog
 import emy.partners.lawapp.presentation.pages.auth.AuthMessageDialog
 import emy.partners.lawapp.presentation.pages.auth.AuthTextField
+import emy.partners.lawapp.presentation.share.shareLawAppInviteWithPoster
 import emy.partners.lawapp.presentation.settings.LocalAppUiController
 import emy.partners.lawapp.presentation.ui.AppDimens
 import emy.partners.lawapp.presentation.ui.LawAppPreview
@@ -161,6 +163,7 @@ import lawapp.shared.generated.resources.profile_school
 import lawapp.shared.generated.resources.profile_security
 import lawapp.shared.generated.resources.profile_see_more_count
 import lawapp.shared.generated.resources.profile_settings
+import lawapp.shared.generated.resources.profile_share
 import lawapp.shared.generated.resources.profile_student_failed
 import lawapp.shared.generated.resources.profile_student_id
 import lawapp.shared.generated.resources.profile_student_saved_message
@@ -992,6 +995,7 @@ fun ProfilBuild(
                 Spacer(Modifier.height(AppDimens.Space12))
                 ProfileSettingsCard(
                     onOpenSecurityEngagement = onOpenSecurityEngagement,
+                    onShareApp = { scope.launch { shareLawAppInviteWithPoster() } },
                 )
 
                 Spacer(Modifier.height(AppDimens.Space16))
@@ -1025,6 +1029,7 @@ fun ProfilBuild(
                 Spacer(Modifier.height(AppDimens.Space12))
                 ProfileSettingsCard(
                     onOpenSecurityEngagement = onOpenSecurityEngagement,
+                    onShareApp = { scope.launch { shareLawAppInviteWithPoster() } },
                 )
             }
         }
@@ -1129,6 +1134,7 @@ private fun ProfileHeader(
 @Composable
 private fun ProfileSettingsCard(
     onOpenSecurityEngagement: () -> Unit,
+    onShareApp: () -> Unit = {},
 ) {
     val ui = LocalAppUiController.current
     val darkLabel = stringResource(Res.string.profile_theme_dark)
@@ -1140,6 +1146,11 @@ private fun ProfileSettingsCard(
             text = stringResource(Res.string.profile_settings),
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.padding(horizontal = AppDimens.Space12, vertical = AppDimens.Space8),
+        )
+        ListRow(
+            title = stringResource(Res.string.profile_share),
+            leading = { SettingsGlyphIcon(Icons.Outlined.Share) },
+            onClick = onShareApp,
         )
         CompactSettingsSwitch(
             icon = if (ui.settings.darkMode) Icons.Outlined.DarkMode else Icons.Outlined.LightMode,

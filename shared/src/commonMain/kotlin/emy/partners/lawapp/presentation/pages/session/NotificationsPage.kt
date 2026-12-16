@@ -48,7 +48,6 @@ import emy.partners.lawapp.data.remote.evaluation.EvaluationRepository
 import emy.partners.lawapp.data.remote.notification.AppNotification
 import emy.partners.lawapp.data.remote.notification.AppNotificationKind
 import emy.partners.lawapp.data.remote.notification.NotificationRepository
-import emy.partners.lawapp.data.remote.quiz.QuizRepository
 import emy.partners.lawapp.data.session.UserDataScope
 import emy.partners.lawapp.presentation.ui.AppDimens
 import emy.partners.lawapp.presentation.ui.LawAppPreview
@@ -99,6 +98,7 @@ fun NotificationsBuild(
     val visibleItems = remember(items) {
         items
             .filterNot { it.id.startsWith("partner-pending-") }
+            .filterNot { it.kindEnum == AppNotificationKind.Quiz }
             .distinctBy { it.kindEnum }
     }
     var loading by remember(sessionEpoch.generation) { mutableStateOf(visibleItems.isEmpty()) }
@@ -115,19 +115,7 @@ fun NotificationsBuild(
             NotificationRepository.recordEvaluationsForPromotion(sessions)
         }.onFailure {
             EvaluationRepository.cachedSessions()
-                .filter { it.fromForMe }
                 .forEach { NotificationRepository.recordEvaluationForPromotion(it) }
-        }
-        QuizRepository.refreshQuizzes().onSuccess { quizzes ->
-            quizzes.filter { quiz -> quiz.completed }.forEach { quiz ->
-                NotificationRepository.recordQuizCompleted(quiz.id, quiz.title)
-            }
-        }.onFailure {
-            QuizRepository.cachedQuizzes()
-                .filter { it.completed }
-                .forEach { quiz ->
-                    NotificationRepository.recordQuizCompleted(quiz.id, quiz.title)
-                }
         }
     }
 

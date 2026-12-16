@@ -21,7 +21,7 @@ object NotificationRepository {
     val items: StateFlow<List<AppNotification>> = itemsState.asStateFlow()
 
     fun cached(): List<AppNotification> {
-        if (itemsState.value.isNotEmpty()) return itemsState.value
+        if (itemsState.value.isNotEmpty()) return itemsState.value.filterNot(::isQuizNotification)
         val disk = loadDisk()
         itemsState.value = disk
         return disk
@@ -88,7 +88,7 @@ object NotificationRepository {
     }
 
     fun recordEvaluationForPromotion(session: EvaluationSession) {
-        if (!session.fromForMe) return
+        if (session.alreadySubmitted) return
         upsert(
             id = "eval-promo-${session.id}",
             kind = AppNotificationKind.Evaluation,
@@ -103,21 +103,17 @@ object NotificationRepository {
         sessions.forEach(::recordEvaluationForPromotion)
     }
 
+    @Suppress("UNUSED_PARAMETER")
     fun recordQuizCompleted(quizId: Long, quizTitle: String) {
-        val title = quizTitle.trim().ifBlank { "Quiz" }
-        upsert(
-            id = "quiz-done-$quizId",
-            kind = AppNotificationKind.Quiz,
-            titleFr = "Quiz terminé",
-            messageFr = title,
-            targetType = "quiz",
-            targetId = quizId,
-        )
+        // Quiz completions never produce notifications.
     }
 
     fun recordCompletedQuizzes(quizId: Long, quizTitle: String) {
         recordQuizCompleted(quizId, quizTitle)
     }
+
+    private fun isQuizNotification(item: AppNotification): Boolean =
+        item.kindEnum == AppNotificationKind.Quiz
 
     private fun upsert(
         id: String,
@@ -166,6 +162,7 @@ object NotificationRepository {
         return runCatching {
             json.decodeFromString(NotificationStore.serializer(), raw).items
                 .filterNot { it.id.startsWith("partner-pending-") }
+                .filterNot(::isQuizNotification)
                 .sortedByDescending { it.createdAt }
                 .distinctBy { it.kindEnum }
         }.getOrDefault(emptyList())

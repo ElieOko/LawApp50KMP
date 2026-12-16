@@ -114,6 +114,7 @@ class HomeFeedPresentationTest {
         assertEquals("UL", commentAuthorInitials("Utilisateur LawApp"))
         assertEquals("JE", commentAuthorInitials("Jean"))
         assertEquals("LA", commentAuthorInitials("@lawapp"))
+        assertEquals("US", commentAuthorInitials("user10005"))
         assertEquals("?", commentAuthorInitials("   "))
     }
 }

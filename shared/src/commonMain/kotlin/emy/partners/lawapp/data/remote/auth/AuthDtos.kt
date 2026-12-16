@@ -119,14 +119,7 @@ data class AuthUserProfile(
         )
 
     val displayHandle: String
-        get() {
-            val pseudo = username?.trim()?.takeIf { it.isNotBlank() }
-            return if (pseudo != null) {
-                if (pseudo.startsWith("@")) pseudo else "@$pseudo"
-            } else {
-                "@${publicUserTag(userId)}"
-            }
-        }
+        get() = "@${publicUserTag(userId)}"
 
     val fullName: String
         get() = listOfNotNull(
