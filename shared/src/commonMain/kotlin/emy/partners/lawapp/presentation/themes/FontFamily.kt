@@ -4,7 +4,6 @@ import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import lawapp.shared.generated.resources.IBMPlex
 import lawapp.shared.generated.resources.IBMPlexSans_Bold
 import lawapp.shared.generated.resources.IBMPlexSans_Light
 import lawapp.shared.generated.resources.IBMPlexSans_Medium

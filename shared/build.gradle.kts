@@ -40,7 +40,6 @@ kotlin {
             implementation(libs.androidx.core.ktx)
             implementation(libs.androidx.activity.compose)
             implementation(libs.compose.uiToolingPreview)
-            implementation(libs.foundation.pager)
             implementation(libs.ktor.client.okhttp)
             implementation("androidx.browser:browser:1.8.0")
             implementation(libs.androidx.media3.exoplayer)
@@ -67,7 +66,6 @@ kotlin {
            // implementation("io.coil-kt:coil-compose:3.0.0")
             implementation("io.coil-kt.coil3:coil-network-ktor3:3.0.0")
             implementation("io.coil-kt.coil3:coil-compose:3.0.0")
-            implementation("io.github.khubaibkhan4:mediaplayer-kmp:2.0.9")
             implementation("io.github.fletchmckee.liquid:liquid:1.1.1")
 
         }
@@ -79,8 +77,4 @@ kotlin {
             implementation(libs.kotlin.test)
         }
     }
-}
-
-dependencies {
-    androidRuntimeClasspath(libs.compose.uiTooling)
 }
