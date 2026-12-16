@@ -6,11 +6,14 @@ import emy.partners.lawapp.data.remote.contenu.isUsableMediaUrl
 import emy.partners.lawapp.data.remote.contenu.resolveMediaUrl
 import emy.partners.lawapp.data.remote.sanitizeServerTextOrEmpty
 import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNames
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlin.io.encoding.Base64
+import kotlin.io.encoding.ExperimentalEncodingApi
 
 const val DOCUMENT_RESOURCE_KIND_EXPLORE = "explore"
 const val DOCUMENT_COMMISSION_PERCENT = 0.1
@@ -74,6 +77,22 @@ data class LibraryDocument(
     val view: Boolean = true,
 )
 
+@Serializable
+data class DocumentCreateRequest(
+    val userId: Long? = null,
+    val title: String,
+    val description: String,
+    val typeDocument: Long,
+    val backGroundImage: String? = null,
+    val fileBook: String? = null,
+    val price: Long? = null,
+    val deviseId: Long? = null,
+    val resourceKind: String? = null,
+    val commissionPercent: Double? = null,
+    @SerialName("is_view")
+    val isView: Boolean? = false,
+)
+
 data class PublishDocumentPayload(
     val title: String,
     val description: String,
@@ -81,14 +100,11 @@ data class PublishDocumentPayload(
     val resourceKind: String = DOCUMENT_RESOURCE_KIND_EXPLORE,
     val price: Long,
     val deviseId: Long?,
-    val commissionPercent: Double = DOCUMENT_COMMISSION_PERCENT,
-    val fileName: String,
-    val fileMimeType: String,
-    val fileBytes: ByteArray,
-    val backgroundFileName: String? = null,
-    val backgroundMimeType: String? = null,
-    val backgroundBytes: ByteArray? = null,
+    val commissionPercent: Double? = null,
+    val fileBook: String,
+    val backGroundImage: String? = null,
     val view: Boolean = false,
+    val userId: Long? = null,
 )
 
 fun TypeDocumentDto.toTypeDocument(): TypeDocumentDto? {
@@ -149,6 +165,7 @@ fun DocumentEntityDto.resolvedFileReference(): String? {
 fun String.isUsableDocumentUrl(): Boolean {
     val value = trim()
     if (value.isBlank()) return false
+    if (value.startsWith("data:", ignoreCase = true)) return true
     if (isUsableMediaUrl()) return true
     val lowered = value.lowercase()
     if (lowered == "string" || lowered == "null" || lowered == "undefined") return false
@@ -157,6 +174,50 @@ fun String.isUsableDocumentUrl(): Boolean {
         lowered.contains("/pdf") ||
         value.contains("/")
 }
+
+internal fun isRemoteDocumentReference(raw: String): Boolean {
+    val value = raw.trim()
+    return value.startsWith("http://") ||
+        value.startsWith("https://") ||
+        value.startsWith("/")
+}
+
+@OptIn(ExperimentalEncodingApi::class)
+internal fun encodeDocumentDataUrl(mimeType: String, bytes: ByteArray): String {
+    val mime = mimeType.trim().ifBlank { "application/octet-stream" }
+    return "data:$mime;base64,${Base64.encode(bytes)}"
+}
+
+@OptIn(ExperimentalEncodingApi::class)
+internal fun decodeDocumentDataUrl(value: String): ByteArray? {
+    val trimmed = value.trim()
+    if (!trimmed.startsWith("data:", ignoreCase = true)) return null
+    val comma = trimmed.indexOf(',')
+    if (comma <= 5) return null
+    val meta = trimmed.substring(5, comma)
+    if (!meta.contains("base64", ignoreCase = true)) return null
+    return runCatching { Base64.decode(trimmed.substring(comma + 1)) }.getOrNull()
+}
+
+internal fun documentFileReference(sourceUri: String, mimeType: String, bytes: ByteArray): String {
+    val trimmed = sourceUri.trim()
+    if (isRemoteDocumentReference(trimmed)) return trimmed
+    return encodeDocumentDataUrl(mimeType, bytes)
+}
+
+fun PublishDocumentPayload.toCreateRequest(): DocumentCreateRequest = DocumentCreateRequest(
+    userId = userId,
+    title = title,
+    description = description,
+    typeDocument = typeDocumentId,
+    backGroundImage = backGroundImage,
+    fileBook = fileBook,
+    price = price,
+    deviseId = deviseId,
+    resourceKind = resourceKind,
+    commissionPercent = commissionPercent,
+    isView = view,
+)
 
 fun resolveDocumentUrl(raw: String): String {
     val value = raw.trim().trim('"').replace(" ", "%20")
@@ -236,6 +297,7 @@ fun String?.isPdfUrl(): Boolean {
     val value = orEmpty().lowercase()
     if (value.isBlank()) return false
     return value.contains("application/pdf") ||
+        value.startsWith("data:application/pdf") ||
         value.endsWith(".pdf") ||
         value.contains(".pdf?") ||
         value.contains("/pdf")

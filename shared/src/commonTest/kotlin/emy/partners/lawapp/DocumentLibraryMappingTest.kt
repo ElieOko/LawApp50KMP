@@ -1,20 +1,28 @@
 package emy.partners.lawapp
 
 import emy.partners.lawapp.data.remote.AppJson
+import emy.partners.lawapp.data.remote.document.DOCUMENT_COMMISSION_PERCENT
 import emy.partners.lawapp.data.remote.document.DOCUMENT_RESOURCE_KIND_EXPLORE
 import emy.partners.lawapp.data.remote.document.DeviseDto
+import emy.partners.lawapp.data.remote.document.DocumentCreateRequest
 import emy.partners.lawapp.data.remote.document.DocumentEntityDto
+import emy.partners.lawapp.data.remote.document.PublishDocumentPayload
 import emy.partners.lawapp.data.remote.document.TypeDocumentDto
+import emy.partners.lawapp.data.remote.document.decodeDocumentDataUrl
+import emy.partners.lawapp.data.remote.document.documentFileReference
 import emy.partners.lawapp.data.remote.document.extractPublicFileUrl
 import emy.partners.lawapp.data.remote.document.looksLikePdf
 import emy.partners.lawapp.data.remote.document.pdfFileNameFrom
 import emy.partners.lawapp.data.remote.document.prepareFileBook
 import emy.partners.lawapp.data.remote.document.shouldRetryFileWithAuth
+import emy.partners.lawapp.data.remote.document.toCreateRequest
 import emy.partners.lawapp.data.remote.document.toDevise
 import emy.partners.lawapp.data.remote.document.toLibraryDocument
 import emy.partners.lawapp.data.remote.document.toTypeDocument
 import emy.partners.lawapp.data.remote.extractArray
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -153,5 +161,69 @@ class DocumentLibraryMappingTest {
         assertTrue("%PDF-1.4".encodeToByteArray().looksLikePdf())
         assertFalse(shouldRetryFileWithAuth("https://cdn.lawapp50.com/public/code.pdf"))
         assertTrue(shouldRetryFileWithAuth("https://backend.lawapp50.com/api/v1/private/document/1"))
+    }
+
+    @Test
+    fun createRequestMatchesPrivateDocumentJsonContract() {
+        val paid = PublishDocumentPayload(
+            title = "Code civil",
+            description = "Recueil",
+            typeDocumentId = 3L,
+            price = 1500L,
+            deviseId = 1L,
+            commissionPercent = DOCUMENT_COMMISSION_PERCENT,
+            fileBook = "https://cdn.lawapp50.com/public/code-civil.pdf",
+            backGroundImage = "/files/droit.jpeg",
+            view = true,
+            userId = 8L,
+        ).toCreateRequest()
+        val paidJson = json.encodeToString(DocumentCreateRequest.serializer(), paid)
+        val paidObj = json.parseToJsonElement(paidJson).let { it as JsonObject }
+        assertEquals("8", paidObj.getValue("userId").jsonPrimitive.content)
+        assertEquals("Code civil", paidObj.getValue("title").jsonPrimitive.content)
+        assertEquals("3", paidObj.getValue("typeDocument").jsonPrimitive.content)
+        assertEquals("explore", paidObj.getValue("resourceKind").jsonPrimitive.content)
+        assertEquals("true", paidObj.getValue("is_view").jsonPrimitive.content)
+        assertEquals("0.1", paidObj.getValue("commissionPercent").jsonPrimitive.content)
+        assertEquals(
+            "https://cdn.lawapp50.com/public/code-civil.pdf",
+            paidObj.getValue("fileBook").jsonPrimitive.content,
+        )
+        assertFalse(paidJson.contains("/upload"))
+        assertFalse(paidJson.contains("fileBytes"))
+
+        val free = PublishDocumentPayload(
+            title = "Notes",
+            description = "Cours",
+            typeDocumentId = 3L,
+            price = 0L,
+            deviseId = null,
+            commissionPercent = null,
+            fileBook = "https://cdn.lawapp50.com/public/notes.pdf",
+            view = false,
+            userId = 8L,
+        ).toCreateRequest()
+        val freeJson = json.encodeToString(DocumentCreateRequest.serializer(), free)
+        assertFalse(freeJson.contains("commissionPercent"))
+        assertFalse(freeJson.contains("deviseId"))
+    }
+
+    @Test
+    fun localFilesBecomeDataUrlsForJsonCreate() {
+        val pdf = byteArrayOf(37, 80, 68, 70, 45)
+        val remote = documentFileReference(
+            sourceUri = "https://cdn.lawapp50.com/public/code.pdf",
+            mimeType = "application/pdf",
+            bytes = pdf,
+        )
+        assertEquals("https://cdn.lawapp50.com/public/code.pdf", remote)
+
+        val encoded = documentFileReference(
+            sourceUri = "content://media/123",
+            mimeType = "application/pdf",
+            bytes = pdf,
+        )
+        assertTrue(encoded.startsWith("data:application/pdf;base64,"))
+        assertTrue(decodeDocumentDataUrl(encoded).contentEquals(pdf))
     }
 }
