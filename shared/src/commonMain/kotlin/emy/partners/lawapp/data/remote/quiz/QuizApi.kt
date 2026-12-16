@@ -6,7 +6,6 @@ import emy.partners.lawapp.data.remote.ApiConfig
 import emy.partners.lawapp.data.remote.AppJson
 import emy.partners.lawapp.data.remote.auth.AuthRepository
 import emy.partners.lawapp.data.remote.createHttpClient
-import emy.partners.lawapp.data.remote.extractArray
 import emy.partners.lawapp.data.remote.extractMessage
 import emy.partners.lawapp.data.remote.extractObject
 import emy.partners.lawapp.data.remote.withBearerToken
@@ -27,99 +26,60 @@ class QuizApi(
     private val json: Json = AppJson,
 ) {
     suspend fun listQuizzes(accessToken: String): Result<List<QuizSummaryDto>> = runCatching {
-        val body = authorizedGet(accessToken, "/v1/protected/quiz", "/api/v1/protected/quiz")
-        json.extractArray(body, "quiz", "quizzes", "data", "content", "items")
-            .mapNotNull { element ->
-                runCatching { json.decodeFromJsonElement(QuizSummaryDto.serializer(), element) }.getOrNull()
-            }
+        val body = authorizedGet(accessToken, "/api/v1/protected/quiz")
+        decodeQuizSummaryList(json, body)
     }
 
     suspend fun getQuizDetail(accessToken: String, quizId: Long): Result<QuizDetailDto> = runCatching {
         val body = authorizedGet(
             accessToken,
-            "/v1/private/quiz/$quizId",
             "/api/v1/private/quiz/$quizId",
-            "/v1/protected/quiz/$quizId",
+            "/api/v1/protected/quiz/$quizId",
         )
-        val obj = json.extractObject(body, "quiz", "data", "content")
-            ?: throw QuizApiException("Reponse quiz invalide")
-        json.decodeFromJsonElement(QuizDetailDto.serializer(), obj)
+        decodeQuizDetailBody(json, body)
     }
 
     suspend fun getProgression(accessToken: String): Result<QuizUserProgressOverviewDto> = runCatching {
-        val body = authorizedGet(
-            accessToken,
-            "/v1/protected/quiz/progression",
-            "/api/v1/protected/quiz/progression",
-        )
-        runCatching {
-            json.decodeFromString(QuizUserProgressOverviewDto.serializer(), body)
-        }.getOrElse {
-            val obj = json.extractObject(body, "data", "progression", "overview")
-                ?: throw QuizApiException("Reponse progression invalide")
-            json.decodeFromJsonElement(QuizUserProgressOverviewDto.serializer(), obj)
-        }
+        val body = authorizedGet(accessToken, "/api/v1/protected/quiz/progression")
+        decodeQuizProgression(json, body)
     }
 
     suspend fun listNotionTypes(accessToken: String): Result<List<QuizNotionTypeDto>> = runCatching {
         val body = authorizedGet(
             accessToken,
-            "/v1/public/quiz/notion-types",
             "/api/v1/public/quiz/notion-types",
-            "/v1/protected/quiz/notion-types",
             "/api/v1/protected/quiz/notion-types",
         )
-        json.extractArray(body, "notionTypes", "types", "data", "content", "items")
-            .mapNotNull { element ->
-                runCatching { json.decodeFromJsonElement(QuizNotionTypeDto.serializer(), element) }.getOrNull()
-            }
+        decodeQuizNotionTypes(json, body)
     }
 
     suspend fun createNotionType(
         accessToken: String,
         request: QuizNotionTypeRequest,
     ): Result<QuizNotionTypeDto> = runCatching {
-        val paths = listOf("/v1/private/quiz/notion-types", "/api/v1/private/quiz/notion-types")
-        var lastError: String? = null
-        for (path in paths) {
-            val response = client.post {
-                url.takeFrom("${ApiConfig.BASE_URL}$path")
-                withBearerToken(accessToken)
-                contentType(ContentType.Application.Json)
-                setBody(request)
-            }
-            val body = response.bodyAsText()
-            if (response.status.isSuccess()) {
-                return@runCatching json.extractObject(body, "notionType", "data", "content")?.let {
-                    runCatching { json.decodeFromJsonElement(QuizNotionTypeDto.serializer(), it) }.getOrNull()
-                } ?: QuizNotionTypeDto(code = request.code, label = request.label, description = request.description)
-            }
-            lastError = json.extractMessage(body) ?: "Creation du type de notion impossible (${response.status.value})"
-            if (response.status.value != 404) throw QuizApiException(lastError)
-        }
-        throw QuizApiException(lastError ?: "Creation du type de notion impossible")
+        val body = authorizedPost(
+            accessToken,
+            "/api/v1/private/quiz/notion-types",
+            request,
+            "Creation du type de notion impossible",
+        )
+        json.extractObject(body, "notionType", "data", "content")?.let {
+            runCatching { json.decodeFromJsonElement(QuizNotionTypeDto.serializer(), it) }.getOrNull()
+        } ?: QuizNotionTypeDto(code = request.code, label = request.label, description = request.description)
     }
 
     suspend fun createQuiz(accessToken: String, request: QuizCreateRequest): Result<QuizSummaryDto> = runCatching {
-        val paths = listOf("/v1/private/quiz", "/api/v1/private/quiz")
-        var lastError: String? = null
-        for (path in paths) {
-            val response = client.post {
-                url.takeFrom("${ApiConfig.BASE_URL}$path")
-                withBearerToken(accessToken)
-                contentType(ContentType.Application.Json)
-                setBody(request)
+        val body = authorizedPost(
+            accessToken,
+            "/api/v1/private/quiz",
+            request,
+            "Creation du quiz impossible",
+        )
+        decodeQuizSummaryList(json, body).firstOrNull()
+            ?: json.extractObject(body, "quiz", "data", "content")?.let {
+                runCatching { json.decodeFromJsonElement(QuizSummaryDto.serializer(), it) }.getOrNull()
             }
-            val body = response.bodyAsText()
-            if (response.status.isSuccess()) {
-                val obj = json.extractObject(body, "quiz", "data", "content")
-                    ?: throw QuizApiException("Quiz cree mais reponse illisible")
-                return@runCatching json.decodeFromJsonElement(QuizSummaryDto.serializer(), obj)
-            }
-            lastError = json.extractMessage(body) ?: "Creation du quiz impossible (${response.status.value})"
-            if (response.status.value != 404) throw QuizApiException(lastError)
-        }
-        throw QuizApiException(lastError ?: "Creation du quiz impossible")
+            ?: throw QuizApiException("Quiz cree mais reponse illisible")
     }
 
     suspend fun recordLevelProgress(
@@ -128,26 +88,13 @@ class QuizApi(
         levelOrder: Int,
         score: Double,
     ): Result<Unit> = runCatching {
-        val paths = listOf(
-            "/v1/protected/quiz/$quizId/progression",
+        authorizedPost(
+            accessToken,
             "/api/v1/protected/quiz/$quizId/progression",
+            QuizProgressUpdateRequest(levelOrder = levelOrder, score = score),
+            "Progression impossible",
         )
-        var lastError: String? = null
-        for (path in paths) {
-            val response = client.post {
-                url.takeFrom("${ApiConfig.BASE_URL}$path")
-                withBearerToken(accessToken)
-                contentType(ContentType.Application.Json)
-                setBody(QuizProgressUpdateRequest(levelOrder = levelOrder, score = score))
-            }
-            val body = response.bodyAsText()
-            if (response.status.isSuccess()) return@runCatching
-            lastError = json.extractMessage(body) ?: "Progression impossible (${response.status.value})"
-            if (response.status.value != 404) {
-                throw QuizApiException(lastError)
-            }
-        }
-        throw QuizApiException(lastError ?: "Progression impossible")
+        Unit
     }
 
     private suspend fun authorizedGet(accessToken: String, vararg paths: String): String {
@@ -160,12 +107,32 @@ class QuizApi(
             val body = response.bodyAsText()
             if (response.status.isSuccess()) return body
             lastError = json.extractMessage(body) ?: "Chargement impossible (${response.status.value})"
-            if (response.status.value != 404) {
+            if (!isMissingRoute(response.status.value)) {
                 throw QuizApiException(lastError)
             }
         }
         throw QuizApiException(lastError ?: "Chargement impossible")
     }
+
+    private suspend inline fun <reified T> authorizedPost(
+        accessToken: String,
+        path: String,
+        request: T,
+        errorPrefix: String,
+    ): String {
+        val response = client.post {
+            url.takeFrom("${ApiConfig.BASE_URL}$path")
+            withBearerToken(accessToken)
+            contentType(ContentType.Application.Json)
+            setBody(request)
+        }
+        val body = response.bodyAsText()
+        if (response.status.isSuccess()) return body
+        throw QuizApiException(json.extractMessage(body) ?: "$errorPrefix (${response.status.value})")
+    }
+
+    private fun isMissingRoute(status: Int): Boolean =
+        status == 403 || status == 404 || status == 405
 }
 
 class QuizApiException(message: String) : Exception(message)
