@@ -15,8 +15,8 @@ class AppInviteShareTest {
             LAWAPP_PLAY_STORE_URL,
         )
         val text = lawAppInviteShareText()
-        assertTrue(text.contains("Découvrez LOAP 50 !"))
+        assertTrue(text.contains("Découvrez LawApp50 !"))
         assertTrue(text.contains(LAWAPP_PLAY_STORE_URL))
-        assertTrue(text.contains("Téléchargez LOAP 50"))
+        assertTrue(text.contains("Téléchargez LawApp50"))
     }
 }

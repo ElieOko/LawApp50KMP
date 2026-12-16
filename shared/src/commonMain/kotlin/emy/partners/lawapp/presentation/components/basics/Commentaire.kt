@@ -8,11 +8,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -52,6 +55,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import emy.partners.lawapp.domain.models.Comment
 import emy.partners.lawapp.domain.models.User
+import emy.partners.lawapp.presentation.settings.LocalAppUiController
 import lawapp.shared.generated.resources.Res
 import lawapp.shared.generated.resources.close
 import lawapp.shared.generated.resources.comment_count
@@ -75,22 +79,33 @@ fun Comment(
     onLoginRequired: () -> Unit = {},
 ) {
     var draft by remember { mutableStateOf("") }
+    val dark = LocalAppUiController.current.settings.darkMode
+    val sheetBg = if (dark) Color(0xFF111827) else Color.White
+    val onSheet = if (dark) Color(0xFFE2E8F0) else Color(0xFF0F172A)
+    val muted = if (dark) Color(0xFFCBD5E1) else Color(0xFF475569)
+    val fieldBg = if (dark) Color(0xFF1F2937) else Color(0xFFF8FAFC)
+    val border = if (dark) Color(0xFF334155) else Color(0xFFCBD5E1)
     val colors = MaterialTheme.colorScheme
 
     Box {
         Surface(
-            color = colors.surface,
-            contentColor = colors.onSurface,
+            color = sheetBg,
+            contentColor = onSheet,
             shape = RoundedCornerShape(
                 topStart = 24.dp,
                 topEnd = 24.dp
             ),
             modifier = Modifier
                 .zIndex(4f)
-                .fillMaxHeight(0.72f)
+                .fillMaxHeight(0.86f)
                 .align(Alignment.BottomCenter)
         ) {
-            Column(Modifier.fillMaxWidth().height(420.dp).padding(10.dp)) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+            ) {
                 Row(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.Center,
@@ -101,12 +116,12 @@ fun Comment(
                             Text(
                                 stringResource(Res.string.comment_count, comments.size),
                                 fontWeight = FontWeight.Bold,
-                                color = colors.onSurface,
+                                color = onSheet,
                             )
                             Icon(
                                 painterResource(Res.drawable.filter),
                                 contentDescription = null,
-                                tint = colors.onSurfaceVariant,
+                                tint = muted,
                                 modifier = Modifier.size(19.dp)
                             )
                         }
@@ -114,7 +129,7 @@ fun Comment(
                     Icon(
                         painterResource(Res.drawable.close),
                         contentDescription = "Fermer",
-                        tint = colors.onSurface,
+                        tint = onSheet,
                         modifier = Modifier
                             .size(18.dp)
                             .clickable(onClick = onClose)
@@ -123,15 +138,22 @@ fun Comment(
                 Spacer(Modifier.height(12.dp))
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     if (comments.isNotEmpty()) {
-                        LazyColumn {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(bottom = 8.dp),
+                        ) {
                             items(comments, key = { it.id }) { comment ->
-                                OneComment(comment)
+                                OneComment(
+                                    comment = comment,
+                                    nameColor = muted,
+                                    bodyColor = onSheet,
+                                )
                             }
                         }
                     } else {
                         Text(
                             text = stringResource(Res.string.comment_empty),
-                            color = colors.onSurfaceVariant,
+                            color = muted,
                             fontSize = 14.sp,
                             modifier = Modifier.padding(vertical = 16.dp),
                         )
@@ -159,7 +181,7 @@ fun Comment(
                             placeholder = {
                                 Text(
                                     stringResource(Res.string.comment_placeholder),
-                                    color = colors.onSurfaceVariant,
+                                    color = muted,
                                 )
                             },
                             singleLine = true,
@@ -175,15 +197,15 @@ fun Comment(
                                 }
                             ),
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedTextColor = colors.onSurface,
-                                unfocusedTextColor = colors.onSurface,
+                                focusedTextColor = onSheet,
+                                unfocusedTextColor = onSheet,
                                 focusedBorderColor = colors.primary,
-                                unfocusedBorderColor = colors.outline,
+                                unfocusedBorderColor = border,
                                 cursorColor = colors.primary,
-                                focusedPlaceholderColor = colors.onSurfaceVariant,
-                                unfocusedPlaceholderColor = colors.onSurfaceVariant,
-                                focusedContainerColor = colors.surface,
-                                unfocusedContainerColor = colors.surface,
+                                focusedPlaceholderColor = muted,
+                                unfocusedPlaceholderColor = muted,
+                                focusedContainerColor = fieldBg,
+                                unfocusedContainerColor = fieldBg,
                             ),
                             shape = RoundedCornerShape(16.dp),
                         )
@@ -201,11 +223,11 @@ fun Comment(
                                 .clip(CircleShape)
                                 .background(
                                     if (!isSubmitting && draft.isNotBlank()) colors.primary
-                                    else colors.surfaceVariant,
+                                    else fieldBg,
                                 ),
                             colors = IconButtonDefaults.iconButtonColors(
-                                contentColor = colors.onPrimary,
-                                disabledContentColor = colors.onSurfaceVariant,
+                                contentColor = if (!isSubmitting && draft.isNotBlank()) Color.White else muted,
+                                disabledContentColor = muted,
                             ),
                         ) {
                             if (isSubmitting) {
@@ -242,8 +264,11 @@ fun Comment(
 }
 
 @Composable
-fun OneComment(comment: Comment = Comment(0, "", User(1, "", ""))) {
-    val colors = MaterialTheme.colorScheme
+fun OneComment(
+    comment: Comment = Comment(0, "", User(1, "", "")),
+    nameColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    bodyColor: Color = MaterialTheme.colorScheme.onSurface,
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -252,20 +277,20 @@ fun OneComment(comment: Comment = Comment(0, "", User(1, "", ""))) {
     ) {
         InitialsAvatar(
             initials = commentAuthorInitials(comment.user.username),
-            size = 45.dp,
+            size = 36.dp,
         )
         Spacer(Modifier.width(10.dp))
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 comment.user.username,
-                color = colors.onSurfaceVariant,
+                color = nameColor,
                 fontWeight = FontWeight.Bold,
-                fontSize = 15.sp,
+                fontSize = 14.sp,
             )
             Text(
                 comment.comment,
                 fontSize = 13.sp,
-                color = colors.onSurface,
+                color = bodyColor,
             )
         }
     }
@@ -299,7 +324,9 @@ fun CommentsSheet(
     val sheetState = rememberModalBottomSheetState(
         skipPartiallyExpanded = true
     )
-    val colors = MaterialTheme.colorScheme
+    val dark = LocalAppUiController.current.settings.darkMode
+    val sheetBg = if (dark) Color(0xFF111827) else Color.White
+    val onSheet = if (dark) Color(0xFFE2E8F0) else Color(0xFF0F172A)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -307,8 +334,8 @@ fun CommentsSheet(
             topStart = 24.dp,
             topEnd = 24.dp
         ),
-        containerColor = colors.surface,
-        contentColor = colors.onSurface,
+        containerColor = sheetBg,
+        contentColor = onSheet,
         dragHandle = null,
         tonalElevation = 0.dp,
     ) {

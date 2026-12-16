@@ -79,23 +79,24 @@ fun PartnerRequestPage(
     val isPartner = session?.profile?.isPartner == true
     var request by remember { mutableStateOf(AuthRepository.cachedPartnerRequest()) }
     var message by remember { mutableStateOf("") }
-    var loading by remember { mutableStateOf(true) }
     var submitting by remember { mutableStateOf(false) }
+    var sent by remember { mutableStateOf(AuthRepository.cachedPartnerRequest()?.isPending == true) }
     var popup by remember { mutableStateOf<PartnerRequestPopup?>(null) }
 
     LaunchedEffect(session?.accessToken) {
-        loading = true
         AuthRepository.loadPartnerRequest(forceRefresh = true)
             .onSuccess { current ->
                 request = current
                 if (current?.isPending == true) {
                     message = current.message.orEmpty()
+                    sent = true
                 }
             }
-        loading = false
     }
 
-    val canSubmit = request.canSubmit(isPartner)
+    val messageReady = message.trim().isNotBlank()
+    val canSubmitForm = request.canSubmit(isPartner) && !sent && !submitting
+    val canSend = canSubmitForm && messageReady
     popup?.let { dialog ->
         AuthMessageDialog(
             title = dialog.title,
@@ -210,12 +211,13 @@ fun PartnerRequestPage(
                     PrimaryButton(
                         text = stringResource(Res.string.partner_request_submit),
                         onClick = {
-                            if (!canSubmit || submitting) return@PrimaryButton
+                            if (!canSend) return@PrimaryButton
                             submitting = true
                             scope.launch {
-                                AuthRepository.submitPartnerRequest(message)
+                                AuthRepository.submitPartnerRequest(message.trim())
                                     .onSuccess { submitted ->
                                         request = submitted
+                                        sent = true
                                         popup = PartnerRequestPopup(
                                             title = getString(Res.string.partner_request_sent_title),
                                             message = getString(Res.string.partner_request_sent_message),
@@ -233,9 +235,9 @@ fun PartnerRequestPage(
                                 submitting = false
                             }
                         },
-                        enabled = canSubmit,
-                        visuallyEnabled = canSubmit,
-                        loading = submitting || loading,
+                        enabled = canSend,
+                        visuallyEnabled = canSend,
+                        loading = submitting,
                     )
                 }
             }

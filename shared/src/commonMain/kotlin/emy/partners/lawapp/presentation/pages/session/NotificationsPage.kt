@@ -4,14 +4,23 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -41,7 +50,6 @@ import emy.partners.lawapp.presentation.settings.LocalAppUiController
 import emy.partners.lawapp.presentation.ui.AppDimens
 import emy.partners.lawapp.presentation.ui.LawAppPreview
 import emy.partners.lawapp.presentation.ui.components.AppCard
-import emy.partners.lawapp.presentation.ui.components.BrandHeader
 import emy.partners.lawapp.presentation.ui.components.EmptyState
 import emy.partners.lawapp.presentation.ui.components.SkeletonList
 import emy.partners.lawapp.presentation.ui.components.StatusBadge
@@ -61,7 +69,6 @@ import lawapp.shared.generated.resources.notifications_kind_quiz
 import lawapp.shared.generated.resources.notifications_mark_read
 import lawapp.shared.generated.resources.notifications_open
 import lawapp.shared.generated.resources.notifications_read
-import lawapp.shared.generated.resources.notifications_subtitle
 import lawapp.shared.generated.resources.notifications_title
 import lawapp.shared.generated.resources.notifications_unread
 import org.jetbrains.compose.resources.stringResource
@@ -154,32 +161,46 @@ fun NotificationsBuild(
             .background(MaterialTheme.colorScheme.background)
             .appHorizontalSafeDrawing(),
     ) {
-        Column(
-            Modifier
+        LazyColumn(
+            modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(scrollVertical)
+                .windowInsetsPadding(WindowInsets.statusBars)
                 .padding(horizontal = AppDimens.ScreenHorizontal)
-                .padding(top = AppDimens.Space8)
-                .appNavigationBars()
-                .padding(bottom = AppDimens.BottomBarHeight + AppDimens.ListBottomExtra),
+                .appNavigationBars(),
+            contentPadding = PaddingValues(
+                top = AppDimens.Space4,
+                bottom = AppDimens.Space24,
+            ),
         ) {
-            TextButton(onClick = onBack) {
-                Text(stringResource(Res.string.action_back))
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                            contentDescription = stringResource(Res.string.action_back),
+                            tint = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                    Text(
+                        text = stringResource(Res.string.notifications_title),
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+                Spacer(Modifier.height(AppDimens.Space12))
             }
-            BrandHeader(
-                title = stringResource(Res.string.notifications_title),
-                stats = stringResource(Res.string.notifications_subtitle),
-            )
-            Spacer(Modifier.height(AppDimens.Space16))
-            if (loading && items.isEmpty()) {
-                SkeletonList(count = 3)
-            } else if (items.isEmpty()) {
-                EmptyState(
-                    title = stringResource(Res.string.notifications_empty_title),
-                    message = stringResource(Res.string.notifications_empty_message),
-                )
-            } else {
-                items.forEach { item ->
+            when {
+                loading && items.isEmpty() -> item { SkeletonList(count = 3) }
+                items.isEmpty() -> item {
+                    EmptyState(
+                        title = stringResource(Res.string.notifications_empty_title),
+                        message = stringResource(Res.string.notifications_empty_message),
+                    )
+                }
+                else -> items(items, key = { it.id }) { item ->
                     NotificationCard(
                         item = item,
                         english = english,

@@ -43,6 +43,7 @@ import emy.partners.lawapp.data.remote.AppFailureReporter
 import emy.partners.lawapp.data.remote.auth.AuthRepository
 import emy.partners.lawapp.data.session.UserDataScope
 import emy.partners.lawapp.data.remote.evaluation.EvaluationRepository
+import emy.partners.lawapp.data.remote.notification.NotificationRepository
 import emy.partners.lawapp.data.remote.quiz.QuizSummary
 import emy.partners.lawapp.domain.models.ContentDestination
 import emy.partners.lawapp.domain.models.EvaluationDAO
@@ -384,7 +385,6 @@ private class QuizCreateScreen : UniqueLawAppScreen() {
             QuizPage(
                 modifier = Modifier.padding(top = context.contentPadding.calculateTopPadding()),
                 onQuizClick = { quiz: QuizSummary -> navigator.replace(QuizPlayScreen(quiz.id)) },
-                onNotificationsClick = { navigator.replace(NotificationsScreen()) },
                 canCreateQuizzes = false,
                 scrollVertical = scrollVertical,
             )
@@ -494,7 +494,6 @@ private class QuizScreen : UniqueLawAppScreen() {
                         navigator.push(QuizCreateScreen())
                     }
                 },
-                onNotificationsClick = { navigator.push(NotificationsScreen()) },
                 canCreateQuizzes = session.profile?.canCreateQuizzes == true,
                 scrollVertical = scrollVertical,
             )
@@ -503,8 +502,8 @@ private class QuizScreen : UniqueLawAppScreen() {
 }
 
 private class NotificationsScreen : UniqueLawAppScreen() {
-    override val topLevelDestinationKind: TopLevelDestinationKind = TopLevelDestinationKind.Quiz
-    override val pageStateKey: String = "quiz/notifications"
+    override val topLevelDestinationKind: TopLevelDestinationKind = TopLevelDestinationKind.Home
+    override val pageStateKey: String = "notifications"
     override val showsAppChrome: Boolean = false
 
     @Composable
@@ -920,6 +919,8 @@ fun App() {
                     (!lastScreen.showsAppChrome || lastScreen.locksAppNavigation)
                 val topBarScrollState = appState.currentPageState?.scrollState ?: defaultTopBarScrollState
                 val isHomeChrome = selectedTopLevel == TopLevelDestinationKind.Home
+                val notifications by NotificationRepository.items.collectAsState()
+                val unreadNotifications = notifications.count { !it.read }
                 var scaffoldPadding by remember { mutableStateOf(PaddingValues()) }
                 val goToTab: (TopLevelDestinationKind) -> Unit = { kind ->
                     appState.visit(kind)
@@ -995,7 +996,9 @@ fun App() {
                                     TopBarCustom(
                                         scrollState = topBarScrollState,
                                         frosted = false,
-                                        onActionClick = openCreate
+                                        onActionClick = openCreate,
+                                        onNotificationsClick = { navigator.push(NotificationsScreen()) },
+                                        unreadNotifications = unreadNotifications,
                                     )
                                 } else {
                                     Box(
@@ -1007,7 +1010,9 @@ fun App() {
                                         TopBarCustom(
                                             scrollState = topBarScrollState,
                                             frosted = true,
-                                            onActionClick = openCreate
+                                            onActionClick = openCreate,
+                                            onNotificationsClick = { navigator.push(NotificationsScreen()) },
+                                            unreadNotifications = unreadNotifications,
                                         )
                                     }
                                 }

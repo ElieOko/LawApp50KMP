@@ -162,8 +162,8 @@
     <string name="partner_request_title">Demander un partenariat</string>
     <string name="partner_request_cta">Demander un partenariat</string>
     <string name="partner_request_new">Nouvelle demande</string>
-    <string name="partner_request_intro">Expliquez brièvement pourquoi vous souhaitez devenir partenaire. Un message n’est pas obligatoire.</string>
-    <string name="partner_request_message_label">Message (optionnel)</string>
+    <string name="partner_request_intro">Expliquez brièvement pourquoi vous souhaitez devenir partenaire.</string>
+    <string name="partner_request_message_label">Message</string>
     <string name="partner_request_hint">Présentez votre activité, votre public ou votre projet.</string>
     <string name="partner_request_submit">Envoyer la demande</string>
     <string name="partner_request_pending">Demande en cours</string>

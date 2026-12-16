@@ -2,6 +2,8 @@ package emy.partners.lawapp.data.remote.auth
 
 import emy.partners.lawapp.data.remote.AppJson
 import emy.partners.lawapp.data.remote.extractArray
+import emy.partners.lawapp.domain.models.publicAuthorLabel
+import emy.partners.lawapp.domain.models.publicUserTag
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -109,22 +111,21 @@ data class AuthUserProfile(
     val image: String? = null,
 ) {
     val displayName: String
-        get() {
-            val full = listOfNotNull(firstName?.takeIf { it.isNotBlank() }, lastName?.takeIf { it.isNotBlank() })
-                .joinToString(" ")
-            return when {
-                full.isNotBlank() -> full
-                !username.isNullOrBlank() -> username.trimStart('@')
-                !email.isNullOrBlank() -> email
-                else -> "Utilisateur LawApp"
-            }
-        }
+        get() = publicAuthorLabel(
+            username = username,
+            firstName = firstName,
+            lastName = lastName,
+            userId = userId,
+        )
 
     val displayHandle: String
-        get() = when {
-            !username.isNullOrBlank() -> if (username.startsWith("@")) username else "@$username"
-            !email.isNullOrBlank() -> email
-            else -> "@lawapp_member"
+        get() {
+            val pseudo = username?.trim()?.takeIf { it.isNotBlank() }
+            return if (pseudo != null) {
+                if (pseudo.startsWith("@")) pseudo else "@$pseudo"
+            } else {
+                "@${publicUserTag(userId)}"
+            }
         }
 
     val fullName: String
