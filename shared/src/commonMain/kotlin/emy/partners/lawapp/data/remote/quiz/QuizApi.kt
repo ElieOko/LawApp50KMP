@@ -399,8 +399,7 @@ object QuizRepository {
         persistCache(current)
     }
 
-    private fun requireToken(): String? =
-        AuthRepository.currentSession?.accessToken?.takeIf { it.isNotBlank() }
+    private fun requireToken(): String? = AuthRepository.liveAccessToken()
 
     private fun persistCache(items: List<QuizSummary>, userId: Long? = UserDataScope.currentUserId()) {
         val key = UserDataScope.diskKey(KEY_QUIZ_CACHE, userId) ?: return

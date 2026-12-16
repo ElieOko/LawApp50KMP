@@ -108,7 +108,7 @@ object TeacherRepository {
     ): Result<Unit> {
         val session = AuthRepository.currentSession
             ?: return Result.failure(TeacherApiException("Connectez-vous pour completer le profil enseignant."))
-        val token = session.accessToken.takeIf { it.isNotBlank() }
+        val token = AuthRepository.liveAccessToken()
             ?: return Result.failure(TeacherApiException("Connectez-vous pour completer le profil enseignant."))
         val userId = session.profile?.userId
             ?: return Result.failure(TeacherApiException("Identifiant utilisateur manquant."))

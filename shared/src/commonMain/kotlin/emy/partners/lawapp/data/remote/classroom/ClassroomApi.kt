@@ -169,8 +169,7 @@ object ClassroomRepository {
         return loadMembers(classroomId).getOrNull()?.any { it.userId == userId && it.present } == true
     }
 
-    private fun requireToken(): String? =
-        AuthRepository.currentSession?.accessToken?.takeIf { it.isNotBlank() }
+    private fun requireToken(): String? = AuthRepository.liveAccessToken()
 }
 
 private fun ClassroomDto.toSummary(): ClassroomSummary? {

@@ -12,6 +12,7 @@ import emy.partners.lawapp.data.remote.USER_FACING_ERROR_FALLBACK
 import emy.partners.lawapp.data.remote.formatApiError
 import emy.partners.lawapp.data.remote.sanitizeApiMessage
 import emy.partners.lawapp.data.remote.withBearerToken
+import emy.partners.lawapp.data.remote.withMultipartBearerToken
 import emy.partners.lawapp.data.remote.createHttpClient
 import io.ktor.client.HttpClient
 import io.ktor.client.request.HttpRequestBuilder
@@ -82,7 +83,7 @@ class ContenuApi(
                     )
                 },
             ) {
-                withBearerToken(accessToken)
+                withMultipartBearerToken(accessToken)
             }
             val bodyText = response.bodyAsText()
             if (!response.status.isSuccess()) {
@@ -301,7 +302,7 @@ object ContenuRepository {
     suspend fun refreshHomeFeed(): Result<List<ContenuFeedItem>> = loadHomeFeed(forceRefresh = true)
 
     suspend fun loadScopes(): Result<List<ScopeEntityDto>> {
-        val token = AuthRepository.currentSession?.accessToken?.takeIf { it.isNotBlank() }
+        val token = AuthRepository.liveAccessToken()
             ?: return Result.failure(ContenuApiException("Connectez-vous pour charger les accès."))
         return api.listScopes(token)
     }
@@ -310,7 +311,7 @@ object ContenuRepository {
         if (!forceRefresh) {
             memoryTypeContenus?.takeIf { it.isNotEmpty() }?.let { return Result.success(it) }
         }
-        val token = AuthRepository.currentSession?.accessToken?.takeIf { it.isNotBlank() }
+        val token = AuthRepository.liveAccessToken()
             ?: return Result.failure(ContenuApiException("Connectez-vous pour charger les types de contenu."))
         return api.listTypeContenus(token).onSuccess { memoryTypeContenus = it }
     }
@@ -338,7 +339,7 @@ object ContenuRepository {
         if (fileBytes == null || fileBytes.isEmpty()) {
             return Result.failure(ContenuApiException("Impossible de lire le fichier sélectionné."))
         }
-        val token = AuthRepository.currentSession?.accessToken?.takeIf { it.isNotBlank() }
+        val token = AuthRepository.liveAccessToken()
             ?: return Result.failure(ContenuApiException("Connectez-vous pour publier un contenu."))
         return api.createContenu(
             CreateContenuPayload(

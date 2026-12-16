@@ -5,12 +5,10 @@ import emy.partners.lawapp.data.local.createLocalStore
 import emy.partners.lawapp.data.remote.ApiConfig
 import emy.partners.lawapp.data.remote.createHttpClient
 import io.ktor.client.HttpClient
-import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.delete
 import io.ktor.client.request.forms.formData
 import io.ktor.client.request.forms.submitFormWithBinaryData
 import io.ktor.client.request.get
-import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.put
 import io.ktor.client.request.setBody
@@ -27,6 +25,8 @@ import emy.partners.lawapp.data.remote.AppJson
 import emy.partners.lawapp.data.remote.isAuthFailure
 import emy.partners.lawapp.data.remote.notification.NotificationRepository
 import emy.partners.lawapp.data.remote.sanitizeApiMessage
+import emy.partners.lawapp.data.remote.withBearerToken
+import emy.partners.lawapp.data.remote.withMultipartBearerToken
 import emy.partners.lawapp.data.session.UserDataScope
 import emy.partners.lawapp.data.session.resetUserScopedMemories
 import kotlinx.serialization.json.Json
@@ -34,6 +34,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
@@ -66,6 +67,7 @@ class AuthApi(
     suspend fun login(identifiant: String, password: String): Result<AuthSession> {
         return runCatching {
             val response = client.post("/auth/login") {
+                contentType(ContentType.Application.Json)
                 setBody(UserAuthRequest(identifiant = identifiant.trim(), password = password))
             }
             val bodyText = response.bodyAsText()
@@ -80,6 +82,7 @@ class AuthApi(
     suspend fun register(request: UserRegisterRequest): Result<AuthSession> {
         return runCatching {
             val response = client.post("/auth/register") {
+                contentType(ContentType.Application.Json)
                 setBody(request)
             }
             val bodyText = response.bodyAsText()
@@ -103,6 +106,7 @@ class AuthApi(
     suspend fun validateOtp(identifier: String, code: String): Result<AuthSession> {
         return runCatching {
             val response = client.post("/api/v1/public/otp/validate") {
+                contentType(ContentType.Application.Json)
                 setBody(
                     VerifyRequest(
                         identifier = identifier.trim(),
@@ -132,6 +136,7 @@ class AuthApi(
     suspend fun generateOtp(identifier: String): Result<Unit> {
         return runCatching {
             val response = client.post("/api/v1/public/otp/generate") {
+                contentType(ContentType.Application.Json)
                 setBody(IdentifiantRequest(identifier = identifier.trim()))
             }
             val bodyText = response.bodyAsText()
@@ -181,7 +186,10 @@ class AuthApi(
         crossinline failure: (Int) -> String,
     ): Result<Unit> {
         return runCatching {
-            val response = client.post(path) { setBody(body) }
+            val response = client.post(path) {
+                contentType(ContentType.Application.Json)
+                setBody(body)
+            }
             val bodyText = response.bodyAsText()
             if (!response.status.isSuccess()) {
                 throw AuthApiException(extractMessage(bodyText) ?: failure(response.status.value))
@@ -318,7 +326,7 @@ class AuthApi(
             },
         ) {
             method = HttpMethod.Put
-            withBearerToken(accessToken)
+            withMultipartBearerToken(accessToken)
         }
         val bodyText = response.bodyAsText()
         if (!response.status.isSuccess()) return null
@@ -517,47 +525,8 @@ class AuthApi(
         )
     }
 
-    @OptIn(ExperimentalEncodingApi::class)
-    private fun profileFromJwt(accessToken: String): AuthUserProfile? {
-        val parts = accessToken.split(".")
-        if (parts.size < 2) return null
-        return runCatching {
-            val payload = parts[1]
-                .replace('-', '+')
-                .replace('_', '/')
-                .let { value ->
-                    val padding = (4 - value.length % 4) % 4
-                    value + "=".repeat(padding)
-                }
-            val decoded = Base64.decode(payload).decodeToString()
-            val obj = json.parseToJsonElement(decoded).jsonObject
-            val sub = obj.stringOrNull("sub")
-            AuthUserProfile(
-                userId = obj.longOrNull("userId")
-                    ?: obj.longOrNull("id")
-                    ?: sub?.toLongOrNull()
-                    ?: sub?.toLongOrNull(radix = 16),
-                email = obj.stringOrNull("email"),
-                username = obj.stringOrNull("username") ?: obj.stringOrNull("pseudo"),
-                phone = obj.stringOrNull("phone"),
-                city = obj.stringOrNull("city"),
-                firstName = obj.stringOrNull("firstName"),
-                lastName = obj.stringOrNull("lastName"),
-                premium = obj.booleanOrNull("isPremium") ?: obj.booleanOrNull("premium"),
-                certified = obj.booleanOrNull("isCertified") ?: obj.booleanOrNull("certified"),
-                partner = obj.booleanOrNull("is_partner")
-                    ?: obj.booleanOrNull("isPartner")
-                    ?: obj.booleanOrNull("partner"),
-                admin = obj.booleanOrNull("isAdmin") ?: obj.booleanOrNull("admin"),
-                superAdmin = obj.booleanOrNull("isSuperAdmin") ?: obj.booleanOrNull("superAdmin"),
-                avatarUri = obj.stringOrNull("avatarUri")
-                    ?: obj.stringOrNull("images")
-                    ?: obj.stringOrNull("image"),
-                images = obj.stringOrNull("images"),
-                image = obj.stringOrNull("image"),
-            ).takeUnless { it.isEmpty() }
-        }.getOrNull()
-    }
+    private fun profileFromJwt(accessToken: String): AuthUserProfile? =
+        decodeJwtProfile(accessToken, json)
 
     private fun extractMessage(bodyText: String): String? {
         if (bodyText.isBlank()) return null
@@ -569,16 +538,6 @@ class AuthApi(
         return sanitizeApiMessage(raw)
     }
 
-    private fun HttpRequestBuilder.withBearerToken(token: String) {
-        val clean = token
-            .trim()
-            .removePrefix("Bearer")
-            .removePrefix("bearer")
-            .trim()
-        if (clean.isBlank()) return
-        headers.remove(HttpHeaders.Authorization)
-        headers.append(HttpHeaders.Authorization, "Bearer $clean")
-    }
 }
 
 enum class SelectAccountOutcome {
@@ -607,6 +566,10 @@ object AuthRepository {
 
     var currentSession: AuthSession? = null
         private set
+
+    /** Token of the account currently bound on this device — never a previous login's cache. */
+    fun liveAccessToken(): String? =
+        accessTokenForScope(currentSession, UserDataScope.currentUserId())
 
     private var memoryPartnerRequest: PartnerRequestDto? = null
     private var partnerRequestLoaded: Boolean = false
@@ -657,7 +620,7 @@ object AuthRepository {
         return api.validateOtp(identifier, code).onSuccess { session ->
             if (session.accessToken.isNotBlank()) {
                 val merged = session.copy(
-                    profile = mergeProfiles(loadProfileOnly(), session.profile)
+                    profile = mergeProfiles(loadProfileOnly(session.profile?.userId), session.profile)
                 )
                 persistSession(merged)
                 applyPendingAccountTypes()
@@ -712,10 +675,9 @@ object AuthRepository {
     suspend fun refreshProfile(): Result<AuthSession> {
         val session = currentSession
             ?: return Result.failure(AuthApiException("Session absente"))
-        if (session.accessToken.isBlank()) {
-            return Result.failure(AuthApiException("Token manquant"))
-        }
-        val meResult = api.fetchMeSnapshot(session.accessToken)
+        val token = liveAccessToken()
+            ?: return Result.failure(AuthApiException("Token manquant"))
+        val meResult = api.fetchMeSnapshot(token)
         val meSnapshot = meResult.getOrNull()
         if (meSnapshot != null) {
             rememberPartnerRequest(meSnapshot.partnerRequest)
@@ -723,7 +685,7 @@ object AuthRepository {
         val me = meSnapshot?.profile
         val userId = me?.userId ?: session.profile?.userId
         val remote = if (userId != null) {
-            api.fetchUserProfile(userId, session.accessToken).getOrNull()
+            api.fetchUserProfile(userId, token).getOrNull()
         } else {
             null
         }
@@ -735,9 +697,9 @@ object AuthRepository {
         val merged = session.copy(
             profile = mergedProfile.copy(
                 avatarUri = combined.resolvedAvatarUri ?: session.profile?.avatarUri,
-                partner = combined.partner ?: session.profile?.partner,
-                admin = combined.admin ?: session.profile?.admin,
-                superAdmin = combined.superAdmin ?: session.profile?.superAdmin,
+                partner = orPrivilege(combined.partner, session.profile?.partner),
+                admin = orPrivilege(combined.admin, session.profile?.admin),
+                superAdmin = orPrivilege(combined.superAdmin, session.profile?.superAdmin),
                 images = combined.images ?: session.profile?.images,
                 image = combined.image ?: session.profile?.image,
                 accountId = session.profile?.accountId ?: combined.accountId,
@@ -751,13 +713,12 @@ object AuthRepository {
     suspend fun loadPartnerRequest(forceRefresh: Boolean = false): Result<PartnerRequestDto?> {
         val session = currentSession
             ?: return Result.failure(AuthApiException("Session absente"))
-        if (session.accessToken.isBlank()) {
-            return Result.failure(AuthApiException("Token manquant"))
-        }
+        val token = liveAccessToken()
+            ?: return Result.failure(AuthApiException("Token manquant"))
         if (!forceRefresh && partnerRequestLoaded) {
             return Result.success(memoryPartnerRequest)
         }
-        return api.fetchPartnerRequest(session.accessToken).onSuccess { request ->
+        return api.fetchPartnerRequest(token).onSuccess { request ->
             rememberPartnerRequest(request)
         }
     }
@@ -765,10 +726,9 @@ object AuthRepository {
     suspend fun submitPartnerRequest(message: String?): Result<PartnerRequestDto> {
         val session = currentSession
             ?: return Result.failure(AuthApiException("Session absente"))
-        if (session.accessToken.isBlank()) {
-            return Result.failure(AuthApiException("Token manquant"))
-        }
-        return api.submitPartnerRequest(session.accessToken, message).onSuccess { request ->
+        val token = liveAccessToken()
+            ?: return Result.failure(AuthApiException("Token manquant"))
+        return api.submitPartnerRequest(token, message).onSuccess { request ->
             rememberPartnerRequest(request)
         }
     }
@@ -778,10 +738,9 @@ object AuthRepository {
             ?: return Result.failure(AuthApiException("Session absente"))
         val userId = session.profile?.userId
             ?: return Result.failure(AuthApiException("Identifiant utilisateur manquant"))
-        if (session.accessToken.isBlank()) {
-            return Result.failure(AuthApiException("Token manquant"))
-        }
-        return api.updateUser(userId, session.accessToken, request).map { updated ->
+        val token = liveAccessToken()
+            ?: return Result.failure(AuthApiException("Token manquant"))
+        return api.updateUser(userId, token, request).map { updated ->
             val merged = session.copy(
                 profile = mergeProfiles(session.profile, updated)?.copy(
                     avatarUri = session.profile?.avatarUri,
@@ -815,9 +774,8 @@ object AuthRepository {
     ): Result<AuthSession> {
         val session = currentSession
             ?: return Result.failure(AuthApiException("Session absente"))
-        if (session.accessToken.isBlank()) {
-            return Result.failure(AuthApiException("Token manquant"))
-        }
+        val token = liveAccessToken()
+            ?: return Result.failure(AuthApiException("Token manquant"))
         val bytes = emy.partners.lawapp.data.remote.contenu.readUriBytes(fileUri)
         if (bytes == null || bytes.isEmpty()) {
             return Result.failure(AuthApiException("Impossible de lire la photo selectionnee."))
@@ -825,7 +783,7 @@ object AuthRepository {
         val local = updateAvatarUri(fileUri) ?: session
         val mime = mimeType?.takeIf { it.isNotBlank() } ?: "image/jpeg"
         val name = fileName.ifBlank { "avatar.jpg" }
-        return api.updateMyImage(session.accessToken, name, mime, bytes).map { remote ->
+        return api.updateMyImage(token, name, mime, bytes).map { remote ->
             val merged = local.copy(
                 profile = mergeProfiles(local.profile, remote)?.copy(
                     avatarUri = remote.resolvedAvatarUri ?: local.profile?.avatarUri,
@@ -841,10 +799,9 @@ object AuthRepository {
     suspend fun deactivateAccount(): Result<Unit> {
         val session = currentSession
             ?: return Result.failure(AuthApiException("Session absente"))
-        if (session.accessToken.isBlank()) {
-            return Result.failure(AuthApiException("Token manquant"))
-        }
-        return api.deactivateMyAccount(session.accessToken).onSuccess {
+        val token = liveAccessToken()
+            ?: return Result.failure(AuthApiException("Token manquant"))
+        return api.deactivateMyAccount(token).onSuccess {
             clearSession()
         }
     }
@@ -857,9 +814,8 @@ object AuthRepository {
             ?: return Result.failure(AuthApiException("Connectez-vous pour choisir un type de compte"))
         val userId = session.profile?.userId
             ?: return Result.failure(AuthApiException("Identifiant utilisateur manquant"))
-        if (session.accessToken.isBlank()) {
-            return Result.failure(AuthApiException("Token manquant"))
-        }
+        val token = liveAccessToken()
+            ?: return Result.failure(AuthApiException("Token manquant"))
         val unique = accounts.filter { it.id > 0L }.distinctBy { it.id }
         if (unique.isEmpty()) {
             return Result.failure(AuthApiException("Choisissez au moins un type de compte"))
@@ -871,7 +827,7 @@ object AuthRepository {
             api.selectAccount(
                 userId = userId,
                 accountId = account.id,
-                accessToken = session.accessToken,
+                accessToken = token,
             ).fold(
                 onSuccess = {
                     accepted += SelectedAccountLocal(
@@ -967,7 +923,7 @@ object AuthRepository {
 
     private fun persistSession(session: AuthSession) {
         val previousUserId = currentSession?.profile?.userId
-        val previous = loadProfileOnly()?.takeIf { saved ->
+        val previous = loadProfileOnly(session.profile?.userId)?.takeIf { saved ->
             profileEligibleForMerge(saved, session.profile)
         }
         var mergedProfile = mergeProfiles(previous, session.profile)
@@ -982,26 +938,33 @@ object AuthRepository {
             }
         }
         val toStore = session.copy(profile = mergedProfile)
-        currentSession = toStore
-        store.putString(KEY_SESSION, json.encodeToString(AuthSession.serializer(), toStore))
-        mergedProfile?.let { persistProfileOnly(it) }
-        if (previousUserId != toStore.profile?.userId) {
-            if (UserDataScope.bind(toStore.profile?.userId)) {
+        val nextUserId = toStore.profile?.userId
+        if (previousUserId != nextUserId) {
+            if (UserDataScope.bind(nextUserId)) {
                 resetUserScopedMemories()
             }
         }
+        currentSession = toStore
+        store.putString(KEY_SESSION, json.encodeToString(AuthSession.serializer(), toStore))
+        mergedProfile?.let { persistProfileOnly(it) }
     }
 
     private fun persistProfileOnly(profile: AuthUserProfile) {
-        store.putString(KEY_PROFILE, json.encodeToString(AuthUserProfile.serializer(), profile))
+        val encoded = json.encodeToString(AuthUserProfile.serializer(), profile)
+        store.putString(KEY_PROFILE, encoded)
+        profile.userId?.let { store.putString(profileDiskKey(it), encoded) }
     }
 
-    private fun loadProfileOnly(): AuthUserProfile? {
-        val raw = store.getString(KEY_PROFILE) ?: return null
+    private fun loadProfileOnly(userId: Long? = null): AuthUserProfile? {
+        val raw = userId?.let { store.getString(profileDiskKey(it)) }
+            ?: store.getString(KEY_PROFILE)
+            ?: return null
         return runCatching {
             json.decodeFromString(AuthUserProfile.serializer(), raw)
         }.getOrNull()
     }
+
+    private fun profileDiskKey(userId: Long): String = "${KEY_PROFILE}_u$userId"
 
     private fun persistSelectedAccounts(userId: Long, selected: List<SelectedAccountLocal>) {
         store.putString(
@@ -1024,7 +987,11 @@ object AuthRepository {
         val raw = store.getString(KEY_SESSION) ?: return null
         return runCatching {
             val session = json.decodeFromString(AuthSession.serializer(), raw)
-            var profile = mergeProfiles(loadProfileOnly(), session.profile)
+            val saved = loadProfileOnly(session.profile?.userId)?.takeIf {
+                profileEligibleForMerge(it, session.profile)
+            }
+            var profile = mergeProfiles(saved, session.profile)
+            profile = mergeProfiles(profile, decodeJwtProfile(session.accessToken, json))
             val userId = profile?.userId
             if (userId != null) {
                 val selected = loadSelectedAccounts(userId)
@@ -1112,6 +1079,103 @@ private fun mapProfileObject(obj: JsonObject): AuthUserProfile? {
     return profile.takeUnless { it.isEmpty() }
 }
 
+@OptIn(ExperimentalEncodingApi::class)
+internal fun decodeJwtProfile(accessToken: String, json: Json = AppJson): AuthUserProfile? {
+    val parts = accessToken.split(".")
+    if (parts.size < 2) return null
+    return runCatching {
+        val payload = parts[1]
+            .replace('-', '+')
+            .replace('_', '/')
+            .let { value ->
+                val padding = (4 - value.length % 4) % 4
+                value + "=".repeat(padding)
+            }
+        val decoded = Base64.decode(payload).decodeToString()
+        val obj = json.parseToJsonElement(decoded).jsonObject
+        val sub = obj.stringOrNull("sub")
+        val privileges = jwtPrivilegeFlags(obj)
+        AuthUserProfile(
+            userId = obj.longOrNull("userId")
+                ?: obj.longOrNull("id")
+                ?: sub?.toLongOrNull()
+                ?: sub?.toLongOrNull(radix = 16),
+            email = obj.stringOrNull("email"),
+            username = obj.stringOrNull("username") ?: obj.stringOrNull("pseudo"),
+            phone = obj.stringOrNull("phone"),
+            city = obj.stringOrNull("city"),
+            firstName = obj.stringOrNull("firstName"),
+            lastName = obj.stringOrNull("lastName"),
+            premium = obj.booleanOrNull("isPremium") ?: obj.booleanOrNull("premium"),
+            certified = obj.booleanOrNull("isCertified") ?: obj.booleanOrNull("certified"),
+            partner = obj.booleanOrNull("is_partner")
+                ?: obj.booleanOrNull("isPartner")
+                ?: obj.booleanOrNull("partner")
+                ?: privileges.partner,
+            admin = obj.booleanOrNull("isAdmin")
+                ?: obj.booleanOrNull("admin")
+                ?: privileges.admin,
+            superAdmin = obj.booleanOrNull("isSuperAdmin")
+                ?: obj.booleanOrNull("superAdmin")
+                ?: privileges.superAdmin,
+            avatarUri = obj.stringOrNull("avatarUri")
+                ?: obj.stringOrNull("images")
+                ?: obj.stringOrNull("image"),
+            images = obj.stringOrNull("images"),
+            image = obj.stringOrNull("image"),
+        ).takeUnless { it.isEmpty() }
+    }.getOrNull()
+}
+
+internal data class JwtPrivilegeFlags(
+    val admin: Boolean? = null,
+    val superAdmin: Boolean? = null,
+    val partner: Boolean? = null,
+)
+
+internal fun jwtPrivilegeFlags(obj: JsonObject): JwtPrivilegeFlags {
+    val tokens = buildList {
+        addJwtPrivilegeToken(obj["role"])
+        addJwtPrivilegeToken(obj["authority"])
+        listOf("roles", "authorities", "auth", "scope").forEach { key ->
+            addJwtPrivilegeToken(obj[key])
+        }
+    }.map { token ->
+        token.uppercase()
+            .replace("ROLE_", "")
+            .replace('-', '_')
+            .trim()
+    }.filter { it.isNotBlank() }
+    val superAdmin = tokens.any { it == "SUPER_ADMIN" || it == "SUPERADMIN" }
+    val admin = superAdmin || tokens.any { it == "ADMIN" || it == "ADMINISTRATOR" }
+    val partner = tokens.any { it == "PARTNER" || it == "PARTENAIRE" }
+    return JwtPrivilegeFlags(
+        admin = admin.takeIf { it },
+        superAdmin = superAdmin.takeIf { it },
+        partner = partner.takeIf { it },
+    )
+}
+
+private fun MutableList<String>.addJwtPrivilegeToken(value: kotlinx.serialization.json.JsonElement?) {
+    if (value == null) return
+    runCatching { value.jsonArray }.getOrNull()?.forEach { element ->
+        addJwtPrivilegeToken(element)
+        return@forEach
+    }
+    val asObject = runCatching { value.jsonObject }.getOrNull()
+    if (asObject != null) {
+        asObject.stringOrNull("authority")?.let(::add)
+        asObject.stringOrNull("role")?.let(::add)
+        asObject.stringOrNull("name")?.let(::add)
+        return
+    }
+    runCatching { value.jsonPrimitive.contentOrNull }.getOrNull()
+        ?.split(' ', ',')
+        ?.map { it.trim() }
+        ?.filter { it.isNotBlank() }
+        ?.forEach(::add)
+}
+
 internal fun profileEligibleForMerge(
     saved: AuthUserProfile,
     incoming: AuthUserProfile?,
@@ -1124,6 +1188,21 @@ internal fun profileEligibleForMerge(
             saved.email.equals(email, ignoreCase = true)
         else -> false
     }
+}
+
+internal fun accessTokenForScope(session: AuthSession?, scopedUserId: Long?): String? {
+    val token = session?.accessToken?.takeIf { it.isNotBlank() } ?: return null
+    val sessionUser = session.profile?.userId
+    if (sessionUser != null && scopedUserId != null && sessionUser != scopedUserId) {
+        return null
+    }
+    return token
+}
+
+internal fun orPrivilege(a: Boolean?, b: Boolean?): Boolean? = when {
+    a == true || b == true -> true
+    a == false || b == false -> false
+    else -> null
 }
 
 internal fun mergeProfiles(
@@ -1145,9 +1224,9 @@ internal fun mergeProfiles(
         accountId = overlay.accountId ?: base.accountId,
         accountName = overlay.accountName?.takeIf { it.isNotBlank() } ?: base.accountName,
         avatarUri = overlay.resolvedAvatarUri ?: base.resolvedAvatarUri,
-        partner = overlay.partner ?: base.partner,
-        admin = overlay.admin ?: base.admin,
-        superAdmin = overlay.superAdmin ?: base.superAdmin,
+        partner = orPrivilege(overlay.partner, base.partner),
+        admin = orPrivilege(overlay.admin, base.admin),
+        superAdmin = orPrivilege(overlay.superAdmin, base.superAdmin),
         images = overlay.images?.takeIf { it.isNotBlank() } ?: base.images,
         image = overlay.image?.takeIf { it.isNotBlank() } ?: base.image,
     )

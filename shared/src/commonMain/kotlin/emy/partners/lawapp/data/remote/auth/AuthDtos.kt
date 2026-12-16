@@ -167,10 +167,10 @@ data class AuthUserProfile(
         get() = superAdmin == true
 
     val canPublishContent: Boolean
-        get() = isPartner || isAdmin
+        get() = isPartner || isAdmin || isSuperAdmin
 
     val canCreateQuizzes: Boolean
-        get() = isAdmin || isTeacher
+        get() = isAdmin || isSuperAdmin || isTeacher
 
     val resolvedAvatarUri: String?
         get() = avatarUri?.takeIf { it.isNotBlank() }

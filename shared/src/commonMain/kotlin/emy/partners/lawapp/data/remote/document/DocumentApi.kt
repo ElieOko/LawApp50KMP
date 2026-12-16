@@ -12,6 +12,7 @@ import emy.partners.lawapp.data.remote.extractObject
 import emy.partners.lawapp.data.remote.formatApiError
 import emy.partners.lawapp.data.remote.runCatchingExceptCancellation
 import emy.partners.lawapp.data.remote.withBearerToken
+import emy.partners.lawapp.data.remote.withMultipartBearerToken
 import io.ktor.client.HttpClient
 import io.ktor.client.request.forms.formData
 import io.ktor.client.request.forms.submitFormWithBinaryData
@@ -148,7 +149,7 @@ class DocumentApi(
                 }
             },
         ) {
-            withBearerToken(accessToken)
+            withMultipartBearerToken(accessToken)
         }
         val body = response.bodyAsText()
         if (!response.status.isSuccess()) {
@@ -424,13 +425,12 @@ object DocumentRepository {
         if (value.startsWith("content:") || value.startsWith("file:") || value.startsWith("/")) {
             return@runCatchingExceptCancellation value
         }
-        val token = AuthRepository.currentSession?.accessToken?.takeIf { it.isNotBlank() }
+        val token = AuthRepository.liveAccessToken()
         val bytes = api.downloadBytes(resolveDocumentUrl(value), token)
         val suffix = if (bytes.looksLikePdf()) "pdf" else "bin"
         writeCacheFile(bytes, "explore-${value.hashCode()}.$suffix")
             ?: throw DocumentApiException("Impossible d’enregistrer le PDF localement.")
     }
 
-    private fun requireToken(): String? =
-        AuthRepository.currentSession?.accessToken?.takeIf { it.isNotBlank() }
+    private fun requireToken(): String? = AuthRepository.liveAccessToken()
 }
