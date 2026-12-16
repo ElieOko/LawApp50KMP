@@ -51,6 +51,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import emy.partners.lawapp.data.remote.quiz.QuizPlayContent
 import emy.partners.lawapp.data.remote.quiz.QuizPlayLevel
+import emy.partners.lawapp.data.remote.notification.NotificationRepository
 import emy.partners.lawapp.data.remote.quiz.QuizRepository
 import emy.partners.lawapp.data.remote.toUserMessage
 import emy.partners.lawapp.domain.models.QuizQuestion
@@ -203,6 +204,7 @@ fun QuizPlayPage(
                                     }
                                 }
                                 if (isLastLevel) {
+                                    NotificationRepository.recordQuizCompleted(loaded.id, loaded.title)
                                     finished = QuizFinishResult(
                                         title = loaded.title,
                                         correct = totalCorrect,

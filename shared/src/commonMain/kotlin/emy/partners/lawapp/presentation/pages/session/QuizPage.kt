@@ -23,6 +23,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
@@ -51,7 +54,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import emy.partners.lawapp.data.session.UserDataScope
-import emy.partners.lawapp.data.remote.quiz.QuizNotionTypeProgressDto
+import emy.partners.lawapp.data.remote.notification.NotificationRepository
 import emy.partners.lawapp.data.remote.quiz.QuizRepository
 import emy.partners.lawapp.data.remote.quiz.QuizSummary
 import emy.partners.lawapp.data.remote.quiz.matchesQuizQuery
@@ -82,7 +85,7 @@ import lawapp.shared.generated.resources.quiz_filter_all
 import lawapp.shared.generated.resources.quiz_filter_done
 import lawapp.shared.generated.resources.quiz_filter_todo
 import lawapp.shared.generated.resources.quiz_levels
-import lawapp.shared.generated.resources.quiz_notion_progress
+import lawapp.shared.generated.resources.notifications_content_description
 import lawapp.shared.generated.resources.quiz_stats_many_done
 import lawapp.shared.generated.resources.quiz_stats_many_todo
 import lawapp.shared.generated.resources.quiz_stats_none_done
@@ -102,6 +105,7 @@ fun QuizPage(
     modifier: Modifier = Modifier,
     onQuizClick: (QuizSummary) -> Unit = {},
     onCreateClick: () -> Unit = {},
+    onNotificationsClick: () -> Unit = {},
     canCreateQuizzes: Boolean = false,
     scrollVertical: ScrollState = rememberScrollState(),
 ) {
@@ -110,9 +114,6 @@ fun QuizPage(
     var quizzes by remember(sessionEpoch.generation) {
         mutableStateOf(QuizRepository.cachedQuizzes())
     }
-    var notionProgress by remember(sessionEpoch.generation) {
-        mutableStateOf(QuizRepository.cachedNotionProgress())
-    }
     var isInitialLoading by remember(sessionEpoch.generation) { mutableStateOf(quizzes.isEmpty()) }
     var isRefreshing by remember { mutableStateOf(false) }
     var errorMessage by remember(sessionEpoch.generation) { mutableStateOf<String?>(null) }
@@ -120,7 +121,6 @@ fun QuizPage(
     LaunchedEffect(sessionEpoch.generation) {
         val cached = QuizRepository.cachedQuizzes()
         quizzes = cached
-        notionProgress = QuizRepository.cachedNotionProgress()
         if (cached.isNotEmpty()) {
             isInitialLoading = false
         } else {
@@ -138,7 +138,9 @@ fun QuizPage(
         loader
             .onSuccess {
                 quizzes = it
-                notionProgress = QuizRepository.cachedNotionProgress()
+                quizzes.filter { quiz -> quiz.completed }.forEach { quiz ->
+                    NotificationRepository.recordQuizCompleted(quiz.id, quiz.title)
+                }
                 errorMessage = null
             }
             .onFailure {
@@ -161,7 +163,9 @@ fun QuizPage(
                 QuizRepository.refreshQuizzes()
                     .onSuccess {
                         quizzes = it
-                        notionProgress = QuizRepository.cachedNotionProgress()
+                        quizzes.filter { quiz -> quiz.completed }.forEach { quiz ->
+                            NotificationRepository.recordQuizCompleted(quiz.id, quiz.title)
+                        }
                         errorMessage = null
                     }
                     .onFailure {
@@ -174,8 +178,8 @@ fun QuizPage(
         },
         onQuizClick = onQuizClick,
         onCreateClick = onCreateClick,
+        onNotificationsClick = onNotificationsClick,
         canCreateQuizzes = canCreateQuizzes,
-        notionProgress = notionProgress,
         scrollVertical = scrollVertical,
     )
 }
@@ -191,8 +195,8 @@ fun QuizBuild(
     onRetry: () -> Unit = {},
     onQuizClick: (QuizSummary) -> Unit = {},
     onCreateClick: () -> Unit = {},
+    onNotificationsClick: () -> Unit = {},
     canCreateQuizzes: Boolean = false,
-    notionProgress: List<QuizNotionTypeProgressDto> = emptyList(),
     scrollVertical: ScrollState = rememberScrollState(),
 ) {
     val uniqueQuizzes = remember(quizzes) { quizzes.distinctBy { it.id } }
@@ -243,6 +247,7 @@ fun QuizBuild(
                         stats = quizStatsLabel(0, 0),
                         canCreate = canCreateQuizzes,
                         onCreateClick = onCreateClick,
+                        onNotificationsClick = onNotificationsClick,
                     )
                     Spacer(Modifier.height(AppDimens.Space16))
                     SkeletonList()
@@ -275,6 +280,7 @@ fun QuizBuild(
                             stats = stats,
                             canCreate = canCreateQuizzes,
                             onCreateClick = onCreateClick,
+                            onNotificationsClick = onNotificationsClick,
                         )
                         Spacer(Modifier.height(AppDimens.Space16))
                         OutlinedTextField(
@@ -298,30 +304,6 @@ fun QuizBuild(
                                 cursorColor = MaterialTheme.colorScheme.primary,
                             ),
                         )
-                    }
-                    if (notionProgress.isNotEmpty()) {
-                        item {
-                            Spacer(Modifier.height(AppDimens.Space12))
-                            Row(
-                                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(AppDimens.Space8),
-                            ) {
-                                notionProgress.forEach { item ->
-                                    val label = item.notionType?.label?.takeIf { it.isNotBlank() }
-                                        ?: item.notionType?.code?.takeIf { it.isNotBlank() }
-                                    if (label != null) {
-                                        StatusBadge(
-                                            text = stringResource(
-                                                Res.string.quiz_notion_progress,
-                                                label,
-                                                (item.progressPercent ?: 0.0).toInt(),
-                                            ),
-                                            tone = StatusBadgeTone.Info,
-                                        )
-                                    }
-                                }
-                            }
-                        }
                     }
                     item {
                         Spacer(Modifier.height(AppDimens.Space16))
@@ -401,10 +383,17 @@ private fun QuizHeader(
     stats: String,
     canCreate: Boolean,
     onCreateClick: () -> Unit,
+    onNotificationsClick: () -> Unit,
 ) {
+    val notifications by NotificationRepository.items.collectAsState()
+    val unread = notifications.count { !it.read }
+    LaunchedEffect(Unit) {
+        NotificationRepository.cached()
+    }
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(AppDimens.Space8),
     ) {
         Column(Modifier.weight(1f)) {
             Text(
@@ -418,18 +407,40 @@ private fun QuizHeader(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        if (canCreate) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            if (canCreate) {
+                FilledTonalIconButton(
+                    onClick = onCreateClick,
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    ),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Add,
+                        contentDescription = stringResource(Res.string.action_create_quiz),
+                    )
+                }
+            }
             FilledTonalIconButton(
-                onClick = onCreateClick,
+                onClick = onNotificationsClick,
                 colors = IconButtonDefaults.filledTonalIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                 ),
             ) {
-                Icon(
-                    imageVector = Icons.Outlined.Add,
-                    contentDescription = stringResource(Res.string.action_create_quiz),
-                )
+                BadgedBox(
+                    badge = {
+                        if (unread > 0) {
+                            Badge { Text(unread.coerceAtMost(99).toString()) }
+                        }
+                    },
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Notifications,
+                        contentDescription = stringResource(Res.string.notifications_content_description),
+                    )
+                }
             }
         }
     }
@@ -484,12 +495,10 @@ private fun QuizListCard(
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val notion = quiz.notionTypeLabel.takeIf { it.isNotBlank() }
     val levels = if (quiz.totalLevels > 0) stringResource(Res.string.quiz_levels, quiz.totalLevels) else null
-    val extra = quiz.description.takeIf { distinguish && it.isNotBlank() && it != notion }
+    val extra = quiz.description.takeIf { distinguish && it.isNotBlank() }
     val subtitle = joinMeta(
         if (quiz.completed) stringResource(Res.string.quiz_status_done) else null,
-        notion,
         extra,
         levels,
     )

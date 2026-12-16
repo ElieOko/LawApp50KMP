@@ -23,10 +23,21 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Handshake
+import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.PlayCircle
+import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -225,8 +236,6 @@ fun ProfilBuild(
     var isEditing by remember { mutableStateOf(false) }
     var detailsOpen by remember { mutableStateOf(false) }
     var accountTypeOpen by remember { mutableStateOf(false) }
-    var themeOpen by remember { mutableStateOf(false) }
-    var languageOpen by remember { mutableStateOf(false) }
     var popup by remember { mutableStateOf<ProfilePopup?>(null) }
     var confirmLogout by remember { mutableStateOf(false) }
     var confirmDeleteAccount by remember { mutableStateOf(false) }
@@ -632,6 +641,7 @@ fun ProfilBuild(
                         subtitle = profile?.email.orUnspecified(notSpecified),
                         expanded = detailsOpen,
                         onToggle = { detailsOpen = !detailsOpen },
+                        leadingIcon = Icons.Outlined.Person,
                     ) {
                     Row(
                         Modifier.fillMaxWidth(),
@@ -759,6 +769,7 @@ fun ProfilBuild(
                             subtitle = stringResource(Res.string.profile_account_type_hint),
                             expanded = accountTypeOpen,
                             onToggle = { accountTypeOpen = !accountTypeOpen },
+                            leadingIcon = Icons.Outlined.Badge,
                         ) {
                         if (loadingAccounts && selectableAccounts.isEmpty()) {
                             SkeletonList(count = 1)
@@ -1001,16 +1012,6 @@ fun ProfilBuild(
                 }
                 Spacer(Modifier.height(AppDimens.Space12))
                 ProfileSettingsCard(
-                    themeOpen = themeOpen,
-                    languageOpen = languageOpen,
-                    onThemeOpenChange = { open ->
-                        themeOpen = open
-                        if (open) languageOpen = false
-                    },
-                    onLanguageOpenChange = { open ->
-                        languageOpen = open
-                        if (open) themeOpen = false
-                    },
                     onOpenSecurityEngagement = onOpenSecurityEngagement,
                 )
 
@@ -1044,16 +1045,6 @@ fun ProfilBuild(
                 }
                 Spacer(Modifier.height(AppDimens.Space12))
                 ProfileSettingsCard(
-                    themeOpen = themeOpen,
-                    languageOpen = languageOpen,
-                    onThemeOpenChange = { open ->
-                        themeOpen = open
-                        if (open) languageOpen = false
-                    },
-                    onLanguageOpenChange = { open ->
-                        languageOpen = open
-                        if (open) themeOpen = false
-                    },
                     onOpenSecurityEngagement = onOpenSecurityEngagement,
                 )
             }
@@ -1170,10 +1161,6 @@ private fun ProfileHeader(
 
 @Composable
 private fun ProfileSettingsCard(
-    themeOpen: Boolean,
-    languageOpen: Boolean,
-    onThemeOpenChange: (Boolean) -> Unit,
-    onLanguageOpenChange: (Boolean) -> Unit,
     onOpenSecurityEngagement: () -> Unit,
 ) {
     val ui = LocalAppUiController.current
@@ -1187,38 +1174,34 @@ private fun ProfileSettingsCard(
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.padding(horizontal = AppDimens.Space12, vertical = AppDimens.Space8),
         )
-        ExpandableProfileRow(
+        SettingsSectionHeader(
+            icon = if (ui.settings.darkMode) Icons.Outlined.DarkMode else Icons.Outlined.LightMode,
             title = stringResource(Res.string.profile_theme),
-            subtitle = if (ui.settings.darkMode) darkLabel else lightLabel,
-            expanded = themeOpen,
-            onToggle = { onThemeOpenChange(!themeOpen) },
-        ) {
-            OptionChipGrid(
-                options = listOf(lightLabel, darkLabel),
-                selected = if (ui.settings.darkMode) darkLabel else lightLabel,
-                onSelected = { choice ->
-                    ui.updateSettings(ui.settings.copy(darkMode = choice == darkLabel))
-                },
-            )
-        }
-        ExpandableProfileRow(
+        )
+        SettingsRadioOption(
+            title = lightLabel,
+            selected = !ui.settings.darkMode,
+            onClick = { ui.updateSettings(ui.settings.copy(darkMode = false)) },
+        )
+        SettingsRadioOption(
+            title = darkLabel,
+            selected = ui.settings.darkMode,
+            onClick = { ui.updateSettings(ui.settings.copy(darkMode = true)) },
+        )
+        SettingsSectionHeader(
+            icon = Icons.Outlined.Language,
             title = stringResource(Res.string.profile_language),
-            subtitle = if (ui.settings.language == AppLanguage.English) englishLabel else frenchLabel,
-            expanded = languageOpen,
-            onToggle = { onLanguageOpenChange(!languageOpen) },
-        ) {
-            OptionChipGrid(
-                options = listOf(frenchLabel, englishLabel),
-                selected = if (ui.settings.language == AppLanguage.English) englishLabel else frenchLabel,
-                onSelected = { choice ->
-                    ui.updateSettings(
-                        ui.settings.copy(
-                            language = if (choice == englishLabel) AppLanguage.English else AppLanguage.French,
-                        ),
-                    )
-                },
-            )
-        }
+        )
+        SettingsRadioOption(
+            title = frenchLabel,
+            selected = ui.settings.language != AppLanguage.English,
+            onClick = { ui.updateSettings(ui.settings.copy(language = AppLanguage.French)) },
+        )
+        SettingsRadioOption(
+            title = englishLabel,
+            selected = ui.settings.language == AppLanguage.English,
+            onClick = { ui.updateSettings(ui.settings.copy(language = AppLanguage.English)) },
+        )
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1226,6 +1209,7 @@ private fun ProfileSettingsCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(AppDimens.Space12),
         ) {
+            SettingsGlyphIcon(Icons.Outlined.PlayCircle)
             Column(Modifier.weight(1f)) {
                 Text(
                     text = stringResource(Res.string.profile_video_background),
@@ -1256,7 +1240,7 @@ private fun ProfileSettingsCard(
         }
         ListRow(
             title = stringResource(Res.string.profile_security),
-            leading = { SettingsGlyph("S") },
+            leading = { SettingsGlyphIcon(Icons.Outlined.Shield) },
             trailing = { Chevron() },
             onClick = onOpenSecurityEngagement,
         )
@@ -1269,6 +1253,7 @@ private fun ExpandableProfileRow(
     subtitle: String,
     expanded: Boolean,
     onToggle: () -> Unit,
+    leadingIcon: androidx.compose.ui.graphics.vector.ImageVector? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(Modifier.fillMaxWidth()) {
@@ -1281,6 +1266,9 @@ private fun ExpandableProfileRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(AppDimens.Space12),
         ) {
+            if (leadingIcon != null) {
+                SettingsGlyphIcon(leadingIcon)
+            }
             Column(Modifier.weight(1f)) {
                 Text(
                     text = title,
@@ -1297,10 +1285,15 @@ private fun ExpandableProfileRow(
                     )
                 }
             }
-            Text(
-                text = if (expanded) "⌄" else "›",
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            Icon(
+                imageVector = if (expanded) {
+                    Icons.Outlined.ExpandMore
+                } else {
+                    Icons.AutoMirrored.Outlined.KeyboardArrowRight
+                },
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(AppDimens.IconSize),
             )
         }
         AnimatedVisibility(visible = expanded) {
@@ -1315,18 +1308,70 @@ private fun ExpandableProfileRow(
 }
 
 @Composable
-private fun SettingsGlyph(letter: String) {
+private fun SettingsGlyphIcon(icon: androidx.compose.ui.graphics.vector.ImageVector) {
     Box(
         modifier = Modifier
-            .size(AppDimens.IconSize)
+            .size(AppDimens.StatusIcon)
             .clip(CircleShape)
             .background(MaterialTheme.colorScheme.primaryContainer),
         contentAlignment = Alignment.Center,
     ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier = Modifier.size(AppDimens.IconSizeSmall),
+        )
+    }
+}
+
+@Composable
+private fun SettingsSectionHeader(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = AppDimens.Space12, vertical = AppDimens.Space8),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(AppDimens.Space12),
+    ) {
+        SettingsGlyphIcon(icon)
         Text(
-            text = letter,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}
+
+@Composable
+private fun SettingsRadioOption(
+    title: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(AppDimens.Radius12))
+            .clickable(onClick = onClick)
+            .padding(horizontal = AppDimens.Space12, vertical = AppDimens.Space4),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(AppDimens.Space8),
+    ) {
+        RadioButton(
+            selected = selected,
+            onClick = onClick,
+            colors = RadioButtonDefaults.colors(
+                selectedColor = MaterialTheme.colorScheme.primary,
+            ),
+        )
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface,
         )
     }
 }

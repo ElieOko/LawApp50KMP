@@ -1,0 +1,22 @@
+package emy.partners.lawapp
+
+import emy.partners.lawapp.presentation.share.LAWAPP_PLAY_STORE_URL
+import emy.partners.lawapp.presentation.share.lawAppInviteShareText
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class AppInviteShareTest {
+
+    @Test
+    fun inviteTextContainsOfficialPlayStoreListing() {
+        assertEquals(
+            "https://play.google.com/store/apps/details?id=emy.partners.lawapp&pcampaignid=web_share",
+            LAWAPP_PLAY_STORE_URL,
+        )
+        val text = lawAppInviteShareText()
+        assertTrue(text.contains("Découvrez LOAP 50 !"))
+        assertTrue(text.contains(LAWAPP_PLAY_STORE_URL))
+        assertTrue(text.contains("Téléchargez LOAP 50"))
+    }
+}

@@ -216,6 +216,11 @@ object QuizRepository {
         val epoch = UserDataScope.snapshot()
         val token = requireToken()
             ?: return Result.failure(QuizApiException("Connectez-vous pour creer un quiz."))
+        if (AuthRepository.currentSession?.profile?.canCreateQuizzes != true) {
+            return Result.failure(
+                QuizApiException("Seul un administrateur ou un enseignant peut creer un quiz."),
+            )
+        }
         if (title.isBlank()) {
             return Result.failure(QuizApiException("Le titre du quiz est obligatoire."))
         }

@@ -166,6 +166,7 @@ class PartnerInteractiveMappingTest {
         assertTrue(me?.isAdmin == true)
         assertFalse(me?.isSuperAdmin == true)
         assertTrue(me?.canPublishContent == true)
+        assertTrue(me?.canCreateQuizzes == true)
         assertEquals("https://cdn.lawapp50.com/a.png", me?.resolvedAvatarUri)
 
         val login = parseAuthUserProfile(
@@ -174,7 +175,18 @@ class PartnerInteractiveMappingTest {
         assertEquals(3L, login?.userId)
         assertFalse(login?.isPartner == true)
         assertFalse(login?.canPublishContent == true)
+        assertFalse(login?.canCreateQuizzes == true)
         assertTrue(login?.isSuperAdmin == true)
+    }
+
+    @Test
+    fun adminAndTeacherCanCreateQuizzesFromJwtFlags() {
+        assertTrue(AuthUserProfile(admin = true).canCreateQuizzes)
+        assertTrue(AuthUserProfile(admin = true).canPublishContent)
+        assertTrue(AuthUserProfile(accountName = "teacher").canCreateQuizzes)
+        assertFalse(AuthUserProfile(accountName = "student").canCreateQuizzes)
+        assertFalse(AuthUserProfile(admin = false, partner = false).canPublishContent)
+        assertFalse(AuthUserProfile(admin = false, partner = false).canCreateQuizzes)
     }
 
     @Test
