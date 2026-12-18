@@ -104,6 +104,13 @@ class HomeFeedPresentationTest {
     }
 
     @Test
+    fun homeTabAppearsImmediatelyWithoutLeavingExploreVisible() {
+        assertEquals(1f, keptTabAlpha(isSelected = true))
+        assertEquals(0f, keptTabAlpha(isSelected = false))
+        assertTrue(keptTabZIndex(isSelected = true) > keptTabZIndex(isSelected = false))
+    }
+
+    @Test
     fun homeTabReselectOnlyWhenAlreadyOnHomeRoot() {
         assertTrue(isHomeTabReselect(selectedId = "Home", clickedId = "Home", onTabRoot = true))
         assertFalse(isHomeTabReselect(selectedId = "Home", clickedId = "Home", onTabRoot = false))
