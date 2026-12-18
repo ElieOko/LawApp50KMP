@@ -1,11 +1,18 @@
 package emy.partners.lawapp
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,6 +25,7 @@ import androidx.compose.material.icons.outlined.Quiz
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -92,6 +100,7 @@ import emy.partners.lawapp.presentation.settings.ProvideAppLocale
 import emy.partners.lawapp.presentation.themes.lawAppColorScheme
 import emy.partners.lawapp.presentation.themes.tekoTypography
 import emy.partners.lawapp.presentation.ui.ProvideNoRipple
+import emy.partners.lawapp.presentation.ui.tabChromeTopPadding
 import emy.partners.lawapp.presentation.media.createAppImageLoader
 import coil3.compose.setSingletonImageLoaderFactory
 import io.github.fletchmckee.liquid.liquefiable
@@ -945,8 +954,16 @@ fun App() {
                         }
                     }
                 }
+                val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+                val chromeTop = tabChromeTopPadding(
+                    isHome = isHomeChrome,
+                    statusBar = statusTop,
+                )
                 val navigationContext = LawAppNavigationContext(
-                    contentPadding = scaffoldPadding,
+                    contentPadding = PaddingValues(
+                        top = chromeTop,
+                        bottom = scaffoldPadding.calculateBottomPadding(),
+                    ),
                     state = appState,
                     returnToTab = goToTab,
                 )
@@ -963,6 +980,7 @@ fun App() {
                     RedirectIfEvaluationLocked(navigator)
                     Box(Modifier.fillMaxSize()) {
                         Scaffold(
+                            contentWindowInsets = WindowInsets(0, 0, 0, 0),
                             bottomBar = {
                                 LawAppBottomBar(
                                     items = topLevelDestinations.map { destination ->
@@ -993,34 +1011,9 @@ fun App() {
                                     },
                                 )
                             },
-                            topBar = {
-                                if (isHomeChrome) {
-                                    TopBarCustom(
-                                        scrollState = topBarScrollState,
-                                        frosted = false,
-                                        onActionClick = openCreate,
-                                        onNotificationsClick = { navigator.push(NotificationsScreen()) },
-                                        unreadNotifications = unreadNotifications,
-                                    )
-                                } else {
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp))
-                                            .liquid(liquidState)
-                                            .background(Color.Transparent)
-                                    ) {
-                                        TopBarCustom(
-                                            scrollState = topBarScrollState,
-                                            frosted = true,
-                                            onActionClick = openCreate,
-                                            onNotificationsClick = { navigator.push(NotificationsScreen()) },
-                                            unreadNotifications = unreadNotifications,
-                                        )
-                                    }
-                                }
-                            }
                         ) { padding ->
                             SideEffect { scaffoldPadding = padding }
+                            Box(Modifier.fillMaxSize()) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
@@ -1069,12 +1062,29 @@ fun App() {
                                     appState.visitedTabs.forEach { kind ->
                                         val isSelected = kind == selectedTopLevel
                                         key(kind) {
+                                            val tabAlpha by animateFloatAsState(
+                                                targetValue = if (isSelected) 1f else 0f,
+                                                animationSpec = tween(
+                                                    durationMillis = 280,
+                                                    easing = FastOutSlowInEasing,
+                                                ),
+                                                label = "tabAlpha-$kind",
+                                            )
+                                            val tabOffset by animateFloatAsState(
+                                                targetValue = if (isSelected) 0f else 18f,
+                                                animationSpec = tween(
+                                                    durationMillis = 280,
+                                                    easing = FastOutSlowInEasing,
+                                                ),
+                                                label = "tabOffset-$kind",
+                                            )
                                             Box(
                                                 Modifier
                                                     .fillMaxSize()
                                                     .zIndex(if (isSelected) 1f else 0f)
                                                     .graphicsLayer {
-                                                        alpha = if (isSelected) 1f else 0f
+                                                        alpha = tabAlpha
+                                                        translationY = tabOffset
                                                     }
                                             ) {
                                                 appState.screenFor(kind).Content()
@@ -1091,6 +1101,42 @@ fun App() {
                                         }
                                     }
                                 }
+                            }
+                            if (!isFullScreenOverlay) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.TopCenter)
+                                        .fillMaxWidth()
+                                        .zIndex(5f)
+                                ) {
+                                    if (isHomeChrome) {
+                                        TopBarCustom(
+                                            scrollState = topBarScrollState,
+                                            frosted = false,
+                                            compact = false,
+                                            onActionClick = openCreate,
+                                            onNotificationsClick = { navigator.push(NotificationsScreen()) },
+                                            unreadNotifications = unreadNotifications,
+                                        )
+                                    } else {
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp))
+                                                .liquid(liquidState)
+                                                .background(Color.Transparent)
+                                        ) {
+                                            TopBarCustom(
+                                                scrollState = topBarScrollState,
+                                                frosted = true,
+                                                compact = true,
+                                                onActionClick = openCreate,
+                                                onNotificationsClick = { navigator.push(NotificationsScreen()) },
+                                                unreadNotifications = unreadNotifications,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                             }
                         }
                         if (isFullScreenOverlay) {

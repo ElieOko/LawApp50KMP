@@ -83,7 +83,6 @@ fun EvaluationCorrectionPage(
             .appHorizontalSafeDrawing()
             .verticalScroll(scrollVertical)
             .padding(horizontal = AppDimens.ScreenHorizontal)
-            .padding(top = AppDimens.Space8)
             .appNavigationBars()
             .padding(bottom = AppDimens.BottomBarHeight + AppDimens.ListBottomExtra),
     ) {

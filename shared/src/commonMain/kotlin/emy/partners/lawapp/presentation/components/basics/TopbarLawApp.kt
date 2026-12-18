@@ -4,8 +4,10 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import emy.partners.lawapp.presentation.ui.AppDimens
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Notifications
@@ -89,6 +91,8 @@ fun TopBarCustom(
     unreadNotifications: Int = 0,
     /** Hors Home : icones lisibles sur fond glace. Home : transparent sur video. */
     frosted: Boolean = false,
+    /** Une seule rangée d’actions, barre plus basse. Home garde la colonne. */
+    compact: Boolean = false,
 ) {
     val isScrolled = scrollState.value > 0
     val darkMode = LocalAppUiController.current.settings.darkMode
@@ -118,55 +122,111 @@ fun TopBarCustom(
             Icon(
                 painter = painterResource(Res.drawable.app_),
                 contentDescription = null,
-                modifier = Modifier.size(68.dp),
+                modifier = Modifier.size(if (compact) 40.dp else 68.dp),
                 tint = iconColor
             )
         },
-        expandedHeight = 92.dp,
+        expandedHeight = if (compact) AppDimens.TopBarCompactHeight else AppDimens.TopBarHomeHeight,
         colors = TopAppBarDefaults.topAppBarColors(containerColor = backgroundColor),
         actions = {
-            Column(
-                modifier = Modifier.padding(end = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                IconButton(
-                    onClick = onActionClick,
-                    modifier = Modifier.size(34.dp),
-                    colors = IconButtonDefaults.iconButtonColors(
-                        containerColor = actionContainer,
-                        contentColor = iconColor
-                    )
+            if (compact) {
+                Row(
+                    modifier = Modifier.padding(end = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(
-                        painter = painterResource(Res.drawable.action),
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-                IconButton(
-                    onClick = onNotificationsClick,
-                    modifier = Modifier.size(34.dp),
-                    colors = IconButtonDefaults.iconButtonColors(
+                    TopBarActionButton(
+                        onClick = onActionClick,
                         containerColor = actionContainer,
-                        contentColor = iconColor
-                    )
-                ) {
-                    BadgedBox(
-                        badge = {
-                            if (unreadNotifications > 0) {
-                                Badge { Text(unreadNotifications.coerceAtMost(99).toString()) }
-                            }
-                        },
+                        contentColor = iconColor,
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.Notifications,
-                            contentDescription = stringResource(Res.string.notifications_content_description),
+                            painter = painterResource(Res.drawable.action),
+                            contentDescription = null,
                             modifier = Modifier.size(18.dp),
                         )
                     }
+                    TopBarNotificationButton(
+                        onClick = onNotificationsClick,
+                        unreadNotifications = unreadNotifications,
+                        containerColor = actionContainer,
+                        contentColor = iconColor,
+                    )
+                }
+            } else {
+                Column(
+                    modifier = Modifier.padding(end = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    TopBarActionButton(
+                        onClick = onActionClick,
+                        containerColor = actionContainer,
+                        contentColor = iconColor,
+                    ) {
+                        Icon(
+                            painter = painterResource(Res.drawable.action),
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                    TopBarNotificationButton(
+                        onClick = onNotificationsClick,
+                        unreadNotifications = unreadNotifications,
+                        containerColor = actionContainer,
+                        contentColor = iconColor,
+                    )
                 }
             }
         },
     )
+}
+
+@Composable
+private fun TopBarActionButton(
+    onClick: () -> Unit,
+    containerColor: Color,
+    contentColor: Color,
+    content: @Composable () -> Unit,
+) {
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier.size(34.dp),
+        colors = IconButtonDefaults.iconButtonColors(
+            containerColor = containerColor,
+            contentColor = contentColor,
+        ),
+        content = content,
+    )
+}
+
+@Composable
+private fun TopBarNotificationButton(
+    onClick: () -> Unit,
+    unreadNotifications: Int,
+    containerColor: Color,
+    contentColor: Color,
+) {
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier.size(34.dp),
+        colors = IconButtonDefaults.iconButtonColors(
+            containerColor = containerColor,
+            contentColor = contentColor,
+        ),
+    ) {
+        BadgedBox(
+            badge = {
+                if (unreadNotifications > 0) {
+                    Badge { Text(unreadNotifications.coerceAtMost(99).toString()) }
+                }
+            },
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Notifications,
+                contentDescription = stringResource(Res.string.notifications_content_description),
+                modifier = Modifier.size(18.dp),
+            )
+        }
+    }
 }
