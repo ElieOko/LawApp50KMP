@@ -29,13 +29,39 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.Article
+import androidx.compose.material.icons.automirrored.outlined.InsertDriveFile
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.Label
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.automirrored.outlined.Notes
+import androidx.compose.material.icons.automirrored.outlined.ShortText
+import androidx.compose.material.icons.outlined.AutoStories
+import androidx.compose.material.icons.outlined.Category
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Checklist
+import androidx.compose.material.icons.outlined.Headphones
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.LiveTv
+import androidx.compose.material.icons.outlined.Movie
+import androidx.compose.material.icons.outlined.Payments
+import androidx.compose.material.icons.outlined.PictureAsPdf
+import androidx.compose.material.icons.outlined.Quiz
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
@@ -44,10 +70,15 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -55,6 +86,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.window.Dialog
 import emy.partners.lawapp.presentation.ui.AppDimens
+import emy.partners.lawapp.presentation.ui.CreateSelectVisual
 import emy.partners.lawapp.presentation.ui.formatScoreValue
 import lawapp.shared.generated.resources.Res
 import lawapp.shared.generated.resources.action_back
@@ -405,6 +437,191 @@ fun PageHeader(
             Row(content = action)
         }
     }
+}
+
+data class AppSelectOption(
+    val id: Long,
+    val label: String,
+    val visual: CreateSelectVisual = CreateSelectVisual.Default,
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AppSelectField(
+    label: String,
+    options: List<AppSelectOption>,
+    selectedId: Long?,
+    onSelected: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+    placeholder: String = "",
+    emptyLabel: String = "",
+    isError: Boolean = false,
+    loading: Boolean = false,
+    leadingIcon: @Composable (() -> Unit)? = null,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val selected = options.firstOrNull { it.id == selectedId }
+    val canOpen = !loading && options.isNotEmpty()
+    val displayValue = when {
+        loading -> placeholder
+        selected != null -> selected.label
+        else -> ""
+    }
+    val scheme = MaterialTheme.colorScheme
+    val resolvedLeading = leadingIcon ?: selected?.let { option ->
+        { CreateSelectGlyph(visual = option.visual) }
+    }
+    ExposedDropdownMenuBox(
+        expanded = expanded && canOpen,
+        onExpandedChange = { next -> if (canOpen) expanded = next },
+        modifier = modifier,
+    ) {
+        OutlinedTextField(
+            value = displayValue,
+            onValueChange = {},
+            readOnly = true,
+            enabled = !loading,
+            singleLine = true,
+            label = { Text(label) },
+            placeholder = {
+                if (placeholder.isNotBlank()) {
+                    Text(placeholder)
+                }
+            },
+            leadingIcon = resolvedLeading,
+            trailingIcon = {
+                if (loading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(AppDimens.Space16),
+                        strokeWidth = AppDimens.ProgressHeight,
+                    )
+                } else {
+                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded && canOpen)
+                }
+            },
+            isError = isError,
+            modifier = Modifier
+                .fillMaxWidth()
+                .menuAnchor(
+                    type = ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                    enabled = canOpen,
+                ),
+            shape = RoundedCornerShape(AppDimens.Radius16),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = scheme.onSurface,
+                unfocusedTextColor = scheme.onSurface,
+                focusedBorderColor = scheme.primary,
+                unfocusedBorderColor = scheme.outline,
+                errorBorderColor = scheme.error,
+                cursorColor = scheme.primary,
+                focusedContainerColor = Color.Transparent,
+                unfocusedContainerColor = Color.Transparent,
+                focusedLabelColor = scheme.primary,
+                unfocusedLabelColor = scheme.onSurfaceVariant,
+            ),
+        )
+        ExposedDropdownMenu(
+            expanded = expanded && canOpen,
+            onDismissRequest = { expanded = false },
+            modifier = Modifier.heightIn(max = AppDimens.Space16 * 18),
+        ) {
+            if (options.isEmpty()) {
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = emptyLabel.ifBlank { label },
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = scheme.onSurfaceVariant,
+                        )
+                    },
+                    onClick = { expanded = false },
+                    enabled = false,
+                    contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
+                )
+            } else {
+                options.forEach { option ->
+                    val isSelected = option.id == selectedId
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text = option.label,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = if (isSelected) scheme.primary else scheme.onSurface,
+                            )
+                        },
+                        onClick = {
+                            onSelected(option.id)
+                            expanded = false
+                        },
+                        leadingIcon = {
+                            CreateSelectGlyph(visual = option.visual, selected = isSelected)
+                        },
+                        trailingIcon = if (isSelected) {
+                            {
+                                Icon(
+                                    imageVector = Icons.Outlined.Check,
+                                    contentDescription = null,
+                                    tint = scheme.primary,
+                                )
+                            }
+                        } else {
+                            null
+                        },
+                        contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CreateSelectGlyph(
+    visual: CreateSelectVisual,
+    selected: Boolean = false,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        modifier = Modifier
+            .size(AppDimens.Space32)
+            .clip(RoundedCornerShape(AppDimens.Radius12))
+            .background(
+                if (selected) {
+                    scheme.primary.copy(alpha = 0.16f)
+                } else {
+                    scheme.surfaceVariant.copy(alpha = 0.85f)
+                },
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = createSelectIcon(visual),
+            contentDescription = null,
+            tint = if (selected) scheme.primary else scheme.onSurfaceVariant,
+            modifier = Modifier.size(AppDimens.Space16 + AppDimens.Space4),
+        )
+    }
+}
+
+internal fun createSelectIcon(visual: CreateSelectVisual): ImageVector = when (visual) {
+    CreateSelectVisual.Text -> Icons.AutoMirrored.Outlined.Notes
+    CreateSelectVisual.Image -> Icons.Outlined.Image
+    CreateSelectVisual.Video -> Icons.Outlined.Movie
+    CreateSelectVisual.Audio -> Icons.Outlined.Headphones
+    CreateSelectVisual.Link -> Icons.Outlined.Link
+    CreateSelectVisual.Story -> Icons.Outlined.AutoStories
+    CreateSelectVisual.Live -> Icons.Outlined.LiveTv
+    CreateSelectVisual.Pdf -> Icons.Outlined.PictureAsPdf
+    CreateSelectVisual.Book -> Icons.AutoMirrored.Outlined.MenuBook
+    CreateSelectVisual.Article -> Icons.AutoMirrored.Outlined.Article
+    CreateSelectVisual.File -> Icons.AutoMirrored.Outlined.InsertDriveFile
+    CreateSelectVisual.Currency -> Icons.Outlined.Payments
+    CreateSelectVisual.Quiz -> Icons.Outlined.Quiz
+    CreateSelectVisual.TrueFalse -> Icons.Outlined.CheckCircle
+    CreateSelectVisual.Open -> Icons.AutoMirrored.Outlined.ShortText
+    CreateSelectVisual.Multiple -> Icons.Outlined.Checklist
+    CreateSelectVisual.Notion -> Icons.AutoMirrored.Outlined.Label
+    CreateSelectVisual.Default -> Icons.Outlined.Category
 }
 
 @Composable
