@@ -43,7 +43,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -78,7 +77,7 @@ import emy.partners.lawapp.presentation.components.basics.rememberFilePickerLaun
 import emy.partners.lawapp.presentation.pages.auth.AuthLoadingDialog
 import emy.partners.lawapp.presentation.pages.auth.AuthMessageDialog
 import emy.partners.lawapp.presentation.themes.BlueDark
-import emy.partners.lawapp.presentation.themes.BlueDarkEffect
+import emy.partners.lawapp.presentation.ui.components.AppBackToolbar
 import lawapp.shared.generated.resources.Res
 import lawapp.shared.generated.resources.date
 import org.jetbrains.compose.resources.DrawableResource
@@ -196,52 +195,16 @@ fun EvaluationCreateBuild(
             .padding(16.dp)
     ) {
         Column(modifier) {
-            Text(
-                text = "< Retour",
-                color = Color.White,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(30.dp))
-                    .background(Color.White.copy(alpha = 0.14f))
-                    .clickable(onClick = onBack)
-                    .padding(horizontal = 14.dp, vertical = 9.dp)
+            AppBackToolbar(
+                onBack = onBack,
+                title = "Creer une evaluation",
+                subtitle = "Organise la creation en etapes pour un flux clair, moderne et rapide.",
             )
             Spacer(Modifier.height(14.dp))
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(32.dp))
-                    .background(
-                        Brush.linearGradient(
-                            listOf(
-                                Color(0xFF2563EB).copy(alpha = 0.94f),
-                                BlueDarkEffect.copy(alpha = 0.92f)
-                            )
-                        )
-                    )
-                    .padding(20.dp)
-            ) {
-                Column {
-                    Text(
-                        "Creer une evaluation",
-                        color = Color.White,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 28.sp,
-                        lineHeight = 31.sp
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        "Organise la creation en etapes pour un flux clair, moderne et rapide.",
-                        color = Color.White.copy(alpha = 0.74f),
-                        lineHeight = 20.sp
-                    )
-                    Spacer(Modifier.height(18.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        CreationMetric("Chrono", durationLabel, Modifier.weight(1f))
-                        CreationMetric("Questions", totalQuestions.toString(), Modifier.weight(1f))
-                        CreationMetric("Fichiers", attachedFiles.size.toString(), Modifier.weight(1f))
-                    }
-                }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                CreationMetric("Chrono", durationLabel, Modifier.weight(1f))
+                CreationMetric("Questions", totalQuestions.toString(), Modifier.weight(1f))
+                CreationMetric("Fichiers", attachedFiles.size.toString(), Modifier.weight(1f))
             }
             Spacer(Modifier.height(16.dp))
             Row(Modifier.fillMaxWidth()) {

@@ -11,7 +11,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,8 +30,8 @@ import emy.partners.lawapp.data.remote.evaluation.EvaluationRepository
 import emy.partners.lawapp.data.remote.toUserMessage
 import emy.partners.lawapp.data.remote.evaluation.EvaluationSubmissionDetailDto
 import emy.partners.lawapp.data.remote.evaluation.hasRecordedSubmission
+import emy.partners.lawapp.presentation.ui.components.AppBackToolbar
 import emy.partners.lawapp.presentation.ui.components.AppCard
-import emy.partners.lawapp.presentation.ui.components.BrandHeader
 import emy.partners.lawapp.presentation.ui.components.SkeletonList
 import emy.partners.lawapp.presentation.themes.lawAppColorScheme
 import kotlinx.coroutines.launch
@@ -48,7 +47,6 @@ import emy.partners.lawapp.presentation.ui.formatDateRange
 import emy.partners.lawapp.presentation.ui.formatLocalDateWithYear
 import emy.partners.lawapp.presentation.ui.formatSubmissionScore
 import lawapp.shared.generated.resources.Res
-import lawapp.shared.generated.resources.action_back
 import lawapp.shared.generated.resources.badge_not_graded
 import lawapp.shared.generated.resources.action_correct
 import lawapp.shared.generated.resources.action_see_submission
@@ -168,12 +166,10 @@ fun EvaluationDetailBuild(
                 .appNavigationBars()
                 .padding(bottom = AppDimens.BottomBarHeight + AppDimens.ListBottomExtra)
         ) {
-            TextButton(onClick = onBack) {
-                Text(stringResource(Res.string.action_back), color = scheme.onSurface)
-            }
-            BrandHeader(
+            AppBackToolbar(
+                onBack = onBack,
                 title = evaluation.title,
-                stats = statusLabel,
+                subtitle = statusLabel,
             )
             Spacer(Modifier.height(AppDimens.Space16))
             AppCard {

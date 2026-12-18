@@ -22,9 +22,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import emy.partners.lawapp.data.local.AppLanguage
-import emy.partners.lawapp.presentation.pages.auth.AuthBrandHeader
 import emy.partners.lawapp.presentation.pages.auth.AuthColors
 import emy.partners.lawapp.presentation.pages.auth.AuthFormPanel
+import emy.partners.lawapp.presentation.ui.components.AppBackToolbar
+import emy.partners.lawapp.presentation.ui.components.PageHeader
 import emy.partners.lawapp.presentation.settings.LocalAppUiController
 import emy.partners.lawapp.presentation.settings.t
 
@@ -45,13 +46,13 @@ fun ThemeSettingsPage(
             .padding(horizontal = 14.dp)
             .padding(top = 36.dp, bottom = 24.dp)
     ) {
-        AuthBrandHeader(
+        AppBackToolbar(onBack = onBack)
+        PageHeader(
             title = strings.t("Parametres d'affichage", "Display settings"),
-            subtitle = strings.t(
+            stats = strings.t(
                 "Activez le mode sombre ou restez en mode clair.",
                 "Enable dark mode or stay in light mode."
             ),
-            onBack = onBack,
         )
         Spacer(Modifier.height(18.dp))
         AuthFormPanel {
@@ -96,13 +97,13 @@ fun LanguageSettingsPage(
             .padding(horizontal = 14.dp)
             .padding(top = 36.dp, bottom = 24.dp)
     ) {
-        AuthBrandHeader(
+        AppBackToolbar(onBack = onBack)
+        PageHeader(
             title = strings.t("Langue", "Language"),
-            subtitle = strings.t(
+            stats = strings.t(
                 "Choisissez la langue d'affichage de l'application.",
                 "Choose the display language of the app."
             ),
-            onBack = onBack,
         )
         Spacer(Modifier.height(18.dp))
         AuthFormPanel {
