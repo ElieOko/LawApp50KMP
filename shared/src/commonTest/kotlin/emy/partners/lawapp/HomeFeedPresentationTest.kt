@@ -8,6 +8,7 @@ import emy.partners.lawapp.presentation.components.basics.shouldPlayFeedVideo
 import emy.partners.lawapp.presentation.pages.home.adjacentFeedIndexes
 import emy.partners.lawapp.presentation.pages.home.homeFeedBeyondViewportPageCount
 import emy.partners.lawapp.presentation.pages.home.homePullRefreshColors
+import emy.partners.lawapp.presentation.pages.home.homeAuthorDisplayName
 import emy.partners.lawapp.presentation.pages.home.homeRefreshTargetPage
 import emy.partners.lawapp.presentation.pages.home.isHomeTabReselect
 import kotlin.test.Test
@@ -72,6 +73,34 @@ class HomeFeedPresentationTest {
         assertTrue(light.actionContainer.red + light.actionContainer.green + light.actionContainer.blue > 2.4f)
         assertTrue(dark.icon.red > 0.8f)
         assertTrue(light.icon.red < 0.2f)
+    }
+
+    @Test
+    fun homeFeedShowsCivilNameInsteadOfGeneratedHandle() {
+        assertEquals(
+            "Ada Okito",
+            homeAuthorDisplayName(
+                resolved = "Ada Okito",
+                authorName = "user10005",
+                authorUsername = "@user10005",
+            ),
+        )
+        assertEquals(
+            "Ada Okito",
+            homeAuthorDisplayName(
+                resolved = null,
+                authorName = "Ada Okito",
+                authorUsername = "@ada.okito",
+            ),
+        )
+        assertEquals(
+            "ada.okito",
+            homeAuthorDisplayName(
+                resolved = null,
+                authorName = "user10005",
+                authorUsername = "@ada.okito",
+            ),
+        )
     }
 
     @Test

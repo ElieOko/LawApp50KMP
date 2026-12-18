@@ -25,8 +25,8 @@ object AppDimens {
     val DashOff = 6.dp
     val DropzoneHeight = 160.dp
     val MediaPreviewHeight = 220.dp
-    val LibraryCardCoverHeight = 128.dp
-    val ExploreCardMaxWidth = 152.dp
+    val LibraryCardCoverHeight = 168.dp
+    val ExploreCardMaxWidth = 180.dp
     val ExploreFeaturedCardWidth = 148.dp
     val TopBarHomeHeight = AppChrome.HomeBarHeightDp.dp
     val TopBarCompactHeight = AppChrome.CompactBarHeightDp.dp

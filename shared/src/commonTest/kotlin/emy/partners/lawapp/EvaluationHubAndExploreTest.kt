@@ -22,6 +22,7 @@ import emy.partners.lawapp.domain.models.defaultExploreTopics
 import emy.partners.lawapp.domain.models.filterExploreBlogs
 import emy.partners.lawapp.domain.models.isPlaceholderExploreStory
 import emy.partners.lawapp.presentation.pages.explore.ExploreCardLayout
+import emy.partners.lawapp.presentation.pages.explore.LibraryTypeKind
 import emy.partners.lawapp.presentation.ui.AppChrome
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlin.test.Test
@@ -181,13 +182,22 @@ class EvaluationHubAndExploreTest {
     }
 
     @Test
-    fun exploreCardsStayCompactInsteadOfStretching() {
+    fun exploreCardsFillTheRowWithoutStretchingPastTwoColumnsOnPhone() {
         assertEquals(2, ExploreCardLayout.columns(360))
-        assertTrue(ExploreCardLayout.cardWidthDp(360) <= ExploreCardLayout.MaxWidthDp)
-        assertTrue(ExploreCardLayout.cardWidthDp(360) < 180)
-        assertTrue(ExploreCardLayout.columns(720) >= 3)
-        assertEquals(ExploreCardLayout.MaxWidthDp, ExploreCardLayout.cardWidthDp(900))
+        assertEquals(176, ExploreCardLayout.cardWidthDp(360))
+        assertTrue(ExploreCardLayout.columns(720) >= 4)
         assertTrue(ExploreCardLayout.FeaturedWidthDp < 192)
+    }
+
+    @Test
+    fun libraryTypeKindMapsPdfAudioArticlesAndTexts() {
+        assertEquals(LibraryTypeKind.All, ExploreCardLayout.typeKind(null))
+        assertEquals(LibraryTypeKind.All, ExploreCardLayout.typeKind("Tous"))
+        assertEquals(LibraryTypeKind.Pdf, ExploreCardLayout.typeKind("PDF"))
+        assertEquals(LibraryTypeKind.Audio, ExploreCardLayout.typeKind("Audio"))
+        assertEquals(LibraryTypeKind.Article, ExploreCardLayout.typeKind("Textes"))
+        assertEquals(LibraryTypeKind.Article, ExploreCardLayout.typeKind("Articles"))
+        assertEquals(LibraryTypeKind.Book, ExploreCardLayout.typeKind("Droit international public"))
     }
 
     @Test
