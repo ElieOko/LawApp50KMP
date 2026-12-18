@@ -36,6 +36,15 @@ data class PickedFile(
     }
 }
 
+internal enum class PickedFilePreviewKind { Image, Video, Pdf, Other }
+
+internal fun pickedFilePreviewKind(file: PickedFile): PickedFilePreviewKind = when {
+    file.isVideoLike() -> PickedFilePreviewKind.Video
+    file.isImageLike() -> PickedFilePreviewKind.Image
+    file.isPdfLike() -> PickedFilePreviewKind.Pdf
+    else -> PickedFilePreviewKind.Other
+}
+
 val DefaultFilePickerMimeTypes = listOf(
     "image/*",
     "video/*",

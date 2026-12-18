@@ -5,8 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,18 +22,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilterChip
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -82,18 +73,24 @@ import emy.partners.lawapp.domain.models.ContentAttachment
 import emy.partners.lawapp.domain.models.ContentDestination
 import emy.partners.lawapp.domain.models.UserGeneratedContentDraft
 import emy.partners.lawapp.presentation.components.basics.PickedFile
+import emy.partners.lawapp.presentation.components.basics.PickedFilePreviewKind
+import emy.partners.lawapp.presentation.components.basics.pickedFilePreviewKind
+import emy.partners.lawapp.presentation.components.basics.PlatformPdfViewer
 import emy.partners.lawapp.presentation.components.basics.rememberFilePickerLauncher
 import emy.partners.lawapp.presentation.pages.auth.AuthChoiceChips
 import emy.partners.lawapp.presentation.pages.auth.AuthMessageDialog
 import emy.partners.lawapp.presentation.pages.auth.AuthTextField
 import emy.partners.lawapp.presentation.settings.LocalAppUiController
 import emy.partners.lawapp.presentation.ui.AppDimens
+import emy.partners.lawapp.presentation.ui.CreateSelectVisual
 import emy.partners.lawapp.presentation.ui.LawAppPreview
+import emy.partners.lawapp.presentation.ui.documentTypeVisual
+import emy.partners.lawapp.presentation.ui.typeContenuVisual
 import emy.partners.lawapp.presentation.ui.components.AppCard
+import emy.partners.lawapp.presentation.ui.components.AppSelectField
+import emy.partners.lawapp.presentation.ui.components.AppSelectOption
 import emy.partners.lawapp.presentation.ui.components.FieldError
 import emy.partners.lawapp.presentation.ui.components.PrimaryButton
-import emy.partners.lawapp.presentation.ui.components.appFilterChipBorder
-import emy.partners.lawapp.presentation.ui.components.appFilterChipColors
 import emy.partners.lawapp.presentation.ui.components.appHorizontalSafeDrawing
 import kotlinx.coroutines.launch
 import lawapp.shared.generated.resources.Res
@@ -163,7 +160,7 @@ private data class PublishPopup(
     val success: Boolean = false,
 )
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ContentCreatePage(
     modifier: Modifier = Modifier,
@@ -642,7 +639,6 @@ fun ContentCreatePage(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TypeContenuDropdown(
     types: List<TypeContenuDto>,
@@ -651,121 +647,30 @@ private fun TypeContenuDropdown(
     isError: Boolean,
     loading: Boolean,
 ) {
-    var expanded by remember { mutableStateOf(false) }
-    val selected = types.firstOrNull { it.id == selectedId }
-    val canOpen = !loading && types.isNotEmpty()
     val english = LocalAppUiController.current.settings.language == AppLanguage.English
-    val displayValue = when {
-        loading -> stringResource(Res.string.publish_type_contenu_loading)
-        selected != null -> selected.displayLabel(english)
-        else -> ""
-    }
-    val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedTextColor = MaterialTheme.colorScheme.onSurface,
-        unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
-        focusedBorderColor = MaterialTheme.colorScheme.primary,
-        unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-        errorBorderColor = MaterialTheme.colorScheme.error,
-        cursorColor = MaterialTheme.colorScheme.primary,
-        focusedContainerColor = MaterialTheme.colorScheme.surface,
-        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-        focusedLabelColor = MaterialTheme.colorScheme.primary,
-        unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    ExposedDropdownMenuBox(
-        expanded = expanded && canOpen,
-        onExpandedChange = { next ->
-            if (canOpen) expanded = next
+    AppSelectField(
+        label = stringResource(Res.string.publish_field_type_contenu),
+        options = types.mapNotNull { type ->
+            val id = type.id ?: return@mapNotNull null
+            AppSelectOption(
+                id = id,
+                label = type.displayLabel(english),
+                visual = typeContenuVisual(type.name),
+            )
         },
-    ) {
-        OutlinedTextField(
-            value = displayValue,
-            onValueChange = {},
-            readOnly = true,
-            enabled = !loading,
-            singleLine = true,
-            label = { Text(stringResource(Res.string.publish_field_type_contenu)) },
-            placeholder = { Text(stringResource(Res.string.publish_type_contenu_placeholder)) },
-            trailingIcon = {
-                if (loading) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(AppDimens.Space16),
-                        strokeWidth = AppDimens.ProgressHeight,
-                    )
-                } else {
-                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded && canOpen)
-                }
-            },
-            isError = isError,
-            modifier = Modifier
-                .fillMaxWidth()
-                .menuAnchor(
-                    type = ExposedDropdownMenuAnchorType.PrimaryNotEditable,
-                    enabled = canOpen,
-                ),
-            shape = RoundedCornerShape(AppDimens.Radius16),
-            colors = fieldColors,
-        )
-        ExposedDropdownMenu(
-            expanded = expanded && canOpen,
-            onDismissRequest = { expanded = false },
-            modifier = Modifier.heightIn(max = AppDimens.Space16 * 18),
-        ) {
-            if (types.isEmpty()) {
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            text = stringResource(Res.string.publish_type_contenu_empty),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    },
-                    onClick = { expanded = false },
-                    enabled = false,
-                    contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
-                )
-            } else {
-                types.forEach { type ->
-                    val id = type.id ?: return@forEach
-                    val isSelected = id == selectedId
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                text = type.displayLabel(english),
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = if (isSelected) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface
-                                },
-                            )
-                        },
-                        onClick = {
-                            onSelected(id)
-                            expanded = false
-                        },
-                        leadingIcon = if (isSelected) {
-                            {
-                                Icon(
-                                    imageVector = Icons.Outlined.Check,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                )
-                            }
-                        } else {
-                            null
-                        },
-                        contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
-                    )
-                }
-            }
-        }
-    }
+        selectedId = selectedId,
+        onSelected = onSelected,
+        placeholder = if (loading) {
+            stringResource(Res.string.publish_type_contenu_loading)
+        } else {
+            stringResource(Res.string.publish_type_contenu_placeholder)
+        },
+        emptyLabel = stringResource(Res.string.publish_type_contenu_empty),
+        isError = isError,
+        loading = loading,
+    )
 }
 
-@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 private fun ExploreDocumentFields(
     types: List<TypeDocumentDto>,
@@ -789,36 +694,22 @@ private fun ExploreDocumentFields(
     showDeviseError: Boolean,
     deviseError: String,
 ) {
-    Text(
-        text = stringResource(Res.string.publish_field_type_document),
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    AppSelectField(
+        label = stringResource(Res.string.publish_field_type_document),
+        options = types.mapNotNull { type ->
+            val id = type.id ?: return@mapNotNull null
+            AppSelectOption(
+                id = id,
+                label = type.titre.orEmpty(),
+                visual = documentTypeVisual(type.titre),
+            )
+        },
+        selectedId = selectedTypeId,
+        onSelected = onTypeSelected,
+        placeholder = stringResource(Res.string.publish_type_contenu_placeholder),
+        emptyLabel = typeError,
+        isError = showTypeError,
     )
-    Spacer(Modifier.height(AppDimens.Space8))
-    if (types.isEmpty()) {
-        Text(
-            text = typeError,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    } else {
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(AppDimens.Space8),
-            verticalArrangement = Arrangement.spacedBy(AppDimens.Space8),
-        ) {
-            types.forEach { type ->
-                val id = type.id ?: return@forEach
-                val selected = id == selectedTypeId
-                FilterChip(
-                    selected = selected,
-                    onClick = { onTypeSelected(id) },
-                    label = { Text(type.titre.orEmpty()) },
-                    border = appFilterChipBorder(selected),
-                    colors = appFilterChipColors(),
-                )
-            }
-        }
-    }
     if (showTypeError) FieldError(typeError)
     Spacer(Modifier.height(AppDimens.Space8))
     Text(
@@ -851,29 +742,21 @@ private fun ExploreDocumentFields(
         )
         if (showPriceError) FieldError(priceError)
         Spacer(Modifier.height(AppDimens.Space8))
-        Text(
-            text = stringResource(Res.string.publish_field_devise),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(AppDimens.Space8))
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(AppDimens.Space8),
-            verticalArrangement = Arrangement.spacedBy(AppDimens.Space8),
-        ) {
-            devises.forEach { devise ->
-                val id = devise.id ?: return@forEach
-                val label = listOfNotNull(devise.code, devise.name?.takeIf { it != devise.code })
-                    .joinToString(" · ")
-                FilterChip(
-                    selected = id == selectedDeviseId,
-                    onClick = { onDeviseSelected(id) },
-                    label = { Text(label) },
-                    border = appFilterChipBorder(id == selectedDeviseId),
-                    colors = appFilterChipColors(),
+        AppSelectField(
+            label = stringResource(Res.string.publish_field_devise),
+            options = devises.mapNotNull { devise ->
+                val id = devise.id ?: return@mapNotNull null
+                AppSelectOption(
+                    id = id,
+                    label = listOfNotNull(devise.code, devise.name?.takeIf { it != devise.code })
+                        .joinToString(" · "),
+                    visual = CreateSelectVisual.Currency,
                 )
-            }
-        }
+            },
+            selectedId = selectedDeviseId,
+            onSelected = onDeviseSelected,
+            isError = showDeviseError,
+        )
         if (showDeviseError) FieldError(deviseError)
     }
 }
@@ -893,29 +776,29 @@ private fun MediaDropzone(
     }
     val shape = RoundedCornerShape(AppDimens.Radius16)
     Column {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 96.dp)
-                .clip(shape)
-                .clickable(role = Role.Button, onClick = onPick)
-                .drawBehind {
-                    val stroke = Stroke(
-                        width = AppDimens.StrokeWidth.toPx() * 2,
-                        pathEffect = PathEffect.dashPathEffect(
-                            floatArrayOf(AppDimens.DashOn.toPx(), AppDimens.DashOff.toPx()),
-                        ),
-                    )
-                    drawRoundRect(
-                        color = borderColor,
-                        style = stroke,
-                        cornerRadius = CornerRadius(AppDimens.Radius16.toPx()),
-                    )
-                }
-                .padding(AppDimens.Space8),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (file == null) {
+        if (file == null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = AppDimens.DropzoneHeight)
+                    .clip(shape)
+                    .clickable(role = Role.Button, onClick = onPick)
+                    .drawBehind {
+                        val stroke = Stroke(
+                            width = AppDimens.StrokeWidth.toPx() * 2,
+                            pathEffect = PathEffect.dashPathEffect(
+                                floatArrayOf(AppDimens.DashOn.toPx(), AppDimens.DashOff.toPx()),
+                            ),
+                        )
+                        drawRoundRect(
+                            color = borderColor,
+                            style = stroke,
+                            cornerRadius = CornerRadius(AppDimens.Radius16.toPx()),
+                        )
+                    }
+                    .padding(AppDimens.Space8),
+                contentAlignment = Alignment.Center,
+            ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(
                         painter = painterResource(Res.drawable.ic_add_media),
@@ -930,35 +813,44 @@ private fun MediaDropzone(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-            } else {
-                Column(Modifier.fillMaxWidth()) {
+            }
+        } else {
+            Column(Modifier.fillMaxWidth()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(shape)
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                        .clickable(role = Role.Button, onClick = onPick),
+                    contentAlignment = Alignment.Center,
+                ) {
                     MediaPreview(file = file)
-                    Spacer(Modifier.height(AppDimens.Space8))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = file.name,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f),
+                }
+                Spacer(Modifier.height(AppDimens.Space8))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = file.name,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f),
+                    )
+                    IconButton(onClick = onPick, modifier = Modifier.size(AppDimens.MinTouch)) {
+                        Icon(
+                            painter = painterResource(Res.drawable.ic_change_media),
+                            contentDescription = stringResource(Res.string.action_change_media),
+                            tint = MaterialTheme.colorScheme.primary,
                         )
-                        IconButton(onClick = onPick, modifier = Modifier.size(AppDimens.MinTouch)) {
-                            Icon(
-                                painter = painterResource(Res.drawable.ic_change_media),
-                                contentDescription = stringResource(Res.string.action_change_media),
-                                tint = MaterialTheme.colorScheme.primary,
-                            )
-                        }
-                        IconButton(onClick = onRemove, modifier = Modifier.size(AppDimens.MinTouch)) {
-                            Icon(
-                                painter = painterResource(Res.drawable.close),
-                                contentDescription = stringResource(Res.string.action_remove_media),
-                                tint = MaterialTheme.colorScheme.error,
-                            )
-                        }
+                    }
+                    IconButton(onClick = onRemove, modifier = Modifier.size(AppDimens.MinTouch)) {
+                        Icon(
+                            painter = painterResource(Res.drawable.close),
+                            contentDescription = stringResource(Res.string.action_remove_media),
+                            tint = MaterialTheme.colorScheme.error,
+                        )
                     }
                 }
             }
@@ -997,20 +889,21 @@ private fun PublishMultilineField(
 
 @Composable
 private fun MediaPreview(file: PickedFile) {
-    when {
-        file.isVideoLike() -> {
+    val preview = Modifier
+        .fillMaxWidth()
+        .height(AppDimens.MediaPreviewHeight)
+        .clip(RoundedCornerShape(AppDimens.Radius16))
+    when (pickedFilePreviewKind(file)) {
+        PickedFilePreviewKind.Video -> {
             PlatformVideoPlayer(
                 url = file.uri,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(AppDimens.MediaPreviewHeight)
-                    .clip(RoundedCornerShape(AppDimens.Radius16)),
+                modifier = preview,
                 isPlaying = true,
                 isLooping = true,
                 showControls = true,
             )
         }
-        file.isImageLike() -> {
+        PickedFilePreviewKind.Image -> {
             AsyncImage(
                 model = ImageRequest.Builder(LocalPlatformContext.current)
                     .data(file.uri)
@@ -1018,18 +911,23 @@ private fun MediaPreview(file: PickedFile) {
                     .build(),
                 contentDescription = file.name,
                 contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = AppDimens.MediaPreviewHeight + AppDimens.Space32)
-                    .clip(RoundedCornerShape(AppDimens.Radius16)),
+                modifier = preview.background(MaterialTheme.colorScheme.surface),
             )
         }
-        else -> {
-            Text(
-                text = file.name,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+        PickedFilePreviewKind.Pdf -> {
+            PlatformPdfViewer(
+                uri = file.uri,
+                modifier = preview.background(MaterialTheme.colorScheme.surface),
             )
+        }
+        PickedFilePreviewKind.Other -> {
+            Box(preview.background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+                Text(
+                    text = file.name,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
