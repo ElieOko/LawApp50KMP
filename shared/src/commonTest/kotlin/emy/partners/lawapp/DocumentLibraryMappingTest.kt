@@ -8,6 +8,7 @@ import emy.partners.lawapp.data.remote.document.DocumentEntityDto
 import emy.partners.lawapp.data.remote.document.PublishDocumentPayload
 import emy.partners.lawapp.data.remote.document.TypeDocumentDto
 import emy.partners.lawapp.data.remote.document.decodeDocumentDataUrl
+import emy.partners.lawapp.data.remote.document.documentCacheFileName
 import emy.partners.lawapp.data.remote.document.extractPublicFileUrl
 import emy.partners.lawapp.data.remote.document.looksLikePdf
 import emy.partners.lawapp.data.remote.document.pdfFileNameFrom
@@ -89,6 +90,23 @@ class DocumentLibraryMappingTest {
         assertTrue(document.fileUrl.orEmpty().endsWith("/files/code-civil.pdf"))
         assertTrue(document.backgroundUrl.orEmpty().endsWith("/files/cover.png"))
         assertEquals(DOCUMENT_RESOURCE_KIND_EXPLORE, document.resourceKind)
+        assertEquals("", document.publisherName)
+    }
+
+    @Test
+    fun mapsPublisherFullNameFromNestedUser() {
+        val body = """
+            {"id":12,"title":"Code civil","active":true,"userId":8,
+             "user":{"userId":8,"firstName":"Ada","lastName":"Okito","username":"ada.okito"}}
+        """.trimIndent()
+        val dto = json.decodeFromString(
+            emy.partners.lawapp.data.remote.document.DocumentEntityDto.serializer(),
+            body,
+        )
+        val mapped = dto.toLibraryDocument()
+        assertNotNull(mapped)
+        assertEquals("Ada Okito", mapped.publisherName)
+        assertEquals(8L, mapped.userId)
     }
 
     @Test
@@ -210,5 +228,12 @@ class DocumentLibraryMappingTest {
         val encoded = "data:application/pdf;base64,${Base64.encode(pdf)}"
         assertTrue(decodeDocumentDataUrl(encoded).contentEquals(pdf))
         assertNull(decodeDocumentDataUrl("https://cdn.lawapp50.com/public/code.pdf"))
+    }
+
+    @Test
+    fun documentCacheFileNameStaysStableForPrefetch() {
+        val url = "https://cdn.lawapp50.com/public/code-civil.pdf"
+        assertEquals("explore-${url.hashCode()}.pdf", documentCacheFileName(url))
+        assertTrue(documentCacheFileName("data:application/pdf;base64,AAA").startsWith("explore-data."))
     }
 }

@@ -4,6 +4,7 @@ import emy.partners.lawapp.data.remote.ApiConfig
 import emy.partners.lawapp.data.remote.AppJson
 import emy.partners.lawapp.data.remote.auth.AuthRepository
 import emy.partners.lawapp.data.session.UserDataScope
+import emy.partners.lawapp.domain.models.publisherFullName
 import emy.partners.lawapp.data.remote.createFileHttpClient
 import emy.partners.lawapp.data.remote.createHttpClient
 import emy.partners.lawapp.data.remote.extractArray
@@ -263,6 +264,7 @@ object DocumentRepository {
     private val documentsState = MutableStateFlow<List<LibraryDocument>>(emptyList())
     private val typesState = MutableStateFlow<List<TypeDocumentDto>>(emptyList())
     private val devisesState = MutableStateFlow<List<DeviseDto>>(emptyList())
+    private val publisherNames = MutableStateFlow<Map<Long, String>>(emptyMap())
 
     fun cachedDocuments(): List<LibraryDocument> = documentsState.value
     fun cachedTypes(): List<TypeDocumentDto> = typesState.value
@@ -270,11 +272,22 @@ object DocumentRepository {
     fun observeDocuments(): StateFlow<List<LibraryDocument>> = documentsState
     fun observeTypes(): StateFlow<List<TypeDocumentDto>> = typesState
     fun observeDevises(): StateFlow<List<DeviseDto>> = devisesState
+    fun observePublisherNames(): StateFlow<Map<Long, String>> = publisherNames
 
     fun documentById(id: Long): LibraryDocument? = documentsState.value.firstOrNull { it.id == id }
 
+    fun cachedLocalPdf(url: String): String? {
+        val value = url.trim()
+        if (value.isEmpty()) return null
+        if (value.startsWith("content:") || value.startsWith("file:") || value.startsWith("/")) {
+            return value
+        }
+        return cachedCacheFile(documentCacheFileName(value))
+    }
+
     fun clearSessionData() {
         documentsState.value = emptyList()
+        publisherNames.value = emptyMap()
     }
 
     suspend fun loadTypes(forceRefresh: Boolean = false): Result<List<TypeDocumentDto>> {
@@ -415,6 +428,15 @@ object DocumentRepository {
                 isPdf = true,
                 isImage = false,
                 view = view,
+                publisherName = AuthRepository.currentSession?.profile?.let { profile ->
+                    publisherFullName(
+                        firstName = profile.firstName,
+                        lastName = profile.lastName,
+                        fullName = profile.fullName,
+                        username = profile.username,
+                        userId = profile.userId,
+                    )
+                }.orEmpty(),
             )
         }.onSuccess { created ->
             val current = documentsState.value
@@ -422,11 +444,37 @@ object DocumentRepository {
         }
     }
 
+    suspend fun resolvePublisherName(userId: Long): String? {
+        if (userId <= 0L) return null
+        publisherNames.value[userId]?.let { return it }
+        val self = AuthRepository.currentSession?.profile?.takeIf { it.userId == userId }
+        val profile = self ?: AuthRepository.fetchProfileById(userId)
+        val name = publisherFullName(
+            firstName = profile?.firstName,
+            lastName = profile?.lastName,
+            fullName = profile?.fullName,
+            username = profile?.username,
+            userId = profile?.userId ?: userId,
+        ).takeUnless { it.isBlank() || it.startsWith("user") }
+        if (!name.isNullOrBlank()) {
+            publisherNames.value = publisherNames.value + (userId to name)
+            documentsState.value = documentsState.value.map { document ->
+                if (document.userId == userId && document.publisherName.isBlank()) {
+                    document.copy(publisherName = name)
+                } else {
+                    document
+                }
+            }
+        }
+        return name
+    }
+
     suspend fun prepareLocalPdf(url: String): Result<String> = runCatchingExceptCancellation {
         val value = url.trim()
         if (value.startsWith("content:") || value.startsWith("file:") || value.startsWith("/")) {
             return@runCatchingExceptCancellation value
         }
+        cachedCacheFile(documentCacheFileName(value))?.let { return@runCatchingExceptCancellation it }
         decodeDocumentDataUrl(value)?.takeIf { it.isNotEmpty() }?.let { bytes ->
             val suffix = if (bytes.looksLikePdf()) "pdf" else "bin"
             return@runCatchingExceptCancellation writeCacheFile(bytes, "explore-data.${value.hashCode()}.$suffix")

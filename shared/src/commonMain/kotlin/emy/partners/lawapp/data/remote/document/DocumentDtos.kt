@@ -5,6 +5,7 @@ import emy.partners.lawapp.data.remote.AppJson
 import emy.partners.lawapp.data.remote.contenu.isUsableMediaUrl
 import emy.partners.lawapp.data.remote.contenu.resolveMediaUrl
 import emy.partners.lawapp.data.remote.sanitizeServerTextOrEmpty
+import emy.partners.lawapp.domain.models.publisherFullName
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
@@ -54,6 +55,21 @@ data class DocumentEntityDto(
     val premium: Boolean? = null,
     @JsonNames("is_view")
     val view: Boolean? = null,
+    @JsonNames("author", "publisher")
+    val user: DocumentAuthorDto? = null,
+    val firstName: String? = null,
+    val lastName: String? = null,
+    val fullName: String? = null,
+    val username: String? = null,
+)
+
+@Serializable
+data class DocumentAuthorDto(
+    val userId: Long? = null,
+    val username: String? = null,
+    val firstName: String? = null,
+    val lastName: String? = null,
+    val fullName: String? = null,
 )
 
 data class LibraryDocument(
@@ -74,6 +90,7 @@ data class LibraryDocument(
     val isPdf: Boolean,
     val isImage: Boolean,
     val view: Boolean = true,
+    val publisherName: String = "",
 )
 
 data class PublishDocumentPayload(
@@ -138,7 +155,31 @@ fun DocumentEntityDto.toLibraryDocument(
         isPdf = fileUrl.isPdfUrl() || titleValue.isPdfName() || fileRaw.isPdfUrl(),
         isImage = fileUrl.isImageUrl() || fileRaw.isImageUrl(),
         view = view != false,
+        publisherName = publisherFullName(
+            firstName = user?.firstName ?: firstName,
+            lastName = user?.lastName ?: lastName,
+            fullName = user?.fullName ?: fullName,
+            username = user?.username ?: username,
+            userId = user?.userId ?: userId,
+        ).takeUnless { it.startsWith("user") }.orEmpty(),
     )
+}
+
+internal fun documentCacheFileName(url: String): String {
+    val value = url.trim()
+    val suffix = if (
+        value.startsWith("data:application/pdf", ignoreCase = true) ||
+        value.lowercase().contains(".pdf")
+    ) {
+        "pdf"
+    } else {
+        "bin"
+    }
+    return if (value.startsWith("data:", ignoreCase = true)) {
+        "explore-data.${value.hashCode()}.$suffix"
+    } else {
+        "explore-${value.hashCode()}.$suffix"
+    }
 }
 
 fun DocumentEntityDto.resolvedFileReference(): String? {

@@ -571,6 +571,11 @@ object AuthRepository {
     fun liveAccessToken(): String? =
         accessTokenForScope(currentSession, UserDataScope.currentUserId())
 
+    suspend fun fetchProfileById(userId: Long): AuthUserProfile? {
+        val token = liveAccessToken() ?: return null
+        return api.fetchUserProfile(userId, token).getOrNull()
+    }
+
     private var memoryPartnerRequest: PartnerRequestDto? = null
     private var partnerRequestLoaded: Boolean = false
 

@@ -343,6 +343,8 @@
     <string name="pdf_zoom_out">Zoom −</string>
     <string name="pdf_zoom_reset">Reset</string>
     <string name="pdf_zoom_in">Zoom +</string>
+    <string name="pdf_page_previous">Previous page</string>
+    <string name="pdf_page_next">Next page</string>
     <string name="publish_interactive">Interactive publication</string>
     <string name="publish_interactive_hint">When checked, readers can like, comment, favorite and share. Otherwise those actions stay hidden.</string>
     <string name="publish_show_price">Show the price</string>

@@ -10,23 +10,33 @@ import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ChevronLeft
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.FitScreen
+import androidx.compose.material.icons.outlined.ZoomIn
+import androidx.compose.material.icons.outlined.ZoomOut
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,9 +50,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.io.File
+import kotlinx.coroutines.launch
 import lawapp.shared.generated.resources.Res
 import lawapp.shared.generated.resources.pdf_loading
 import lawapp.shared.generated.resources.pdf_page_missing
+import lawapp.shared.generated.resources.pdf_page_next
+import lawapp.shared.generated.resources.pdf_page_previous
 import lawapp.shared.generated.resources.pdf_zoom_in
 import lawapp.shared.generated.resources.pdf_zoom_out
 import lawapp.shared.generated.resources.pdf_zoom_reset
@@ -54,12 +67,16 @@ actual fun PlatformPdfViewer(
     modifier: Modifier
 ) {
     val context = LocalContext.current
-    var holder by remember(uri) { mutableStateOf<PdfHolder?>(null) }
-    var errorMessage by remember(uri) { mutableStateOf<String?>(null) }
+    val holder = remember(uri) { openPdfHolder(context, uri) }
+    DisposableEffect(holder) {
+        onDispose {
+            holder?.renderer?.close()
+            holder?.descriptor?.close()
+        }
+    }
     var scale by remember(uri) { mutableFloatStateOf(1f) }
     var offsetX by remember(uri) { mutableFloatStateOf(0f) }
     var offsetY by remember(uri) { mutableFloatStateOf(0f) }
-    val listState = rememberLazyListState()
     val transformableState = rememberTransformableState { zoomChange, offsetChange, _ ->
         val newScale = (scale * zoomChange).coerceIn(1f, 5f)
         if (newScale <= 1f) {
@@ -72,39 +89,8 @@ actual fun PlatformPdfViewer(
         scale = newScale
     }
 
-    DisposableEffect(uri) {
-        try {
-            val descriptor = openPdfDescriptor(context, uri)
-            if (descriptor == null) {
-                errorMessage = "Impossible d'ouvrir le PDF."
-            } else {
-                val renderer = PdfRenderer(descriptor)
-                holder = PdfHolder(renderer = renderer, descriptor = descriptor)
-                errorMessage = null
-            }
-        } catch (_: Throwable) {
-            errorMessage = "Lecture PDF indisponible pour ce fichier."
-        }
-
-        onDispose {
-            holder?.renderer?.close()
-            holder?.descriptor?.close()
-            holder = null
-        }
-    }
-
-    val pdf = holder
     when {
-        errorMessage != null -> {
-            Text(
-                text = errorMessage ?: "",
-                color = Color(0xFFB91C1C),
-                fontSize = 12.sp,
-                modifier = modifier.padding(AppPdfPadding),
-            )
-        }
-
-        pdf == null -> {
+        holder == null -> {
             Text(
                 text = stringResource(Res.string.pdf_loading),
                 color = Color(0xFF334155),
@@ -113,17 +99,33 @@ actual fun PlatformPdfViewer(
             )
         }
 
-        else -> {
-            val pageCount = pdf.renderer.pageCount.coerceAtLeast(1)
+        holder.error != null -> {
+            Text(
+                text = holder.error,
+                color = Color(0xFFB91C1C),
+                fontSize = 12.sp,
+                modifier = modifier.padding(AppPdfPadding),
+            )
+        }
+
+        holder.renderer != null && holder.descriptor != null -> {
+            val renderer = holder.renderer
+            val pageCount = renderer.pageCount.coerceAtLeast(1)
+            val pagerState = rememberPagerState(pageCount = { pageCount })
+            val scope = rememberCoroutineScope()
             val maxWidth = context.resources.displayMetrics.widthPixels.coerceAtLeast(1)
-            val visiblePage = (listState.firstVisibleItemIndex + 1).coerceIn(1, pageCount)
+            LaunchedEffect(pagerState.currentPage) {
+                scale = 1f
+                offsetX = 0f
+                offsetY = 0f
+            }
             Box(
                 modifier = modifier
                     .fillMaxSize()
                     .background(Color(0xFFE2E8F0)),
             ) {
-                LazyColumn(
-                    state = listState,
+                HorizontalPager(
+                    state = pagerState,
                     modifier = Modifier
                         .fillMaxSize()
                         .graphicsLayer(
@@ -133,71 +135,111 @@ actual fun PlatformPdfViewer(
                             translationY = offsetY,
                         )
                         .transformable(state = transformableState),
-                    contentPadding = PaddingValues(
-                        start = AppPdfPadding,
-                        end = AppPdfPadding,
-                        top = 52.dp,
-                        bottom = 28.dp,
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    beyondViewportPageCount = 1,
+                    userScrollEnabled = scale <= 1.01f,
+                ) { page ->
+                    PdfPageImage(
+                        renderer = renderer,
+                        index = page,
+                        maxWidth = maxWidth,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(AppPdfPadding)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Color.White),
+                    )
+                }
+                Surface(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 88.dp, end = 8.dp),
+                    color = Color.Transparent,
+                    shape = RoundedCornerShape(20.dp),
                 ) {
-                    items(pageCount, key = { it }) { index ->
-                        PdfPageImage(
-                            renderer = pdf.renderer,
-                            index = index,
-                            maxWidth = maxWidth,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(Color.White),
+                    Row {
+                        PdfSymbolButton(
+                            onClick = { scale = (scale - 0.25f).coerceAtLeast(1f) },
+                            icon = Icons.Outlined.ZoomOut,
+                            description = stringResource(Res.string.pdf_zoom_out),
+                        )
+                        PdfSymbolButton(
+                            onClick = {
+                                scale = 1f
+                                offsetX = 0f
+                                offsetY = 0f
+                            },
+                            icon = Icons.Outlined.FitScreen,
+                            description = stringResource(Res.string.pdf_zoom_reset),
+                        )
+                        PdfSymbolButton(
+                            onClick = { scale = (scale + 0.25f).coerceAtMost(5f) },
+                            icon = Icons.Outlined.ZoomIn,
+                            description = stringResource(Res.string.pdf_zoom_in),
                         )
                     }
                 }
                 Row(
                     modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Surface(
-                        color = Color.White.copy(alpha = 0.92f),
-                        shape = RoundedCornerShape(20.dp),
-                    ) {
-                        Text(
-                            text = "$visiblePage / $pageCount",
-                            color = Color(0xFF334155),
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                        )
-                    }
-                    Surface(
-                        color = Color.White.copy(alpha = 0.92f),
-                        shape = RoundedCornerShape(20.dp),
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            TextButton(onClick = { scale = (scale - 0.25f).coerceAtLeast(1f) }) {
-                                Text(stringResource(Res.string.pdf_zoom_out), fontSize = 12.sp)
+                    PdfSymbolButton(
+                        onClick = {
+                            scope.launch {
+                                pagerState.animateScrollToPage(
+                                    (pagerState.currentPage - 1).coerceAtLeast(0),
+                                )
                             }
-                            TextButton(
-                                onClick = {
-                                    scale = 1f
-                                    offsetX = 0f
-                                    offsetY = 0f
-                                },
-                            ) {
-                                Text(stringResource(Res.string.pdf_zoom_reset), fontSize = 12.sp)
+                        },
+                        icon = Icons.Outlined.ChevronLeft,
+                        description = stringResource(Res.string.pdf_page_previous),
+                        enabled = pagerState.currentPage > 0,
+                    )
+                    Text(
+                        text = "${pagerState.currentPage + 1} / $pageCount",
+                        color = Color(0xFF0F172A),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp,
+                        modifier = Modifier.padding(horizontal = 8.dp),
+                    )
+                    PdfSymbolButton(
+                        onClick = {
+                            scope.launch {
+                                pagerState.animateScrollToPage(
+                                    (pagerState.currentPage + 1).coerceAtMost(pageCount - 1),
+                                )
                             }
-                            TextButton(onClick = { scale = (scale + 0.25f).coerceAtMost(5f) }) {
-                                Text(stringResource(Res.string.pdf_zoom_in), fontSize = 12.sp)
-                            }
-                        }
-                    }
+                        },
+                        icon = Icons.Outlined.ChevronRight,
+                        description = stringResource(Res.string.pdf_page_next),
+                        enabled = pagerState.currentPage < pageCount - 1,
+                    )
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun PdfSymbolButton(
+    onClick: () -> Unit,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    description: String,
+    enabled: Boolean = true,
+) {
+    IconButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.clip(CircleShape),
+        colors = IconButtonDefaults.iconButtonColors(
+            containerColor = Color.Transparent,
+            contentColor = Color(0xFF0F172A),
+            disabledContentColor = Color(0xFF0F172A).copy(alpha = 0.28f),
+        ),
+    ) {
+        Icon(imageVector = icon, contentDescription = description)
     }
 }
 
@@ -221,7 +263,7 @@ private fun PdfPageImage(
         Image(
             bitmap = page.asImageBitmap(),
             contentDescription = "Page ${index + 1}",
-            contentScale = ContentScale.FillWidth,
+            contentScale = ContentScale.Fit,
             modifier = modifier.fillMaxWidth(),
         )
     } else {
@@ -238,6 +280,25 @@ private fun PdfPageImage(
 
 private val AppPdfPadding = 8.dp
 private val pdfRenderLock = Any()
+
+private data class PdfHolder(
+    val renderer: PdfRenderer? = null,
+    val descriptor: ParcelFileDescriptor? = null,
+    val error: String? = null,
+)
+
+private fun openPdfHolder(
+    context: android.content.Context,
+    uri: String,
+): PdfHolder {
+    return try {
+        val descriptor = openPdfDescriptor(context, uri)
+            ?: return PdfHolder(error = "Impossible d'ouvrir le PDF.")
+        PdfHolder(renderer = PdfRenderer(descriptor), descriptor = descriptor)
+    } catch (_: Throwable) {
+        PdfHolder(error = "Lecture PDF indisponible pour ce fichier.")
+    }
+}
 
 private fun openPdfDescriptor(
     context: android.content.Context,
@@ -258,11 +319,6 @@ private fun openPdfDescriptor(
         else -> context.contentResolver.openFileDescriptor(parsed, "r")
     }
 }
-
-private data class PdfHolder(
-    val renderer: PdfRenderer,
-    val descriptor: ParcelFileDescriptor
-)
 
 private fun renderPdfPage(renderer: PdfRenderer, index: Int, maxWidth: Int): Bitmap? {
     if (index !in 0 until renderer.pageCount) return null

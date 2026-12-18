@@ -209,6 +209,17 @@ fun ExploreBuild(
         libraryLoading = false
     }
 
+    LaunchedEffect(documents.map { it.id }) {
+        documents.take(8).forEach { document ->
+            launch {
+                document.userId?.let { DocumentRepository.resolvePublisherName(it) }
+                if (document.isPdf) {
+                    document.fileUrl?.let { DocumentRepository.prepareLocalPdf(it) }
+                }
+            }
+        }
+    }
+
     val scheme = MaterialTheme.colorScheme
     val libraryState = when {
         libraryLoading && visibleDocuments.isEmpty() -> LibraryBodyState.Loading
@@ -538,6 +549,7 @@ private fun ExploreLibraryGrid(
     documents: List<LibraryDocument>,
     onDocumentClick: (LibraryDocument) -> Unit,
 ) {
+    val scope = rememberCoroutineScope()
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val available = maxWidth.value.toInt()
         val columns = ExploreCardLayout.columns(available)
@@ -554,7 +566,14 @@ private fun ExploreLibraryGrid(
                     rowItems.forEach { document ->
                         LibraryDocumentCard(
                             document = document,
-                            onClick = { onDocumentClick(document) },
+                            onClick = {
+                                scope.launch {
+                                    document.fileUrl?.takeIf { document.isPdf }?.let {
+                                        DocumentRepository.prepareLocalPdf(it)
+                                    }
+                                }
+                                onDocumentClick(document)
+                            },
                             modifier = Modifier.width(cardWidth),
                         )
                     }
@@ -638,6 +657,10 @@ private fun LibraryDocumentCard(
 ) {
     val scheme = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(AppDimens.Radius16)
+    val publisherNames by DocumentRepository.observePublisherNames().collectAsState()
+    val publisher = document.publisherName.ifBlank {
+        document.userId?.let { publisherNames[it] }.orEmpty()
+    }
     Surface(
         modifier = modifier
             .clip(shape)
@@ -711,6 +734,16 @@ private fun LibraryDocumentCard(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (publisher.isNotBlank()) {
+                    Spacer(Modifier.height(AppDimens.Space4))
+                    Text(
+                        text = stringResource(Res.string.explore_by_author, publisher),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = scheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
     }

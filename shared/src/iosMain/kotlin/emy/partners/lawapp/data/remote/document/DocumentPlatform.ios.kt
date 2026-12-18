@@ -5,6 +5,7 @@ import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.usePinned
 import platform.CoreGraphics.CGRectMake
 import platform.Foundation.NSData
+import platform.Foundation.NSFileManager
 import platform.Foundation.NSMutableData
 import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.dataWithBytes
@@ -39,11 +40,20 @@ actual fun convertImageBytesToPdf(imageBytes: ByteArray): ByteArray? {
 actual fun writeCacheFile(bytes: ByteArray, fileName: String): String? {
     if (bytes.isEmpty()) return null
     return runCatching {
-        val safeName = fileName.replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "document.pdf" }
-        val path = NSTemporaryDirectory() + safeName
+        val path = exploreCachePath(fileName) ?: return@runCatching null
         bytes.toNSData().writeToFile(path, atomically = true)
         path
     }.getOrNull()
+}
+
+actual fun cachedCacheFile(fileName: String): String? {
+    val path = exploreCachePath(fileName) ?: return null
+    return path.takeIf { NSFileManager.defaultManager.fileExistsAtPath(it) }
+}
+
+private fun exploreCachePath(fileName: String): String? {
+    val safeName = fileName.replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "document.pdf" }
+    return NSTemporaryDirectory() + safeName
 }
 
 @OptIn(ExperimentalForeignApi::class)
