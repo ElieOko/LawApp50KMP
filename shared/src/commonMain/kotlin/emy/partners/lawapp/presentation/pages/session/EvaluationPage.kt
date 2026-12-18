@@ -23,8 +23,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Key
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Timelapse
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
@@ -53,8 +57,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.ScrollState
 import emy.partners.lawapp.data.Constants
 import emy.partners.lawapp.data.local.AppLanguage
@@ -387,6 +393,7 @@ fun EvaluationBuild(
                                     selectedFilter = EvaluationHubFilter.ForYou
                                     expanded = false
                                 },
+                                icon = Icons.Outlined.Person,
                             )
                             EvaluationFilterChip(
                                 label = stringResource(Res.string.eval_filter_in_progress),
@@ -396,6 +403,7 @@ fun EvaluationBuild(
                                     selectedFilter = EvaluationHubFilter.InProgress
                                     expanded = false
                                 },
+                                icon = Icons.Outlined.Timelapse,
                             )
                             EvaluationFilterChip(
                                 label = stringResource(Res.string.eval_filter_done),
@@ -405,6 +413,7 @@ fun EvaluationBuild(
                                     selectedFilter = EvaluationHubFilter.Completed
                                     expanded = false
                                 },
+                                icon = Icons.Outlined.CheckCircle,
                             )
                             if (hub.availableFilters.contains(EvaluationHubFilter.Created)) {
                                 EvaluationFilterChip(
@@ -415,6 +424,7 @@ fun EvaluationBuild(
                                         selectedFilter = EvaluationHubFilter.Created
                                         expanded = false
                                     },
+                                    icon = Icons.Outlined.EditNote,
                                 )
                             }
                         }
@@ -596,6 +606,7 @@ private fun EvaluationFilterChip(
     count: Int,
     selected: Boolean,
     onClick: () -> Unit,
+    icon: ImageVector,
 ) {
     val scheme = MaterialTheme.colorScheme
     val text = if (count > 0) {
@@ -606,6 +617,13 @@ private fun EvaluationFilterChip(
     FilterChip(
         selected = selected,
         onClick = onClick,
+        leadingIcon = {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+            )
+        },
         label = {
             Text(text = text, style = MaterialTheme.typography.labelLarge)
         },

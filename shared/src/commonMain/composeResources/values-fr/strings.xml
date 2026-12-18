@@ -345,6 +345,7 @@
     <string name="pdf_zoom_in">Zoom +</string>
     <string name="pdf_page_previous">Page précédente</string>
     <string name="pdf_page_next">Page suivante</string>
+    <string name="pdf_go_to_page">Aller à la page</string>
     <string name="publish_interactive">Publication interactive</string>
     <string name="publish_interactive_hint">Si cette case est cochée, les lecteurs peuvent liker, commenter, mettre en favori et partager. Sinon, ces actions restent masquées.</string>
     <string name="publish_show_price">Afficher le prix</string>

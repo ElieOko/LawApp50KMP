@@ -10,18 +10,22 @@ import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ChevronLeft
-import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.FitScreen
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.ZoomIn
 import androidx.compose.material.icons.outlined.ZoomOut
 import androidx.compose.material3.Icon
@@ -31,7 +35,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -42,20 +45,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.io.File
 import kotlinx.coroutines.launch
 import lawapp.shared.generated.resources.Res
+import lawapp.shared.generated.resources.pdf_go_to_page
 import lawapp.shared.generated.resources.pdf_loading
 import lawapp.shared.generated.resources.pdf_page_missing
-import lawapp.shared.generated.resources.pdf_page_next
-import lawapp.shared.generated.resources.pdf_page_previous
 import lawapp.shared.generated.resources.pdf_zoom_in
 import lawapp.shared.generated.resources.pdf_zoom_out
 import lawapp.shared.generated.resources.pdf_zoom_reset
@@ -111,21 +117,22 @@ actual fun PlatformPdfViewer(
         holder.renderer != null && holder.descriptor != null -> {
             val renderer = holder.renderer
             val pageCount = renderer.pageCount.coerceAtLeast(1)
-            val pagerState = rememberPagerState(pageCount = { pageCount })
+            val listState = rememberLazyListState()
             val scope = rememberCoroutineScope()
             val maxWidth = context.resources.displayMetrics.widthPixels.coerceAtLeast(1)
-            LaunchedEffect(pagerState.currentPage) {
-                scale = 1f
-                offsetX = 0f
-                offsetY = 0f
+            var pageQuery by remember(uri) { mutableStateOf("") }
+            val visiblePage = (listState.firstVisibleItemIndex + 1).coerceIn(1, pageCount)
+            fun jumpToPage() {
+                val index = resolvePdfPageIndex(pageQuery, pageCount) ?: return
+                scope.launch { listState.animateScrollToItem(index) }
             }
             Box(
                 modifier = modifier
                     .fillMaxSize()
                     .background(Color(0xFFE2E8F0)),
             ) {
-                HorizontalPager(
-                    state = pagerState,
+                LazyColumn(
+                    state = listState,
                     modifier = Modifier
                         .fillMaxSize()
                         .graphicsLayer(
@@ -134,88 +141,113 @@ actual fun PlatformPdfViewer(
                             translationX = offsetX,
                             translationY = offsetY,
                         )
-                        .transformable(state = transformableState),
-                    beyondViewportPageCount = 1,
+                        .transformable(state = transformableState, enabled = scale > 1.01f),
                     userScrollEnabled = scale <= 1.01f,
-                ) { page ->
-                    PdfPageImage(
-                        renderer = renderer,
-                        index = page,
-                        maxWidth = maxWidth,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(AppPdfPadding)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Color.White),
-                    )
-                }
-                Surface(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(top = 88.dp, end = 8.dp),
-                    color = Color.Transparent,
-                    shape = RoundedCornerShape(20.dp),
+                    contentPadding = PaddingValues(
+                        start = AppPdfPadding,
+                        end = AppPdfPadding,
+                        top = 88.dp,
+                        bottom = 28.dp,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Row {
-                        PdfSymbolButton(
-                            onClick = { scale = (scale - 0.25f).coerceAtLeast(1f) },
-                            icon = Icons.Outlined.ZoomOut,
-                            description = stringResource(Res.string.pdf_zoom_out),
-                        )
-                        PdfSymbolButton(
-                            onClick = {
-                                scale = 1f
-                                offsetX = 0f
-                                offsetY = 0f
-                            },
-                            icon = Icons.Outlined.FitScreen,
-                            description = stringResource(Res.string.pdf_zoom_reset),
-                        )
-                        PdfSymbolButton(
-                            onClick = { scale = (scale + 0.25f).coerceAtMost(5f) },
-                            icon = Icons.Outlined.ZoomIn,
-                            description = stringResource(Res.string.pdf_zoom_in),
+                    items(pageCount, key = { it }) { index ->
+                        PdfPageImage(
+                            renderer = renderer,
+                            index = index,
+                            maxWidth = maxWidth,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(Color.White),
                         )
                     }
                 }
                 Row(
                     modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = 16.dp),
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .padding(start = 8.dp, end = 8.dp, top = 88.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    PdfSymbolButton(
-                        onClick = {
-                            scope.launch {
-                                pagerState.animateScrollToPage(
-                                    (pagerState.currentPage - 1).coerceAtLeast(0),
-                                )
-                            }
-                        },
-                        icon = Icons.Outlined.ChevronLeft,
-                        description = stringResource(Res.string.pdf_page_previous),
-                        enabled = pagerState.currentPage > 0,
-                    )
-                    Text(
-                        text = "${pagerState.currentPage + 1} / $pageCount",
-                        color = Color(0xFF0F172A),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp,
-                        modifier = Modifier.padding(horizontal = 8.dp),
-                    )
-                    PdfSymbolButton(
-                        onClick = {
-                            scope.launch {
-                                pagerState.animateScrollToPage(
-                                    (pagerState.currentPage + 1).coerceAtMost(pageCount - 1),
-                                )
-                            }
-                        },
-                        icon = Icons.Outlined.ChevronRight,
-                        description = stringResource(Res.string.pdf_page_next),
-                        enabled = pagerState.currentPage < pageCount - 1,
-                    )
+                    Surface(
+                        color = Color.White.copy(alpha = 0.92f),
+                        shape = RoundedCornerShape(20.dp),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+                        ) {
+                            BasicTextField(
+                                value = pageQuery,
+                                onValueChange = { value ->
+                                    pageQuery = value.filter { it.isDigit() }.take(4)
+                                },
+                                singleLine = true,
+                                textStyle = TextStyle(
+                                    color = Color(0xFF0F172A),
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp,
+                                ),
+                                cursorBrush = SolidColor(Color(0xFF0F172A)),
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = KeyboardType.Number,
+                                    imeAction = ImeAction.Go,
+                                ),
+                                keyboardActions = KeyboardActions(onGo = { jumpToPage() }),
+                                modifier = Modifier.width(36.dp),
+                                decorationBox = { inner ->
+                                    if (pageQuery.isBlank()) {
+                                        Text(
+                                            text = "$visiblePage",
+                                            color = Color(0xFF0F172A).copy(alpha = 0.45f),
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 13.sp,
+                                        )
+                                    }
+                                    inner()
+                                },
+                            )
+                            Text(
+                                text = " / $pageCount",
+                                color = Color(0xFF0F172A),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp,
+                            )
+                            PdfSymbolButton(
+                                onClick = { jumpToPage() },
+                                icon = Icons.Outlined.Search,
+                                description = stringResource(Res.string.pdf_go_to_page),
+                            )
+                        }
+                    }
+                    Surface(
+                        color = Color.Transparent,
+                        shape = RoundedCornerShape(20.dp),
+                    ) {
+                        Row {
+                            PdfSymbolButton(
+                                onClick = { scale = (scale - 0.25f).coerceAtLeast(1f) },
+                                icon = Icons.Outlined.ZoomOut,
+                                description = stringResource(Res.string.pdf_zoom_out),
+                            )
+                            PdfSymbolButton(
+                                onClick = {
+                                    scale = 1f
+                                    offsetX = 0f
+                                    offsetY = 0f
+                                },
+                                icon = Icons.Outlined.FitScreen,
+                                description = stringResource(Res.string.pdf_zoom_reset),
+                            )
+                            PdfSymbolButton(
+                                onClick = { scale = (scale + 0.25f).coerceAtMost(5f) },
+                                icon = Icons.Outlined.ZoomIn,
+                                description = stringResource(Res.string.pdf_zoom_in),
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -263,7 +295,7 @@ private fun PdfPageImage(
         Image(
             bitmap = page.asImageBitmap(),
             contentDescription = "Page ${index + 1}",
-            contentScale = ContentScale.Fit,
+            contentScale = ContentScale.FillWidth,
             modifier = modifier.fillMaxWidth(),
         )
     } else {
