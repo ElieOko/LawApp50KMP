@@ -236,7 +236,6 @@ fun QuizBuild(
                     Modifier
                         .fillMaxSize()
                         .padding(horizontal = AppDimens.ScreenHorizontal)
-                        .padding(top = AppDimens.Space8)
                         .appNavigationBars()
                         .padding(bottom = listBottom),
                 ) {
@@ -269,7 +268,7 @@ fun QuizBuild(
                         .padding(horizontal = AppDimens.ScreenHorizontal)
                         .appNavigationBars()
                         .padding(bottom = listBottom),
-                    contentPadding = PaddingValues(top = AppDimens.Space8),
+                    contentPadding = PaddingValues(),
                 ) {
                     item {
                         QuizHeader(

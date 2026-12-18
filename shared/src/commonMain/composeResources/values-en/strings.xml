@@ -310,8 +310,12 @@
     <string name="explore_level_clear">Clear</string>
     <string name="explore_new">New</string>
     <string name="explore_library">Library</string>
+    <string name="explore_library_subtitle">Read, filter and open legal documents.</string>
     <string name="explore_library_count">%1$d document(s)</string>
     <string name="explore_library_loading">Loading the library…</string>
+    <string name="explore_library_empty_title">No documents</string>
+    <string name="explore_library_empty_message">No documents in this filter. Change the type or publish a PDF.</string>
+    <string name="explore_pdf">PDF</string>
     <string name="explore_login_library">Sign in to view and open documents.</string>
     <string name="explore_all_types">All</string>
     <string name="explore_document_free">Free</string>

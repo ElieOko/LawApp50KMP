@@ -22,6 +22,7 @@ import emy.partners.lawapp.domain.models.defaultExploreTopics
 import emy.partners.lawapp.domain.models.filterExploreBlogs
 import emy.partners.lawapp.domain.models.isPlaceholderExploreStory
 import emy.partners.lawapp.presentation.pages.explore.ExploreCardLayout
+import emy.partners.lawapp.presentation.ui.AppChrome
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -187,6 +188,16 @@ class EvaluationHubAndExploreTest {
         assertTrue(ExploreCardLayout.columns(720) >= 3)
         assertEquals(ExploreCardLayout.MaxWidthDp, ExploreCardLayout.cardWidthDp(900))
         assertTrue(ExploreCardLayout.FeaturedWidthDp < 192)
+    }
+
+    @Test
+    fun nonHomeChromeSitsTighterThanTheStackedHomeBar() {
+        assertEquals(0, AppChrome.topContentPaddingDp(isHome = true, statusBarDp = 48))
+        val compact = AppChrome.topContentPaddingDp(isHome = false, statusBarDp = 48)
+        val stackedHome = 48 + AppChrome.HomeBarHeightDp
+        assertTrue(compact < stackedHome)
+        assertEquals(48 + AppChrome.CompactBarHeightDp - AppChrome.TuckDp, compact)
+        assertTrue(AppChrome.CompactBarHeightDp < AppChrome.HomeBarHeightDp)
     }
 
     @Test
