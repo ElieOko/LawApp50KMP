@@ -5,6 +5,7 @@ import emy.partners.lawapp.data.remote.sanitizeServerText
 import emy.partners.lawapp.data.remote.sanitizeServerTextOrEmpty
 import emy.partners.lawapp.domain.models.publicAuthorLabel
 import emy.partners.lawapp.domain.models.publicUserTag
+import emy.partners.lawapp.domain.models.publisherFullName
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -247,10 +248,10 @@ fun ContenuFeedItemDto.toFeedItem(currentUserId: Long? = null): ContenuFeedItem?
         description = entity.description.sanitizeServerTextOrEmpty(),
         fileContent = media?.let { resolveMediaUrl(it) },
         typeContenuId = entity.typeContenuId ?: typeContenu?.id,
-        authorName = publicAuthorLabel(
-            username = user?.username,
+        authorName = publisherFullName(
             firstName = user?.firstName,
             lastName = user?.lastName,
+            username = user?.username,
             userId = user?.userId ?: entity.userId,
         ),
         authorUsername = user?.username?.let { if (it.startsWith("@")) it else "@$it" }

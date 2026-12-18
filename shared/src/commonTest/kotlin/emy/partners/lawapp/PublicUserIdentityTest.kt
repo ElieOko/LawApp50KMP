@@ -5,6 +5,7 @@ import emy.partners.lawapp.domain.models.PUBLIC_USER_CODE_BASE
 import emy.partners.lawapp.domain.models.publicAuthorLabel
 import emy.partners.lawapp.domain.models.publicUserCode
 import emy.partners.lawapp.domain.models.publicUserTag
+import emy.partners.lawapp.domain.models.publisherFullName
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -29,6 +30,23 @@ class PublicUserIdentityTest {
             publicAuthorLabel(username = "  ", firstName = "Ada", lastName = "Okito", userId = 5L),
         )
         assertEquals("user10005", publicAuthorLabel(username = null, firstName = null, lastName = null, userId = 5L))
+    }
+
+    @Test
+    fun publisherFullNameUsesCivilNameOnPublishedContent() {
+        assertEquals(
+            "Ada Okito",
+            publisherFullName(firstName = "Ada", lastName = "Okito", username = "ada.okito", userId = 5L),
+        )
+        assertEquals(
+            "Ada Okito",
+            publisherFullName(firstName = null, lastName = null, fullName = "Ada Okito", userId = 5L),
+        )
+        assertEquals(
+            "ada.okito",
+            publisherFullName(firstName = " ", lastName = "", username = "@ada.okito", userId = 5L),
+        )
+        assertEquals("user10005", publisherFullName(firstName = null, lastName = null, userId = 5L))
     }
 
     @Test

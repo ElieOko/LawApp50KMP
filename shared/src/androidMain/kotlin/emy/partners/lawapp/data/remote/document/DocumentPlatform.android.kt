@@ -42,12 +42,22 @@ actual fun writeCacheFile(bytes: ByteArray, fileName: String): String? {
     if (bytes.isEmpty()) return null
     val context = AndroidAppContext.getOrNull() ?: return null
     return runCatching {
-        val directory = File(context.cacheDir, "explore-docs").apply { mkdirs() }
-        val safeName = fileName.replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "document.pdf" }
-        val file = File(directory, safeName)
+        val file = exploreCacheFile(context.cacheDir, fileName) ?: return@runCatching null
         file.writeBytes(bytes)
         file.absolutePath
     }.getOrNull()
+}
+
+actual fun cachedCacheFile(fileName: String): String? {
+    val context = AndroidAppContext.getOrNull() ?: return null
+    val file = exploreCacheFile(context.cacheDir, fileName) ?: return null
+    return file.takeIf { it.exists() && it.length() > 0L }?.absolutePath
+}
+
+private fun exploreCacheFile(cacheDir: File, fileName: String): File? {
+    val directory = File(cacheDir, "explore-docs").apply { mkdirs() }
+    val safeName = fileName.replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "document.pdf" }
+    return File(directory, safeName)
 }
 
 private fun decodeScaledBitmap(bytes: ByteArray): Bitmap? {
