@@ -150,6 +150,7 @@ data class ContenuFeedItem(
     val typeContenuId: Long?,
     val authorName: String,
     val authorUsername: String,
+    val authorUserId: Long? = null,
     val likeCount: Int,
     val commentCount: Int,
     val comments: List<ContenuCommentUi>,
@@ -254,8 +255,16 @@ fun ContenuFeedItemDto.toFeedItem(currentUserId: Long? = null): ContenuFeedItem?
             username = user?.username,
             userId = user?.userId ?: entity.userId,
         ),
-        authorUsername = user?.username?.let { if (it.startsWith("@")) it else "@$it" }
-            ?: "@${publicUserTag(user?.userId ?: entity.userId)}",
+        authorUsername = user?.username
+            ?.trim()
+            ?.removePrefix("@")
+            ?.takeIf { handle ->
+                handle.isNotBlank() &&
+                    !(handle.startsWith("user") && handle.removePrefix("user").all(Char::isDigit))
+            }
+            ?.let { "@$it" }
+            .orEmpty(),
+        authorUserId = user?.userId ?: entity.userId,
         likeCount = likes.count { it.like?.active != false && it.like?.like != false },
         commentCount = commentaires.count { it.commentaire?.active != false },
         comments = commentaires.mapNotNull { wrapper ->

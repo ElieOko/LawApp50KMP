@@ -1,7 +1,7 @@
 package emy.partners.lawapp
 
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -1064,19 +1064,12 @@ fun App() {
                                         key(kind) {
                                             val tabAlpha by animateFloatAsState(
                                                 targetValue = if (isSelected) 1f else 0f,
-                                                animationSpec = tween(
-                                                    durationMillis = 280,
-                                                    easing = FastOutSlowInEasing,
-                                                ),
+                                                animationSpec = if (isSelected) {
+                                                    snap()
+                                                } else {
+                                                    tween(durationMillis = 90)
+                                                },
                                                 label = "tabAlpha-$kind",
-                                            )
-                                            val tabOffset by animateFloatAsState(
-                                                targetValue = if (isSelected) 0f else 18f,
-                                                animationSpec = tween(
-                                                    durationMillis = 280,
-                                                    easing = FastOutSlowInEasing,
-                                                ),
-                                                label = "tabOffset-$kind",
                                             )
                                             Box(
                                                 Modifier
@@ -1084,8 +1077,15 @@ fun App() {
                                                     .zIndex(if (isSelected) 1f else 0f)
                                                     .graphicsLayer {
                                                         alpha = tabAlpha
-                                                        translationY = tabOffset
+                                                        clip = true
                                                     }
+                                                    .background(
+                                                        if (kind == TopLevelDestinationKind.Home) {
+                                                            Color.Black
+                                                        } else {
+                                                            MaterialTheme.colorScheme.background
+                                                        }
+                                                    )
                                             ) {
                                                 appState.screenFor(kind).Content()
                                             }

@@ -52,6 +52,7 @@ import emy.partners.lawapp.data.session.UserDataScope
 import emy.partners.lawapp.data.remote.toUserMessage
 import emy.partners.lawapp.data.remote.contenu.ContenuFeedItem
 import emy.partners.lawapp.data.remote.contenu.ContenuRepository
+import emy.partners.lawapp.data.remote.document.DocumentRepository
 import emy.partners.lawapp.domain.models.Comment
 import emy.partners.lawapp.domain.models.ExtraContent
 import emy.partners.lawapp.domain.models.User
@@ -129,6 +130,17 @@ fun HomeBuild(
                 errorMessage = it.toUserMessage("Impossible de charger les contenus")
             }
         isInitialLoading = false
+    }
+
+    val publisherNames by DocumentRepository.observePublisherNames().collectAsState()
+    LaunchedEffect(feed.map { it.id to it.authorUserId }) {
+        feed.forEach { item ->
+            val userId = item.authorUserId ?: return@forEach
+            val known = publisherNames[userId] ?: item.authorName
+            if (known.isBlank() || known.startsWith("user")) {
+                launch { DocumentRepository.resolvePublisherName(userId) }
+            }
+        }
     }
 
     val displayFeed = remember(feed, localLikeOverrides) {
@@ -270,8 +282,12 @@ fun HomeBuild(
                                         verticalAlignment = Alignment.Bottom,
                                     ) {
                                         ContentPublication(
-                                            username = item.authorName,
-                                            member = item.authorUsername,
+                                            username = homeAuthorDisplayName(
+                                                resolved = item.authorUserId?.let { publisherNames[it] },
+                                                authorName = item.authorName,
+                                                authorUsername = item.authorUsername,
+                                            ),
+                                            member = "",
                                             title = item.title.takeIf { it.isNotBlank() && it != "Sans titre" }.orEmpty(),
                                             description = item.description,
                                             expanded = captionExpanded,
@@ -505,6 +521,21 @@ internal fun isHomeTabReselect(
     clickedId: String,
     onTabRoot: Boolean,
 ): Boolean = selectedId == "Home" && clickedId == "Home" && onTabRoot
+
+internal fun homeAuthorDisplayName(
+    resolved: String?,
+    authorName: String,
+    authorUsername: String,
+): String {
+    fun usable(value: String?): String? {
+        val text = value?.trim().orEmpty()
+        if (text.isBlank()) return null
+        val handle = text.removePrefix("@")
+        if (handle.startsWith("user") && handle.removePrefix("user").all { it.isDigit() }) return null
+        return if (text.startsWith("@")) handle else text
+    }
+    return usable(resolved) ?: usable(authorName) ?: usable(authorUsername) ?: authorName
+}
 
 @Composable
 @Preview(showBackground = true)

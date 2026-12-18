@@ -41,6 +41,10 @@ fun ContentPublication(
             else -> "@$value"
         }
     }
+    val publicTag = handle.removePrefix("@").let { tag ->
+        tag.startsWith("user") && tag.removePrefix("user").all { it.isDigit() }
+    }
+    val displayName = username.trim()
     var titleOverflow by remember(title) { mutableStateOf(false) }
     var descriptionOverflow by remember(description) { mutableStateOf(false) }
     val canExpand = titleOverflow || descriptionOverflow || expanded
@@ -52,9 +56,9 @@ fun ContentPublication(
             .padding(start = 4.dp, end = 8.dp, bottom = 4.dp)
             .clickable(enabled = canExpand, onClick = onToggleExpand),
     ) {
-        if (handle.isNotBlank()) {
+        if (displayName.isNotBlank()) {
             Text(
-                text = handle,
+                text = displayName,
                 color = Color.White,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 13.sp,
@@ -62,14 +66,13 @@ fun ContentPublication(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-        }
-        if (username.isNotBlank() && username != handle.trimStart('@')) {
+        } else if (handle.isNotBlank() && !publicTag) {
             Text(
-                text = username,
-                color = Color.White.copy(alpha = 0.78f),
-                fontWeight = FontWeight.Medium,
-                fontSize = 11.sp,
-                lineHeight = 14.sp,
+                text = handle,
+                color = Color.White,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 13.sp,
+                lineHeight = 16.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

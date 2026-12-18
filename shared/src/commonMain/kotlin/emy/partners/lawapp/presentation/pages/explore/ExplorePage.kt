@@ -35,10 +35,18 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Apps
+import androidx.compose.material.icons.outlined.Article
+import androidx.compose.material.icons.outlined.Headphones
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.InsertDriveFile
 import androidx.compose.material.icons.outlined.MenuBook
+import androidx.compose.material.icons.outlined.Movie
+import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -62,6 +70,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -90,7 +99,6 @@ import emy.partners.lawapp.presentation.ui.components.EmptyState
 import emy.partners.lawapp.presentation.ui.components.StatusBadge
 import emy.partners.lawapp.presentation.ui.components.StatusBadgeTone
 import emy.partners.lawapp.presentation.ui.components.appFilterChipBorder
-import emy.partners.lawapp.presentation.ui.components.appFilterChipColors
 import emy.partners.lawapp.presentation.ui.components.appHorizontalSafeDrawing
 import emy.partners.lawapp.presentation.ui.components.appNavigationBars
 import kotlinx.coroutines.launch
@@ -248,141 +256,138 @@ fun ExploreBuild(
             Modifier
                 .fillMaxSize()
                 .verticalScroll(scrollVertical)
-                .padding(horizontal = AppDimens.ScreenHorizontal)
                 .appNavigationBars()
                 .padding(bottom = AppDimens.BottomBarHeight + AppDimens.ListBottomExtra),
         ) {
-            Text(
-                text = stringResource(Res.string.explore_title).uppercase(),
-                style = MaterialTheme.typography.labelLarge,
-                color = scheme.primary,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Spacer(Modifier.height(AppDimens.Space4))
-            Text(
-                text = stringResource(Res.string.explore_library),
-                style = MaterialTheme.typography.headlineMedium,
-                color = scheme.onBackground,
-                fontWeight = FontWeight.Bold,
-            )
-            Spacer(Modifier.height(AppDimens.Space4))
-            Text(
-                text = stringResource(Res.string.explore_library_subtitle),
-                style = MaterialTheme.typography.bodyMedium,
-                color = scheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(AppDimens.Space16))
-            OutlinedTextField(
-                value = query,
-                onValueChange = {
-                    query = it
-                    expanded = false
-                },
-                placeholder = { Text(stringResource(Res.string.explore_search)) },
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.Outlined.Search,
-                        contentDescription = null,
-                        tint = scheme.onSurfaceVariant,
-                    )
-                },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(AppDimens.Radius16),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = scheme.surface,
-                    unfocusedContainerColor = scheme.surface,
-                    focusedBorderColor = scheme.primary.copy(alpha = 0.45f),
-                    unfocusedBorderColor = scheme.outlineVariant,
-                ),
-            )
+            Column(Modifier.padding(horizontal = AppDimens.ScreenHorizontal)) {
+                Text(
+                    text = stringResource(Res.string.explore_title).uppercase(),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = scheme.primary,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Spacer(Modifier.height(AppDimens.Space4))
+                Text(
+                    text = stringResource(Res.string.explore_library),
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = scheme.onBackground,
+                    fontWeight = FontWeight.Bold,
+                )
+                Spacer(Modifier.height(AppDimens.Space4))
+                Text(
+                    text = stringResource(Res.string.explore_library_subtitle),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = scheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(AppDimens.Space16))
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = {
+                        query = it
+                        expanded = false
+                    },
+                    placeholder = { Text(stringResource(Res.string.explore_search)) },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Outlined.Search,
+                            contentDescription = null,
+                            tint = scheme.onSurfaceVariant,
+                        )
+                    },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(AppDimens.Radius16),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = Color.Transparent,
+                        unfocusedContainerColor = Color.Transparent,
+                        focusedBorderColor = scheme.primary.copy(alpha = 0.45f),
+                        unfocusedBorderColor = scheme.outlineVariant,
+                    ),
+                )
+            }
             Spacer(Modifier.height(AppDimens.Space12))
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = AppDimens.Space8),
                 horizontalArrangement = Arrangement.spacedBy(AppDimens.Space8),
             ) {
-                FilterChip(
+                LibraryTypeChip(
+                    label = stringResource(Res.string.explore_all_types),
                     selected = selectedTypeId == 0L,
                     onClick = { selectedTypeId = 0L },
-                    label = {
-                        Text(
-                            stringResource(Res.string.explore_all_types),
-                            style = MaterialTheme.typography.labelLarge,
-                        )
-                    },
-                    shape = RoundedCornerShape(AppDimens.Radius16),
-                    border = appFilterChipBorder(selectedTypeId == 0L),
-                    colors = appFilterChipColors(),
+                    kind = LibraryTypeKind.All,
                 )
                 documentTypes.forEach { type ->
                     val typeId = type.id ?: return@forEach
-                    val selected = selectedTypeId == typeId
-                    FilterChip(
-                        selected = selected,
+                    LibraryTypeChip(
+                        label = type.titre.orEmpty(),
+                        selected = selectedTypeId == typeId,
                         onClick = { selectedTypeId = typeId },
-                        label = { Text(type.titre.orEmpty(), style = MaterialTheme.typography.labelLarge) },
-                        shape = RoundedCornerShape(AppDimens.Radius16),
-                        border = appFilterChipBorder(selected),
-                        colors = appFilterChipColors(),
+                        kind = ExploreCardLayout.typeKind(type.titre),
                     )
                 }
             }
 
             Spacer(Modifier.height(AppDimens.Space20))
-            LibrarySectionHeader(
-                title = stringResource(Res.string.explore_library),
-                caption = when {
-                    !loggedIn -> stringResource(Res.string.explore_login_library)
-                    libraryLoading -> stringResource(Res.string.explore_library_loading)
-                    libraryError != null && visibleDocuments.isEmpty() -> libraryError.orEmpty()
-                    else -> stringResource(Res.string.explore_library_count, visibleDocuments.size)
-                },
-            )
-            if (exploreContents.isNotEmpty()) {
-                Spacer(Modifier.height(AppDimens.Space16))
-                Text(
-                    text = stringResource(Res.string.explore_your_posts),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = scheme.onSurface,
-                    fontWeight = FontWeight.SemiBold,
+            Column(Modifier.padding(horizontal = AppDimens.ScreenHorizontal)) {
+                LibrarySectionHeader(
+                    title = stringResource(Res.string.explore_library),
+                    caption = when {
+                        !loggedIn -> stringResource(Res.string.explore_login_library)
+                        libraryLoading -> stringResource(Res.string.explore_library_loading)
+                        libraryError != null && visibleDocuments.isEmpty() -> libraryError.orEmpty()
+                        else -> stringResource(Res.string.explore_library_count, visibleDocuments.size)
+                    },
                 )
-                Spacer(Modifier.height(AppDimens.Space8))
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(AppDimens.Space12),
-                    contentPadding = PaddingValues(end = AppDimens.Space4),
-                ) {
-                    items(exploreContents, key = { "local-${it.id}" }) { content ->
-                        UserExploreCard(content = content)
+                if (exploreContents.isNotEmpty()) {
+                    Spacer(Modifier.height(AppDimens.Space16))
+                    Text(
+                        text = stringResource(Res.string.explore_your_posts),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = scheme.onSurface,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Spacer(Modifier.height(AppDimens.Space8))
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(AppDimens.Space12),
+                        contentPadding = PaddingValues(end = AppDimens.Space4),
+                    ) {
+                        items(exploreContents, key = { "local-${it.id}" }) { content ->
+                            UserExploreCard(content = content)
+                        }
                     }
                 }
             }
             Spacer(Modifier.height(AppDimens.Space12))
-            AnimatedContent(
-                targetState = libraryState,
-                transitionSpec = {
-                    fadeIn(tween(220)) togetherWith fadeOut(tween(140))
-                },
-                label = "library-body",
-            ) { state ->
-                when (state) {
-                    LibraryBodyState.Loading -> LibraryLoadingGrid()
-                    LibraryBodyState.Grid -> ExploreLibraryGrid(
-                        documents = visibleDocuments,
-                        onDocumentClick = onDocumentClick,
-                    )
-                    LibraryBodyState.Empty -> EmptyState(
-                        title = stringResource(Res.string.explore_library_empty_title),
-                        message = stringResource(Res.string.explore_library_empty_message),
-                        actionLabel = null,
-                    )
-                    LibraryBodyState.Idle -> Spacer(Modifier.height(AppDimens.Space4))
+            Box(Modifier.padding(horizontal = AppDimens.Space8)) {
+                AnimatedContent(
+                    targetState = libraryState,
+                    transitionSpec = {
+                        fadeIn(tween(220)) togetherWith fadeOut(tween(140))
+                    },
+                    label = "library-body",
+                ) { state ->
+                    when (state) {
+                        LibraryBodyState.Loading -> LibraryLoadingGrid()
+                        LibraryBodyState.Grid -> ExploreLibraryGrid(
+                            documents = visibleDocuments,
+                            onDocumentClick = onDocumentClick,
+                        )
+                        LibraryBodyState.Empty -> EmptyState(
+                            title = stringResource(Res.string.explore_library_empty_title),
+                            message = stringResource(Res.string.explore_library_empty_message),
+                            actionLabel = null,
+                        )
+                        LibraryBodyState.Idle -> Spacer(Modifier.height(AppDimens.Space4))
+                    }
                 }
             }
 
             if (catalog.total > 0) {
                 Spacer(Modifier.height(AppDimens.Space24))
+                Column(Modifier.padding(horizontal = AppDimens.ScreenHorizontal)) {
                 LibrarySectionHeader(
                     title = if (selectedTopicId == 0) {
                         stringResource(Res.string.explore_featured)
@@ -420,6 +425,7 @@ fun ExploreBuild(
                     TextButton(onClick = { expanded = true }) {
                         Text(stringResource(Res.string.explore_see_more_count, catalog.hiddenCount))
                     }
+                }
                 }
             }
         }
@@ -559,8 +565,7 @@ private fun ExploreLibraryGrid(
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(
-                        AppDimens.Space12,
-                        Alignment.CenterHorizontally,
+                        ExploreCardLayout.GapDp.dp,
                     ),
                 ) {
                     rowItems.forEach { document ->
@@ -578,7 +583,7 @@ private fun ExploreLibraryGrid(
                         )
                     }
                 }
-                Spacer(Modifier.height(AppDimens.Space12))
+                Spacer(Modifier.height(ExploreCardLayout.GapDp.dp))
             }
         }
     }
@@ -600,50 +605,34 @@ private fun LibraryLoadingGrid() {
         val available = maxWidth.value.toInt()
         val columns = ExploreCardLayout.columns(available)
         val cardWidth = ExploreCardLayout.cardWidthDp(available, columns).dp
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Column {
             repeat(2) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(
-                        AppDimens.Space12,
-                        Alignment.CenterHorizontally,
-                    ),
+                    horizontalArrangement = Arrangement.spacedBy(ExploreCardLayout.GapDp.dp),
                 ) {
                     repeat(columns) {
-                        Column(
+                        Box(
                             modifier = Modifier
                                 .width(cardWidth)
+                                .height(AppDimens.LibraryCardCoverHeight)
                                 .clip(RoundedCornerShape(AppDimens.Radius16))
                                 .alpha(alpha)
-                                .background(MaterialTheme.colorScheme.surface),
+                                .background(MaterialTheme.colorScheme.surfaceVariant),
                         ) {
                             Box(
                                 Modifier
-                                    .fillMaxWidth()
-                                    .height(AppDimens.LibraryCardCoverHeight)
-                                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                                    .align(Alignment.BottomStart)
+                                    .padding(AppDimens.Space12)
+                                    .fillMaxWidth(0.7f)
+                                    .height(AppDimens.Space16)
+                                    .clip(RoundedCornerShape(AppDimens.Radius12))
+                                    .background(Color.White.copy(alpha = 0.28f)),
                             )
-                            Column(Modifier.padding(AppDimens.Space12)) {
-                                Box(
-                                    Modifier
-                                        .fillMaxWidth(0.4f)
-                                        .height(AppDimens.Space12)
-                                        .clip(RoundedCornerShape(AppDimens.Radius12))
-                                        .background(MaterialTheme.colorScheme.surfaceVariant),
-                                )
-                                Spacer(Modifier.height(AppDimens.Space8))
-                                Box(
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .height(AppDimens.Space16)
-                                        .clip(RoundedCornerShape(AppDimens.Radius12))
-                                        .background(MaterialTheme.colorScheme.surfaceVariant),
-                                )
-                            }
                         }
                     }
                 }
-                Spacer(Modifier.height(AppDimens.Space12))
+                Spacer(Modifier.height(ExploreCardLayout.GapDp.dp))
             }
         }
     }
@@ -666,69 +655,53 @@ private fun LibraryDocumentCard(
             .clip(shape)
             .clickable(role = Role.Button, onClick = onClick),
         shape = shape,
-        color = scheme.surface,
-        border = BorderStroke(AppDimens.StrokeWidth, scheme.outlineVariant.copy(alpha = 0.7f)),
+        color = Color.Transparent,
+        border = BorderStroke(AppDimens.StrokeWidth, scheme.outline.copy(alpha = 0.35f)),
     ) {
-        Column {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(AppDimens.LibraryCardCoverHeight),
+        ) {
+            DocumentCover(
+                url = document.backgroundUrl,
+                title = document.title,
+                modifier = Modifier.fillMaxSize(),
+            )
             Box(
                 Modifier
-                    .fillMaxWidth()
-                    .height(AppDimens.LibraryCardCoverHeight),
-            ) {
-                DocumentCover(
-                    url = document.backgroundUrl,
-                    title = document.title,
-                    modifier = Modifier.fillMaxSize(),
-                )
-                Box(
-                    Modifier
-                        .matchParentSize()
-                        .background(
-                            Brush.verticalGradient(
-                                0.35f to Color.Transparent,
-                                1f to Color.Black.copy(alpha = 0.58f),
-                            )
-                        ),
-                )
-                StatusBadge(
-                    text = document.typeTitle.ifBlank { stringResource(Res.string.explore_library) },
-                    tone = StatusBadgeTone.Info,
+                    .matchParentSize()
+                    .background(
+                        Brush.verticalGradient(
+                            0.28f to Color.Transparent,
+                            1f to Color.Black.copy(alpha = 0.72f),
+                        )
+                    ),
+            )
+            LibraryOverlayChip(
+                text = document.typeTitle.ifBlank { stringResource(Res.string.explore_library) },
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(AppDimens.Space8),
+            )
+            if (document.isPdf) {
+                LibraryOverlayChip(
+                    text = stringResource(Res.string.explore_pdf),
                     modifier = Modifier
-                        .align(Alignment.TopStart)
+                        .align(Alignment.TopEnd)
                         .padding(AppDimens.Space8),
                 )
-                if (document.isPdf) {
-                    StatusBadge(
-                        text = stringResource(Res.string.explore_pdf),
-                        tone = StatusBadgeTone.Neutral,
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(AppDimens.Space8),
-                    )
-                }
-                if (document.view) {
-                    Text(
-                        text = documentPriceLabel(document),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = Color.White,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .padding(horizontal = AppDimens.Space8, vertical = AppDimens.Space8),
-                    )
-                }
             }
             Column(
-                Modifier
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
                     .fillMaxWidth()
-                    .padding(horizontal = AppDimens.Space12, vertical = AppDimens.Space8),
+                    .padding(horizontal = AppDimens.Space8, vertical = AppDimens.Space8),
             ) {
                 Text(
                     text = document.title,
                     style = MaterialTheme.typography.titleSmall,
-                    color = scheme.onSurface,
+                    color = Color.White,
                     fontWeight = FontWeight.SemiBold,
                     minLines = 2,
                     maxLines = 2,
@@ -739,13 +712,89 @@ private fun LibraryDocumentCard(
                     Text(
                         text = stringResource(Res.string.explore_by_author, publisher),
                         style = MaterialTheme.typography.labelLarge,
-                        color = scheme.onSurfaceVariant,
+                        color = Color.White.copy(alpha = 0.86f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (document.view) {
+                    Spacer(Modifier.height(AppDimens.Space4))
+                    Text(
+                        text = documentPriceLabel(document),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Color.White,
+                        fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun LibraryOverlayChip(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelMedium,
+        color = Color.White,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier
+            .clip(RoundedCornerShape(AppDimens.Radius12))
+            .background(Color.White.copy(alpha = 0.16f))
+            .padding(horizontal = AppDimens.Space8, vertical = AppDimens.Space4),
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun LibraryTypeChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    kind: LibraryTypeKind,
+) {
+    val scheme = MaterialTheme.colorScheme
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        leadingIcon = {
+            Icon(
+                imageVector = libraryTypeIcon(kind),
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+            )
+        },
+        label = { Text(label, style = MaterialTheme.typography.labelLarge) },
+        shape = RoundedCornerShape(AppDimens.Radius16),
+        border = appFilterChipBorder(selected),
+        colors = FilterChipDefaults.filterChipColors(
+            containerColor = Color.Transparent,
+            selectedContainerColor = Color.Transparent,
+            labelColor = scheme.onSurface,
+            selectedLabelColor = scheme.primary,
+            iconColor = scheme.onSurface,
+            selectedLeadingIconColor = scheme.primary,
+            selectedTrailingIconColor = scheme.primary,
+        ),
+    )
+}
+
+private fun libraryTypeIcon(kind: LibraryTypeKind): ImageVector {
+    return when (kind) {
+        LibraryTypeKind.All -> Icons.Outlined.Apps
+        LibraryTypeKind.Pdf -> Icons.Outlined.PictureAsPdf
+        LibraryTypeKind.Audio -> Icons.Outlined.Headphones
+        LibraryTypeKind.Article -> Icons.Outlined.Article
+        LibraryTypeKind.Video -> Icons.Outlined.Movie
+        LibraryTypeKind.Image -> Icons.Outlined.Image
+        LibraryTypeKind.Book -> Icons.Outlined.MenuBook
+        LibraryTypeKind.File -> Icons.Outlined.InsertDriveFile
     }
 }
 
