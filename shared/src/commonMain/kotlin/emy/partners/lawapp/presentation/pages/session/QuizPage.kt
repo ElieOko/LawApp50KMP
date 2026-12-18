@@ -272,45 +272,48 @@ fun QuizBuild(
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = AppDimens.ScreenHorizontal)
                         .appNavigationBars()
                         .padding(bottom = listBottom),
                     contentPadding = PaddingValues(),
                 ) {
                     item {
-                        QuizHeader(
-                            title = stringResource(Res.string.quiz_title),
-                            stats = stats,
-                            canCreate = canCreateQuizzes,
-                            onCreateClick = onCreateClick,
-                        )
-                        Spacer(Modifier.height(AppDimens.Space16))
-                        OutlinedTextField(
-                            value = query,
-                            onValueChange = { query = it },
-                            label = { Text(stringResource(Res.string.quiz_search)) },
-                            leadingIcon = {
-                                Icon(
-                                    painter = painterResource(Res.drawable.search),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(AppDimens.IconSize),
-                                )
-                            },
-                            singleLine = true,
-                            shape = RoundedCornerShape(AppDimens.Radius12),
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = MaterialTheme.colorScheme.primary,
-                                unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-                                focusedLabelColor = MaterialTheme.colorScheme.primary,
-                                cursorColor = MaterialTheme.colorScheme.primary,
-                            ),
-                        )
+                        Column(Modifier.padding(horizontal = AppDimens.ScreenHorizontal)) {
+                            QuizHeader(
+                                title = stringResource(Res.string.quiz_title),
+                                stats = stats,
+                                canCreate = canCreateQuizzes,
+                                onCreateClick = onCreateClick,
+                            )
+                            Spacer(Modifier.height(AppDimens.Space16))
+                            OutlinedTextField(
+                                value = query,
+                                onValueChange = { query = it },
+                                label = { Text(stringResource(Res.string.quiz_search)) },
+                                leadingIcon = {
+                                    Icon(
+                                        painter = painterResource(Res.drawable.search),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(AppDimens.IconSize),
+                                    )
+                                },
+                                singleLine = true,
+                                shape = RoundedCornerShape(AppDimens.Radius12),
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = MaterialTheme.colorScheme.primary,
+                                    unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                                    focusedLabelColor = MaterialTheme.colorScheme.primary,
+                                    cursorColor = MaterialTheme.colorScheme.primary,
+                                ),
+                            )
+                        }
                     }
                     item {
                         Spacer(Modifier.height(AppDimens.Space16))
                         Row(
-                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            modifier = Modifier
+                                .horizontalScroll(rememberScrollState())
+                                .padding(horizontal = AppDimens.Space8),
                             horizontalArrangement = Arrangement.spacedBy(AppDimens.Space8),
                         ) {
                             QuizFilterChip(
@@ -347,7 +350,9 @@ fun QuizBuild(
                         item {
                             Spacer(Modifier.height(AppDimens.Space8))
                             Row(
-                                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                modifier = Modifier
+                                    .horizontalScroll(rememberScrollState())
+                                    .padding(horizontal = AppDimens.Space8),
                                 horizontalArrangement = Arrangement.spacedBy(AppDimens.Space8),
                             ) {
                                 QuizFilterChip(
@@ -379,6 +384,7 @@ fun QuizBuild(
                                     else Res.string.quiz_empty_message
                                 ),
                                 actionLabel = null,
+                                modifier = Modifier.padding(horizontal = AppDimens.ScreenHorizontal),
                             )
                         }
                     } else {
@@ -390,7 +396,9 @@ fun QuizBuild(
                                 quiz = quiz,
                                 distinguish = quiz.title.trim().lowercase() in duplicateTitles,
                                 onClick = { onQuizClick(quiz) },
-                                modifier = Modifier.padding(bottom = AppDimens.Space8),
+                                modifier = Modifier
+                                    .padding(horizontal = AppDimens.ScreenHorizontal)
+                                    .padding(bottom = AppDimens.Space8),
                             )
                         }
                     }

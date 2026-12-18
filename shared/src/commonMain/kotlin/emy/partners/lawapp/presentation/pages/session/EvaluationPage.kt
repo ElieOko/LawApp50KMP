@@ -282,10 +282,10 @@ fun EvaluationBuild(
                 Column(
                     Modifier
                         .fillMaxSize()
-                        .padding(horizontal = AppDimens.ScreenHorizontal)
                         .appNavigationBars()
                         .padding(bottom = listBottom),
                 ) {
+                    Column(Modifier.padding(horizontal = AppDimens.ScreenHorizontal)) {
                     EvaluationHeader(
                         title = stringResource(Res.string.eval_title),
                         stats = evaluationStatsLabel(0, 0),
@@ -294,6 +294,7 @@ fun EvaluationBuild(
                     )
                     Spacer(Modifier.height(AppDimens.Space16))
                     SkeletonList()
+                    }
                 }
             }
             errorMessage != null && sessions.isEmpty() -> {
@@ -312,77 +313,74 @@ fun EvaluationBuild(
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = AppDimens.ScreenHorizontal)
                         .appNavigationBars()
                         .padding(bottom = listBottom),
                     contentPadding = PaddingValues(),
                 ) {
                     item {
-                        EvaluationHeader(
-                            title = stringResource(Res.string.eval_title),
-                            stats = stats,
-                            canCreate = canCreateEvaluations,
-                            onCreateClick = onCreateClick,
-                        )
-                    }
-                    if (canCreateEvaluations) {
-                        item {
-                            TextButton(onClick = onOpenClassrooms) {
-                                Text(stringResource(Res.string.action_classrooms))
-                            }
-                        }
-                    }
-                    item {
-                        Spacer(Modifier.height(AppDimens.Space8))
-                        AccessCodeRow(
-                            accessCode = accessCode,
-                            isError = codeError != null || !codeMessage.isNullOrBlank(),
-                            onAccessCodeChange = {
-                                onAccessCodeChange(it)
-                                codeError = null
-                            },
-                            onUnlock = {
-                                if (accessCode.isBlank()) {
-                                    codeError = emptyCodeError
-                                } else {
-                                    codeError = null
-                                    onUnlockByCode()
+                        Column(Modifier.padding(horizontal = AppDimens.ScreenHorizontal)) {
+                            EvaluationHeader(
+                                title = stringResource(Res.string.eval_title),
+                                stats = stats,
+                                canCreate = canCreateEvaluations,
+                                onCreateClick = onCreateClick,
+                            )
+                            if (canCreateEvaluations) {
+                                TextButton(onClick = onOpenClassrooms) {
+                                    Text(stringResource(Res.string.action_classrooms))
                                 }
-                            },
-                        )
-                        FieldError(codeError ?: codeMessage)
-                    }
-                    item {
-                        Spacer(Modifier.height(AppDimens.Space16))
-                        OutlinedTextField(
-                            value = query,
-                            onValueChange = {
-                                query = it
-                                expanded = false
-                            },
-                            label = { Text(stringResource(Res.string.eval_search)) },
-                            leadingIcon = {
-                                Icon(
-                                    painter = painterResource(Res.drawable.search),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(AppDimens.IconSize),
-                                )
-                            },
-                            singleLine = true,
-                            shape = RoundedCornerShape(AppDimens.Radius12),
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = MaterialTheme.colorScheme.primary,
-                                unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-                                focusedLabelColor = MaterialTheme.colorScheme.primary,
-                                cursorColor = MaterialTheme.colorScheme.primary,
-                            ),
-                        )
+                            }
+                            Spacer(Modifier.height(AppDimens.Space8))
+                            AccessCodeRow(
+                                accessCode = accessCode,
+                                isError = codeError != null || !codeMessage.isNullOrBlank(),
+                                onAccessCodeChange = {
+                                    onAccessCodeChange(it)
+                                    codeError = null
+                                },
+                                onUnlock = {
+                                    if (accessCode.isBlank()) {
+                                        codeError = emptyCodeError
+                                    } else {
+                                        codeError = null
+                                        onUnlockByCode()
+                                    }
+                                },
+                            )
+                            FieldError(codeError ?: codeMessage)
+                            Spacer(Modifier.height(AppDimens.Space16))
+                            OutlinedTextField(
+                                value = query,
+                                onValueChange = {
+                                    query = it
+                                    expanded = false
+                                },
+                                label = { Text(stringResource(Res.string.eval_search)) },
+                                leadingIcon = {
+                                    Icon(
+                                        painter = painterResource(Res.drawable.search),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(AppDimens.IconSize),
+                                    )
+                                },
+                                singleLine = true,
+                                shape = RoundedCornerShape(AppDimens.Radius12),
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = MaterialTheme.colorScheme.primary,
+                                    unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                                    focusedLabelColor = MaterialTheme.colorScheme.primary,
+                                    cursorColor = MaterialTheme.colorScheme.primary,
+                                ),
+                            )
+                        }
                     }
                     item {
                         Spacer(Modifier.height(AppDimens.Space12))
                         Row(
-                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            modifier = Modifier
+                                .horizontalScroll(rememberScrollState())
+                                .padding(horizontal = AppDimens.Space8),
                             horizontalArrangement = Arrangement.spacedBy(AppDimens.Space8),
                         ) {
                             EvaluationFilterChip(
@@ -436,6 +434,7 @@ fun EvaluationBuild(
                                 title = stringResource(Res.string.eval_empty_title),
                                 message = stringResource(Res.string.eval_empty_message),
                                 actionLabel = null,
+                                modifier = Modifier.padding(horizontal = AppDimens.ScreenHorizontal),
                             )
                         }
                     } else {
@@ -446,7 +445,9 @@ fun EvaluationBuild(
                             EvaluationListCard(
                                 evaluation = evaluation,
                                 onClick = { onEvaluationClick(evaluation) },
-                                modifier = Modifier.padding(bottom = AppDimens.Space8),
+                                modifier = Modifier
+                                    .padding(horizontal = AppDimens.ScreenHorizontal)
+                                    .padding(bottom = AppDimens.Space8),
                             )
                         }
                     }

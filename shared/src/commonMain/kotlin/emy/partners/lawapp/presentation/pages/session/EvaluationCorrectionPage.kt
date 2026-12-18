@@ -14,7 +14,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -31,8 +30,8 @@ import emy.partners.lawapp.domain.models.EvaluationSession
 import emy.partners.lawapp.presentation.settings.LocalAppUiController
 import emy.partners.lawapp.presentation.ui.AppDimens
 import emy.partners.lawapp.presentation.ui.UnspecifiedValue
+import emy.partners.lawapp.presentation.ui.components.AppBackToolbar
 import emy.partners.lawapp.presentation.ui.components.AppCard
-import emy.partners.lawapp.presentation.ui.components.BrandHeader
 import emy.partners.lawapp.presentation.ui.components.EmptyState
 import emy.partners.lawapp.presentation.ui.components.StatusBadge
 import emy.partners.lawapp.presentation.ui.components.StatusBadgeTone
@@ -41,7 +40,6 @@ import emy.partners.lawapp.presentation.ui.components.appNavigationBars
 import emy.partners.lawapp.presentation.ui.formatLocalDateWithYear
 import emy.partners.lawapp.presentation.ui.formatSubmissionScore
 import lawapp.shared.generated.resources.Res
-import lawapp.shared.generated.resources.action_back
 import lawapp.shared.generated.resources.badge_not_graded
 import lawapp.shared.generated.resources.eval_copies_empty
 import lawapp.shared.generated.resources.eval_copies_title
@@ -86,12 +84,10 @@ fun EvaluationCorrectionPage(
             .appNavigationBars()
             .padding(bottom = AppDimens.BottomBarHeight + AppDimens.ListBottomExtra),
     ) {
-        TextButton(onClick = onBack) {
-            Text(stringResource(Res.string.action_back))
-        }
-        BrandHeader(
+        AppBackToolbar(
+            onBack = onBack,
             title = stringResource(Res.string.eval_correction_title),
-            stats = evaluation.title,
+            subtitle = evaluation.title,
         )
         Spacer(Modifier.height(AppDimens.Space8))
         Text(

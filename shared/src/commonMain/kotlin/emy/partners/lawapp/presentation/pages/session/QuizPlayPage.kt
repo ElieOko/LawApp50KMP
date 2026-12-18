@@ -30,7 +30,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -331,7 +331,7 @@ private fun QuizFinishedPanel(
             .navigationBarsPadding(),
     ) {
         IconButton(onClick = onBack) {
-            Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(Res.string.action_back))
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.action_back))
         }
         Spacer(Modifier.height(AppDimens.Space16))
         Text(
@@ -460,7 +460,7 @@ private fun QuizPlaySession(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(Res.string.action_back))
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.action_back))
             }
             Column(Modifier.weight(1f).padding(start = AppDimens.Space8)) {
                 Text(
@@ -773,7 +773,7 @@ private fun PlayMessage(
             .padding(AppDimens.ScreenHorizontal),
     ) {
         IconButton(onClick = onBack) {
-            Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Retour")
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Retour")
         }
         Spacer(Modifier.height(AppDimens.Space16))
         Text(message, style = MaterialTheme.typography.bodyLarge, color = scheme.onSurface)
