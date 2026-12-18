@@ -20,12 +20,19 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.DoneAll
+import androidx.compose.material.icons.outlined.FactCheck
+import androidx.compose.material.icons.outlined.Handshake
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Quiz
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -39,6 +46,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -61,7 +70,14 @@ import lawapp.shared.generated.resources.Res
 import lawapp.shared.generated.resources.action_back
 import lawapp.shared.generated.resources.notifications_empty_message
 import lawapp.shared.generated.resources.notifications_empty_title
+import lawapp.shared.generated.resources.notifications_kind_account
+import lawapp.shared.generated.resources.notifications_kind_evaluation
+import lawapp.shared.generated.resources.notifications_kind_partner
+import lawapp.shared.generated.resources.notifications_kind_quiz
+import lawapp.shared.generated.resources.notifications_mark_read
+import lawapp.shared.generated.resources.notifications_subtitle
 import lawapp.shared.generated.resources.notifications_title
+import lawapp.shared.generated.resources.notifications_unread
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -95,12 +111,8 @@ fun NotificationsBuild(
 ) {
     val sessionEpoch by UserDataScope.epoch.collectAsState()
     val items by NotificationRepository.items.collectAsState()
-    val visibleItems = remember(items) {
-        items
-            .filterNot { it.id.startsWith("partner-pending-") }
-            .filterNot { it.kindEnum == AppNotificationKind.Quiz }
-            .distinctBy { it.kindEnum }
-    }
+    val visibleItems = remember(items) { notificationFeedItems(items) }
+    val unreadCount = visibleItems.count { !it.read }
     var loading by remember(sessionEpoch.generation) { mutableStateOf(visibleItems.isEmpty()) }
     var refreshing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -168,16 +180,34 @@ fun NotificationsBuild(
                             tint = MaterialTheme.colorScheme.onSurface,
                         )
                     }
-                    Text(
-                        text = stringResource(Res.string.notifications_title),
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(Res.string.notifications_title),
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = stringResource(Res.string.notifications_subtitle),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (unreadCount > 0) {
+                        TextButton(onClick = { NotificationRepository.markAllRead() }) {
+                            Icon(
+                                imageVector = Icons.Outlined.DoneAll,
+                                contentDescription = null,
+                                modifier = Modifier.size(AppDimens.Space16),
+                            )
+                            Spacer(Modifier.size(AppDimens.Space4))
+                            Text(stringResource(Res.string.notifications_mark_read))
+                        }
+                    }
                 }
                 Spacer(Modifier.height(AppDimens.Space12))
             }
             when {
-                loading && visibleItems.isEmpty() -> item { SkeletonList(count = 3) }
+                loading && visibleItems.isEmpty() -> item { SkeletonList(count = 4) }
                 visibleItems.isEmpty() -> item {
                     EmptyState(
                         title = stringResource(Res.string.notifications_empty_title),
@@ -197,7 +227,7 @@ fun NotificationsBuild(
                             }
                         },
                     )
-                    Spacer(Modifier.height(AppDimens.Space4))
+                    Spacer(Modifier.height(AppDimens.Space8))
                 }
             }
         }
@@ -209,41 +239,126 @@ private fun NotificationCard(
     item: AppNotification,
     onOpen: () -> Unit,
 ) {
+    val scheme = MaterialTheme.colorScheme
     AppCard(
         onClick = onOpen,
-        contentPadding = PaddingValues(horizontal = AppDimens.Space12, vertical = AppDimens.Space8),
+        contentPadding = PaddingValues(horizontal = AppDimens.Space12, vertical = AppDimens.Space12),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(AppDimens.Space8),
-            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(AppDimens.Space12),
+            verticalAlignment = Alignment.Top,
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = item.title,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = item.message,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(AppDimens.Radius12))
+                    .background(
+                        if (item.read) scheme.surfaceVariant else scheme.primaryContainer,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = notificationKindIcon(item.kindEnum),
+                    contentDescription = null,
+                    tint = if (item.read) scheme.onSurfaceVariant else scheme.onPrimaryContainer,
+                    modifier = Modifier.size(AppDimens.IconSize),
                 )
             }
-            if (!item.read) {
-                Box(
-                    modifier = Modifier
-                        .size(8.dp)
-                        .background(MaterialTheme.colorScheme.primary, CircleShape),
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(AppDimens.Space8),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = notificationKindLabel(item.kindEnum),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = scheme.primary,
+                    )
+                    val time = notificationTimeLabel(item.createdAt)
+                    if (time.isNotBlank()) {
+                        Text(
+                            text = time,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = scheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                    } else {
+                        Spacer(Modifier.weight(1f))
+                    }
+                    if (!item.read) {
+                        Text(
+                            text = stringResource(Res.string.notifications_unread),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = scheme.onPrimary,
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(scheme.primary)
+                                .padding(horizontal = AppDimens.Space8, vertical = AppDimens.Space4),
+                        )
+                    }
+                }
+                Spacer(Modifier.height(AppDimens.Space4))
+                Text(
+                    text = item.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = scheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
+                if (item.message.isNotBlank() && item.message != item.title) {
+                    Spacer(Modifier.height(AppDimens.Space4))
+                    Text(
+                        text = item.message,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = scheme.onSurfaceVariant,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
     }
+}
+
+@Composable
+private fun notificationKindLabel(kind: AppNotificationKind): String {
+    return stringResource(
+        when (kind) {
+            AppNotificationKind.Partner -> Res.string.notifications_kind_partner
+            AppNotificationKind.Evaluation -> Res.string.notifications_kind_evaluation
+            AppNotificationKind.Quiz -> Res.string.notifications_kind_quiz
+            AppNotificationKind.Account -> Res.string.notifications_kind_account
+        },
+    )
+}
+
+private fun notificationKindIcon(kind: AppNotificationKind): ImageVector {
+    return when (kind) {
+        AppNotificationKind.Partner -> Icons.Outlined.Handshake
+        AppNotificationKind.Evaluation -> Icons.Outlined.FactCheck
+        AppNotificationKind.Quiz -> Icons.Outlined.Quiz
+        AppNotificationKind.Account -> Icons.Outlined.Person
+    }
+}
+
+internal fun notificationFeedItems(items: List<AppNotification>): List<AppNotification> {
+    return items
+        .filterNot { it.id.startsWith("partner-pending-") }
+        .sortedWith(
+            compareBy<AppNotification> { it.read }
+                .thenByDescending { it.createdAt },
+        )
+}
+
+internal fun notificationTimeLabel(createdAt: String): String {
+    val value = createdAt.trim()
+    if (value.isBlank()) return ""
+    return value.take(16).replace('T', ' ')
 }
 
 @Preview

@@ -22,7 +22,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Apps
+import androidx.compose.material.icons.outlined.Assignment
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Label
+import androidx.compose.material.icons.outlined.Timelapse
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
@@ -48,8 +53,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import emy.partners.lawapp.data.session.UserDataScope
 import emy.partners.lawapp.data.remote.quiz.QuizRepository
 import emy.partners.lawapp.data.remote.quiz.QuizSummary
@@ -311,24 +318,28 @@ fun QuizBuild(
                                 count = uniqueQuizzes.size,
                                 selected = selectedFilter == QuizListFilter.All,
                                 onClick = { selectedFilter = QuizListFilter.All },
+                                icon = Icons.Outlined.Apps,
                             )
                             QuizFilterChip(
                                 label = stringResource(Res.string.quiz_filter_todo),
                                 count = todoCount,
                                 selected = selectedFilter == QuizListFilter.Todo,
                                 onClick = { selectedFilter = QuizListFilter.Todo },
+                                icon = Icons.Outlined.Assignment,
                             )
                             QuizFilterChip(
                                 label = stringResource(Res.string.quiz_filter_progress),
                                 count = progressCount,
                                 selected = selectedFilter == QuizListFilter.Progress,
                                 onClick = { selectedFilter = QuizListFilter.Progress },
+                                icon = Icons.Outlined.Timelapse,
                             )
                             QuizFilterChip(
                                 label = stringResource(Res.string.quiz_filter_done),
                                 count = completedCount,
                                 selected = selectedFilter == QuizListFilter.Done,
                                 onClick = { selectedFilter = QuizListFilter.Done },
+                                icon = Icons.Outlined.CheckCircle,
                             )
                         }
                     }
@@ -344,6 +355,7 @@ fun QuizBuild(
                                     count = 0,
                                     selected = selectedNotion == null,
                                     onClick = { selectedNotion = null },
+                                    icon = Icons.Outlined.Apps,
                                 )
                                 notionLabels.forEach { label ->
                                     QuizFilterChip(
@@ -351,6 +363,7 @@ fun QuizBuild(
                                         count = uniqueQuizzes.count { it.notionTypeLabel == label },
                                         selected = selectedNotion == label,
                                         onClick = { selectedNotion = label },
+                                        icon = Icons.Outlined.Label,
                                     )
                                 }
                             }
@@ -449,6 +462,7 @@ private fun QuizFilterChip(
     count: Int,
     selected: Boolean,
     onClick: () -> Unit,
+    icon: ImageVector,
 ) {
     val scheme = MaterialTheme.colorScheme
     val text = if (count > 0) {
@@ -459,6 +473,13 @@ private fun QuizFilterChip(
     FilterChip(
         selected = selected,
         onClick = onClick,
+        leadingIcon = {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+            )
+        },
         label = {
             Text(text = text, style = MaterialTheme.typography.labelLarge)
         },

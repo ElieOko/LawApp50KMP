@@ -9,3 +9,10 @@ expect fun PlatformPdfViewer(
     modifier: Modifier = Modifier
 )
 
+internal fun resolvePdfPageIndex(query: String, pageCount: Int): Int? {
+    if (pageCount <= 0) return null
+    val page = query.trim().filter { it.isDigit() }.toIntOrNull() ?: return null
+    if (page < 1) return null
+    return (page - 1).coerceAtMost(pageCount - 1)
+}
+

@@ -646,10 +646,6 @@ private fun LibraryDocumentCard(
 ) {
     val scheme = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(AppDimens.Radius16)
-    val publisherNames by DocumentRepository.observePublisherNames().collectAsState()
-    val publisher = document.publisherName.ifBlank {
-        document.userId?.let { publisherNames[it] }.orEmpty()
-    }
     Surface(
         modifier = modifier
             .clip(shape)
@@ -707,16 +703,6 @@ private fun LibraryDocumentCard(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (publisher.isNotBlank()) {
-                    Spacer(Modifier.height(AppDimens.Space4))
-                    Text(
-                        text = stringResource(Res.string.explore_by_author, publisher),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = Color.White.copy(alpha = 0.86f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
                 if (document.view) {
                     Spacer(Modifier.height(AppDimens.Space4))
                     Text(
