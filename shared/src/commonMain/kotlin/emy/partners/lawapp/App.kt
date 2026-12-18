@@ -1,8 +1,5 @@
 package emy.partners.lawapp
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -1062,21 +1059,12 @@ fun App() {
                                     appState.visitedTabs.forEach { kind ->
                                         val isSelected = kind == selectedTopLevel
                                         key(kind) {
-                                            val tabAlpha by animateFloatAsState(
-                                                targetValue = if (isSelected) 1f else 0f,
-                                                animationSpec = if (isSelected) {
-                                                    snap()
-                                                } else {
-                                                    tween(durationMillis = 90)
-                                                },
-                                                label = "tabAlpha-$kind",
-                                            )
                                             Box(
                                                 Modifier
                                                     .fillMaxSize()
-                                                    .zIndex(if (isSelected) 1f else 0f)
+                                                    .zIndex(keptTabZIndex(isSelected))
                                                     .graphicsLayer {
-                                                        alpha = tabAlpha
+                                                        alpha = keptTabAlpha(isSelected)
                                                         clip = true
                                                     }
                                                     .background(
@@ -1180,6 +1168,10 @@ fun App() {
         }
     }
 }
+
+internal fun keptTabAlpha(isSelected: Boolean): Float = if (isSelected) 1f else 0f
+
+internal fun keptTabZIndex(isSelected: Boolean): Float = if (isSelected) 1f else 0f
 
 private fun Navigator.goToKeptTab(root: Screen) {
     if (lastItem === root) return
